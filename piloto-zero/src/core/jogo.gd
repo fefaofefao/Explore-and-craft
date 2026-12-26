@@ -19,12 +19,12 @@ func novo() -> Dictionary:
 		"pintura": "equipe", "pinturas": ["equipe", "zero"],
 		"passe_xp": 0, "passe_pego": [],
 		"missoes": [], "nemesis": "", "rixa": {}, "ultimo": 0.0,
-		"som": true, "musica": true, "vibra": true, "vel2": false, "auto": false, "qualidade": 1,
+		"som": true, "musica": true, "vibra": true, "replay": true, "vel2": false, "auto": false, "qualidade": 1,
 		"tutorial": false, "composto": "duro", "acerto": "meio", "cofre_t": Time.get_unix_time_from_system(), "recordes": {},
 		"pilotos": {"zero": {"e": 1, "c": 0}}, "piloto": "zero", "garantia": 0, "fichas": 1,
 		"equipe": "pai", "contrato": {"r": 0, "ok": 0, "aum": 0}, "proposta": false,
 		"dia": {"k": "", "m": [], "bau": false}, "presente": {"n": 0, "k": ""}, "stats": {}, "conq": {}, "copa": {"k": "", "p": 0, "t": 0}, "copa_fim": {},
-		"sede": [], "proj_extra": 0, "titulo": "", "vol_som": 1.0, "vol_motor": 1.0, "vol_mus": 1.0, "pistas": {}, "rel": {}, "duelos": {}, "trofeus": [0, 0, 0, 0], "vitrine": {"k": "", "p": [], "ok": []}, "qual_auto": true, "q_nivel": 2, "q_teto": 3, "q_versao": "", "fps": 0,
+		"sede": [], "proj_extra": 0, "titulo": "", "vol_som": 1.0, "vol_motor": 1.0, "vol_mus": 1.0, "pistas": {}, "rel": {}, "duelos": {}, "trofeus": [0, 0, 0, 0], "semana": {}, "jornal": {}, "vitrine": {"k": "", "p": [], "ok": []}, "qual_auto": true, "q_nivel": 2, "q_teto": 3, "q_versao": "", "fps": 0,
 		"final": false, "visto": [], "videos": 0, "videos_dia": "", "rota_vista": 0,
 	}
 
@@ -53,6 +53,8 @@ func carregar() -> void:
 	for k in d.rel: for q in d.rel[k]: d.rel[k][q] = int(d.rel[k][q])
 	for k in d.stats: d.stats[k] = int(d.stats[k])
 	for k in d.pistas: d.pistas[k] = int(d.pistas[k])
+	for q in [d.semana, d.jornal]: for k in q: q[k] = _tipo(0, q[k]) if q[k] is float else q[k]
+	for q in [d.semana, d.jornal]: for z in ["riv", "pis"]: if q.has(z): for k in q[z]: q[z][k] = [int(q[z][k][0]), int(q[z][k][1])] if q[z][k] is Array else int(q[z][k])
 	for k in d.duelos: d.duelos[k] = int(d.duelos[k])
 	for i in 4: d.trofeus[i] = int(d.trofeus[i]) if i < d.trofeus.size() else 0
 	if d.titulo != "" and not Dados.CONQUISTAS.has(d.titulo) and not Dados.TITULOS_DUELO.has(d.titulo): d.titulo = ""
@@ -402,9 +404,12 @@ func concluir_corrida(c: Corrida) -> Dictionary:
 	var selos := _selar(c)
 	var copa := _copa_corrida(pos, c.carros) if c.copa != "" else {}
 	var mem := _lembrar(c); var duelo := _duelar(c)
+	_semanal(c, pos)
+	if recorde: d.semana.rec = [id, c.melhor_volta]
 	var xp: int = [40, 34, 30, 25, 22, 20, 18, 16][pos - 1]
 	d.passe_xp += xp
 	var total := moedas + bonus + extra_nem + c.moedas_extra + salario + bonus_eq + int(mem.conta)
+	d.semana.moedas += total
 	ganhar(total, gemas)
 	salvar()
 	return {"pos": pos, "moedas": moedas, "bonus": bonus, "nem": extra_nem, "nem_nome": c.nemesis, "aposta": c.moedas_extra, "conta": mem.conta, "rivais": mem.ev, "selos": selos, "gemas": gemas, "pts": pts,
@@ -456,6 +461,27 @@ func _duelar(c: Corrida) -> Dictionary:
 		if c.duelo == 2 and not "r_" + c.chefe in d.pinturas: d.pinturas.append("r_" + c.chefe); r.pint = true
 		if duelos_feitos(3) == Dados.RIVAIS.size() and not "lenda" in d.pinturas: d.pinturas.append("lenda"); r.lenda = true
 	return r
+
+# ---------- jornal da semana ----------
+const JORNAL_MIN := 3; const JORNAL_GEMAS := 10
+## Segunda-feira fecha a edição: o que você fez na semana vira a Gazeta do Grid.
+func virar_semana() -> void:
+	var k := (_dias() + 3) / 7
+	if int(d.semana.get("k", -1)) == k: return
+	if int(d.semana.get("n", 0)) >= JORNAL_MIN: d.jornal = d.semana.duplicate(true); d.jornal["liga1"] = d.liga
+	d.semana = {"k": k, "n": 0, "v": 0, "p": 0, "u": 0, "moedas": 0, "liga0": d.liga, "riv": {}, "pis": {}}
+func _semanal(c: Corrida, pos: int) -> void:
+	virar_semana(); var s: Dictionary = d.semana
+	s.n += 1; s.u += c.ultrapassagens
+	if pos == 1: s.v += 1
+	if pos <= 3: s.p += 1
+	var id: String = c.pista.info.id; s.pis[id] = int(s.pis.get(id, 0)) + 1
+	for o in c.carros:
+		if o.jogador: continue
+		var q: Array = s.riv.get(o.nome, [0, 0]); q[0 if o.colocacao > pos else 1] += 1; s.riv[o.nome] = q
+func ler_jornal() -> void:
+	if d.jornal.is_empty(): return
+	d.jornal = {}; ganhar(0, JORNAL_GEMAS); salvar()
 
 # ---------- vitrine ----------
 func ver_vitrine() -> Dictionary:

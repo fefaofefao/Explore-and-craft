@@ -220,6 +220,50 @@ class FichaRival extends Telas.Janela:
 		c.draw.connect(func():
 			var w := c.size.x; c.draw_rect(Rect2(0, 0, w * .6, 34), p.c1); c.draw_rect(Rect2(w * .6, 0, w * .27, 34), p.c2); c.draw_rect(Rect2(w * .87, 0, w * .13, 34), p.c3); c.draw_rect(Rect2(0, 0, w, 34), UI.TINTA, false, 4))
 		return h
+## Gazeta do Grid: a semana do jogador contada como primeira página.
+class Jornal extends Control:
+	const SEPIA := Color("f3e6c8"); const TINTA_J := Color("2a1c33")
+	var m
+	func _init(main) -> void: m = main; set_anchors_preset(PRESET_FULL_RECT)
+	## [manchete, linha fina], do fato mais forte para o mais comum
+	static func manchete(j: Dictionary, nome: String) -> Array:
+		var n: String = nome.to_upper(); var lg := Dados.liga_idx(int(j.liga1))
+		if lg > Dados.liga_idx(int(j.liga0)): return ["%s CHEGA À LIGA %s!" % [n, Dados.LIGAS[lg].to_upper()], "Bairro inteiro parou para ver a subida"]
+		if j.v * 2 >= j.n and j.v >= 3: return ["QUEM PARA %s?" % n, "Foram %d vitórias em %d corridas" % [j.v, j.n]]
+		if j.p * 2 >= j.n: return ["PÓDIO VIROU ENDEREÇO DE %s" % n, "Subiu %d vezes em %d corridas" % [j.p, j.n]]
+		if j.u >= j.n * 7: return ["%s NÃO CONHECE A PALAVRA FILA" % n, "%d ultrapassagens na semana" % j.u]
+		if j.liga1 > j.liga0: return ["DEGRAU POR DEGRAU, %s SOBE" % n, "Agora em %s, e contando" % Dados.liga_nome(int(j.liga1))]
+		return ["SEMANA DURA, CABEÇA ERGUIDA", "%s promete voltar com tudo" % nome]
+	static func rivais(j: Dictionary) -> Array: # [freguês, pedra no sapato]
+		var a := ["", ""]; var b := [0, 0]
+		var ns: Array = j.riv.keys(); ns.sort()
+		for r in ns: for i in 2: var s: int = int(j.riv[r][i]) - int(j.riv[r][1 - i]); if s > b[i]: b[i] = s; a[i] = r
+		return a
+	func _ready() -> void:
+		var j: Dictionary = Jogo.d.jornal; var f := ColorRect.new(); f.color = Color(.10, .06, .18, .86); f.set_anchors_preset(PRESET_FULL_RECT); add_child(f)
+		var p := UI.painel(UI.papel(SEPIA, 6, 10), 28, 24); p.set_anchors_preset(PRESET_HCENTER_WIDE); p.anchor_top = .5; p.anchor_bottom = .5; p.offset_left = 26; p.offset_right = -32; p.grow_vertical = GROW_DIRECTION_BOTH; add_child(p); var v := UI.vb(12); p.add_child(v)
+		v.add_child(UI.rot("GAZETA DO GRID", 62, TINTA_J, UI.F_GRA, 1)); _fio(v, 5)
+		var hd := UI.hb(8); v.add_child(hd); hd.add_child(UI.rot("Edição nº %d" % (int(j.k) % 1000), 20, TINTA_J, UI.F_TXT)); hd.add_child(UI.mola()); hd.add_child(UI.rot("Fofoca, graxa e velocidade", 20, TINTA_J, UI.F_TXT)); hd.add_child(UI.mola()); hd.add_child(UI.rot("Grátis", 20, TINTA_J, UI.F_TXT)); _fio(v, 2)
+		var mt := manchete(j, Jogo.d.nome); var l := UI.rot(mt[0], 50, TINTA_J, UI.F_GRA, 1); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.add_theme_constant_override("line_spacing", -16); v.add_child(l); var l2 := UI.rot(mt[1], 27, TINTA_J, UI.F_FOR, 1); l2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(l2)
+		# foto: a pista mais corrida, com você na frente
+		var pi := "baia"; for k in Dados.PISTAS.map(func(q): return q.id): if int(j.pis.get(k, 0)) > int(j.pis.get(pi, 0)): pi = k
+		var ft := Control.new(); ft.custom_minimum_size = Vector2(0, 300); ft.clip_contents = true; v.add_child(ft); var arq := "res://assets/capas/p_%s.webp" % pi; ft.draw.connect(func(): Desenhos.cobre(ft, arq); ft.draw_rect(Rect2(Vector2.ZERO, ft.size), Color(.95, .8, .5, .16)); ft.draw_rect(Rect2(Vector2(2, 2), ft.size - Vector2(4, 4)), TINTA_J, false, 5))
+		var eu := UI.foto(Jogo.d.piloto, 290); eu.position = Vector2(18, 20); eu.size = Vector2(290, 290); ft.add_child(eu)
+		var lg := UI.selo(Dados.pista(pi).nome, UI.LIMA, 22); lg.set_anchors_preset(PRESET_BOTTOM_RIGHT); lg.grow_horizontal = GROW_DIRECTION_BEGIN; lg.grow_vertical = GROW_DIRECTION_BEGIN; lg.offset_right = -14; lg.offset_bottom = -14; ft.add_child(lg)
+		var g := UI.hb(8); v.add_child(g)
+		for q in [["Corridas", j.n], ["Vitórias", j.v], ["Pódios", j.p], ["Passou", j.u], ["Moedas", j.moedas]]:
+			var x := UI.vb(-6); x.size_flags_horizontal = SIZE_EXPAND_FILL; g.add_child(x); x.add_child(UI.rot(UI.num(int(q[1])), 34, TINTA_J, UI.F_NUM, 1)); x.add_child(UI.rot(q[0], 20, TINTA_J, UI.F_TXT, 1))
+		if j.has("rec"): var lr := UI.selo("VOLTA RECORDE  %s em %s" % [UI.tempo(j.rec[1]).replace(".", ","), Dados.pista(j.rec[0]).nome], UI.OURO, 24); lr.size_flags_horizontal = SIZE_SHRINK_CENTER; v.add_child(lr)
+		_fio(v, 2); var rv := rivais(j); var hr := UI.hb(14); v.add_child(hr)
+		for i in 2:
+			if rv[i] == "": continue
+			var h := UI.hb(10); h.size_flags_horizontal = SIZE_EXPAND_FILL; hr.add_child(h); h.add_child(UI.quadro(Dados.rival(rv[i]).foto, Dados.rival(rv[i]).cor, 92, 10)); var x := UI.vb(-4); x.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(x)
+			x.add_child(UI.rot(["FREGUÊS DA SEMANA", "PEDRA NO SAPATO"][i], 19, Color("168a45") if i == 0 else Color("c02438"), UI.F_FOR)); x.add_child(UI.rot(rv[i], 28, TINTA_J, UI.F_GRA)); var t: Array = j.riv[rv[i]]; x.add_child(UI.rot("%d × %d para %s" % [t[i], t[1 - i], "você" if i == 0 else "o rival"], 21, TINTA_J, UI.F_TXT))
+		var b := UI.botao("LER E GUARDAR   +%d" % Jogo.JORNAL_GEMAS, "lima", func(): Jogo.ler_jornal(); Som.toca("moeda"); queue_free(), "gema", 32, 92); v.add_child(b)
+		Som.toca("jornal"); p.resized.connect(func(): p.pivot_offset = p.size * .5); p.scale = Vector2(.1, .1); p.rotation = -TAU * 1.5
+		var tw := p.create_tween().set_parallel(); tw.tween_property(p, "scale", Vector2.ONE, .6).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD); tw.tween_property(p, "rotation", -.012, .6).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	func _fio(v: Control, h: float) -> void: var c := ColorRect.new(); c.color = TINTA_J; c.custom_minimum_size.y = h; c.mouse_filter = MOUSE_FILTER_IGNORE; v.add_child(c)
+	func _exit_tree() -> void: if not Jogo.d.jornal.is_empty(): Jogo.ler_jornal()   # fechado pelo botão voltar: também conta como lido
 ## Medalha de duelo: bronze, prata ou ouro, com fita.
 class Fita extends Control:
 	var i: int; var on: bool

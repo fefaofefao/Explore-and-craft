@@ -224,7 +224,8 @@ func _process(dt: float) -> void:
 	v.escala = esc
 	if _estado == "fim":
 		_t += dt
-		if _t > 1.2 and v.modo_cam != "podio": v.podio(); v.confete() if sim.eu.colocacao <= 3 else null
+		if _t > 2.0 and _tem_replay(): _replay(); return
+		if (_t > 1.2 if not _tem_replay() else false) and v.modo_cam != "podio": v.podio(); v.confete() if sim.eu.colocacao <= 3 else null
 		if _t > 2.6 and _res == null and _pod == null:
 			if sim.eu.colocacao <= 3: _podio()
 			else: _resultado()
@@ -363,7 +364,7 @@ func _eventos() -> void:
 			"faisca": v.faisca(e.a); Som.toca("batida", -10)
 			"poder": Som.toca("vento", -8, 1.5)
 			"volta":
-				if e.n <= sim.voltas: avisar(("ÚLTIMA VOLTA!" if e.n == sim.voltas else "Volta %d" % e.n) + "   " + UI.tempo(e.tempo).replace(".", ","), UI.OURO if e.n == sim.voltas else UI.TXT)
+				if e.n <= sim.voltas: _compara(e.n, e.tempo)
 				Som.toca("torcida", -6); v.mundo.festa(1.0)
 			"chuva": avisar("Começou a chover!" if e.on else "A pista está secando", UI.CIANO, "chuva" if e.on else "sol")
 			"sem_bateria": avisar("Bateria esgotada", UI.CORAL, "raio"); _marca_modo()
@@ -559,6 +560,36 @@ func _filme_fim() -> void:
 	avisar("Nova chance! +30% de bateria", UI.LIMA)
 
 # ---------- fim ----------
+## Compara a volta com o seu recorde da pista. A primeira visita não tem com o que comparar.
+var _alvo_volta := -1.0
+func _compara(n: int, tv: float) -> void:
+	if _alvo_volta < 0.0: _alvo_volta = Jogo.d.recordes.get(sim.pista.info.id, -1.0)
+	var fim := n == sim.voltas; var t := ("ÚLTIMA VOLTA!   " if fim else "Volta %d   " % n) + UI.tempo(tv).replace(".", ","); var cor := UI.OURO if fim else UI.TXT
+	if _alvo_volta > 0.0:
+		var dif := tv - _alvo_volta
+		if dif < 0.0: _alvo_volta = tv; Som.toca("perfeito", -5); t += "  recorde!"; cor = UI.LIMA
+		else: t += "  +%s" % UI.dec(dif, 2)
+	avisar(t, cor, "", 32)
+
+## Melhor ultrapassagem, com câmera de TV. Um toque pula; no modo 2x nem aparece.
+var _viu := false
+func _tem_replay() -> bool: return not _viu and not sim.lance.is_empty() and not Jogo.d.vel2 and Jogo.d.replay
+func _replay() -> void:
+	_viu = true; _estado = "replay"; esq.visible = false; dir.visible = false; camada.visible = false; tela_fx.visible = false
+	var l: Dictionary = sim.lance; var r := Control.new(); r.set_anchors_preset(PRESET_FULL_RECT); r.mouse_filter = MOUSE_FILTER_STOP; add_child(r)
+	r.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed: v.parar_replay())
+	for k in 2: # faixas de cinema com borda inclinada
+		var f := Polygon2D.new(); f.color = UI.TINTA; var h := 150.0 + topo; var y := size.y
+		f.polygon = PackedVector2Array([Vector2(0, 0), Vector2(size.x, 0), Vector2(size.x, h - 34), Vector2(0, h)]) if k == 0 else PackedVector2Array([Vector2(0, y), Vector2(size.x, y), Vector2(size.x, y - 330), Vector2(0, y - 296)]); r.add_child(f)
+	var s := UI.selo("REPLAY", UI.CORAL, 36, UI.TXT, UI.F_GRA); s.position = Vector2(24, topo + 26); r.add_child(s); UI.pulsa(s, 1.06, .4)
+	var vb := UI.vb(2); vb.set_anchors_preset(PRESET_BOTTOM_WIDE); vb.offset_left = 26; vb.offset_right = -26; vb.offset_top = -262; vb.offset_bottom = -40; r.add_child(vb)
+	vb.add_child(UI.rot("ÚLTIMA VOLTA" if l.volta == sim.voltas else "VOLTA %d" % l.volta, 28, UI.LIMA, UI.F_FOR))
+	var t := UI.rot("Você passa %s" % l.nome, 50, UI.TXT, UI.F_GRA); t.clip_text = true; vb.add_child(t)
+	vb.add_child(UI.rot("e assume a ponta!" if l.pos == 1 else "e sobe para %dº" % l.pos, 34, UI.OURO, UI.F_GRA)); vb.add_child(UI.rot("Toque para pular", 21, UI.TXT2, UI.F_TXT, 2))
+	Som.toca("rebobina", -10, 1.4)
+	v.terminou_replay.connect(func(): r.queue_free(); camada.visible = true; tela_fx.visible = true; esq.visible = true; dir.visible = true; _estado = "fim"; _t = 1.8; (v.confete() if sim.eu.colocacao <= 3 else null), CONNECT_ONE_SHOT)
+	v.repetir(l)
+
 func _chegada() -> void:
 	_estado = "fim"; _t = 0.0; _fechar_radio()
 	painel.visible = false
@@ -578,7 +609,7 @@ func _podio() -> void:
 	sim.encerrar()
 	_pod = Control.new(); _pod.set_anchors_preset(PRESET_FULL_RECT); _pod.mouse_filter = MOUSE_FILTER_STOP; add_child(_pod); esq.visible = false; dir.visible = false
 	_pod.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed: _sai_podio())
-	var alt := size.y
+	var alt := size.y; Som.toca("podio", -3)
 	for k in 3: # k = colocação - 1
 		var c: Corrida.Carro = sim.ordem[k]; var x: float = [246.0, 20.0, 472.0][k]; var h: float = [400.0, 300.0, 220.0][k]; var cor: Color = [Color("ffc21a"), Color("c3cde6"), Color("e8843c")][k]
 		var g := Control.new(); g.position = Vector2(x, alt); g.size = Vector2(228, h); g.mouse_filter = MOUSE_FILTER_IGNORE; _pod.add_child(g)

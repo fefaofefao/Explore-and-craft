@@ -177,3 +177,22 @@ func oficina() -> void:
 	var pr := Carreira.Promocao.new([{"n": 10, "moedas": 350, "gemas": 30, "ficha": 1, "peca": 5}]); m.janelas.add_child(pr); await esp(3.0); await foto("o_promo")
 func estrada() -> void:
 	for l in [6, 11]: Jogo.d.liga = l; Jogo.d.rota_vista = l; m.mostrar("inicio"); await esp(.3); m.mostrar("carreira"); await esp(1.6); await foto("e_%d" % l)
+func rodada5() -> void:
+	Jogo.d.semana = {"k": 1, "n": 14, "v": 5, "p": 9, "u": 71, "moedas": 5230, "liga0": 2, "riv": {"Bigode": [9, 2], "Kira Sato": [3, 8]}, "pis": {"serra": 6, "baia": 4}, "rec": ["serra", 31.42]}
+	m.mostrar("inicio"); await esp(1.8); await foto("w_jornal"); m.janelas.get_child(0).queue_free(); await esp(.3); print("jornal lido ", Jogo.d.jornal.is_empty(), " gemas ", Jogo.d.gemas)
+	Jogo.d.jornal = {"k": 2, "n": 5, "v": 0, "p": 1, "u": 11, "moedas": 730, "liga0": 3, "liga1": 3, "riv": {"O Conde": [1, 4]}, "pis": {"neon": 3}}; m.mostrar("inicio"); await esp(1.8); await foto("w_jornal2"); m.janelas.get_child(0).queue_free(); await esp(.3)
+	Jogo.d.recordes = {"baia": 30.5, "serra": 31.4, "canion": 30.0, "neon": 33.0, "neve": 32.0, "selva": 31.0}; m.preparar(); await esp(3.4); await foto("w_prep"); m.janelas.get_child(0).queue_free(); await esp(.3)
+	m.mostrar("loja"); await esp(.8); m.provar_vitrine(2); await esp(2.4); await foto("w_provar"); var bs: Array = m.tela.find_children("*", "Button", true, false); bs[-1].pressed.emit(); await esp(1.0); await foto("w_comprou"); print("comprou ", Jogo.d.vitrine.ok, " gemas ", Jogo.d.gemas)
+func replay() -> void:
+	Jogo.d.recordes = {"baia": 90.0, "serra": 90.0, "canion": 90.0, "neon": 90.0, "neve": 90.0, "selva": 90.0}
+	Jogo.d.auto = true; m.mostrar("inicio"); await esp(.5); m.preparar(); await esp(3.4); m.janelas.get_child(0)._ir(); await esp(1.5)
+	var h: Hud = m.tela; var t := 0
+	while h._estado != "replay" and t < 400:
+		await esp(.5); t += 1
+		if h._alvo_volta > 0 and not has_meta("vr"): set_meta("vr", 1); await foto("y_volta")
+	print("lance ", h.sim.lance.get("nome", "nenhum"), " pos ", h.sim.lance.get("pos", 0), " quadros ", h.sim.lance.get("q", []).size()); var s0 := []
+	for c in h.sim.carros: s0.append(h.v._rep_volta[c.id][0])
+	for i in 6: await esp(.9 if i else .5); if h._estado == "replay": await foto("y_%d" % i)
+	while h._estado == "replay": await esp(.1)
+	var igual := true; for c in h.sim.carros: if c.s < s0[c.id] - .01: igual = false
+	print("estado devolvido ", igual, " pos final ", h.sim.eu.colocacao); await esp(1.4); await foto("y_depois"); await esp(6.0); await foto("y_res")

@@ -120,6 +120,9 @@ func mostrar(n: String) -> void:
 		if not cf.is_empty():
 			var top: bool = cf.pos <= 3
 			popup(Carreira.Dialogo.new([["livia" if not top else Jogo.d.piloto, "FIM DA " + cf.nome.to_upper(), ("Você fechou a Copa em %dº! Pódio de fim de semana. " if top else "Você fechou a Copa em %dº. ") % cf.pos + "Prêmio: %d gemas." % cf.g]])); Som.toca("vitoria" if top else "moeda", -4)
+	if n == "inicio":
+		Jogo.virar_semana()
+		if not Jogo.d.jornal.is_empty(): popup(Desafios.Jornal.new(self))
 	if n == "inicio" and Jogo.d.corridas > 0 and "inicio" in Jogo.d.visto and not "n160" in Jogo.d.visto and not Jogo.sem_salvar:
 		Jogo.d.visto.append("n160"); Jogo.salvar()
 		popup(Carreira.Dialogo.new([["livia", "LÍVIA", "Novidade! Cada pista tem 3 selos. Junte os três e você passa a dominá-la. Estão em Desafios, na aba Pistas."],
@@ -180,6 +183,11 @@ func refaz_topo() -> void:
 
 func popup(j: Control) -> void: janelas.add_child(j)
 
+## Mostra no carro a peça da vitrine, antes de comprar.
+func provar_vitrine(i: int) -> void:
+	var p: Dictionary = Jogo.ver_vitrine().p[i]
+	await mostrar("garagem")
+	if tela is Telas.Garagem: tela.provar(p, i)
 ## Refaz só a loja, sem trocar o fundo nem fechar a janela aberta.
 func mostrar_loja() -> void:
 	if nome_tela == "loja": for c in tela.get_children(): tela.remove_child(c); c.queue_free()

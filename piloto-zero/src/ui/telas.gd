@@ -227,7 +227,7 @@ class Garagem extends Base:
 		if r.is_empty(): Som.toca("erro", -6); m.toast("Moedas insuficientes", UI.CORAL); return
 		_montar(); m.popup(Revelar.new(m, r, "Peça nova!" if r.size() == 1 else "%d peças novas" % r.size()))
 	## Provador: a peça aparece no carro antes de você decidir.
-	func provar(p: Dictionary) -> void:
+	func provar(p: Dictionary, loja := -1) -> void:   # loja >= 0: peça da vitrine, ainda não comprada
 		of.provar(p); Som.toca("carta", -6)
 		var esc := [linhas, corpo] + chips.values(); for c in esc: c.visible = false
 		var w := Control.new(); w.set_anchors_preset(PRESET_FULL_RECT); add_child(w); w.mouse_filter = MOUSE_FILTER_STOP; var cor: Color = Dados.GRAU_COR[p.g]; var inf: Dictionary = Dados.SLOT_INFO[p.slot]
@@ -236,8 +236,14 @@ class Garagem extends Base:
 		var h := UI.hb(16); v.add_child(h); var t := tile(p); t.custom_minimum_size = Vector2(120, 122); t.mouse_filter = MOUSE_FILTER_IGNORE; h.add_child(t); var x := UI.vb(0); x.size_flags_horizontal = SIZE_EXPAND_FILL; x.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(x)
 		x.add_child(UI.rot("Provando: " + inf.nome, 30, UI.INK, UI.F_GRA)); x.add_child(UI.rot("Grau %d · %s" % [p.g, Dados.GRAU_NOME[p.g]], 25, cor.darkened(.3), UI.F_FOR))
 		var eq = Jogo.d.equip.get(p.slot); var dif: int = p.v - (eq.v if eq else 0); x.add_child(UI.rot("%s %+d com ela" % [inf.attr, dif], 25, Color("168a45") if dif > 0 else (Color("d02a3a") if dif < 0 else UI.INK2), UI.F_FOR))
+		if loja >= 0: var pr := UI.rot("Arraste para girar o carro", 21, UI.INK2, UI.F_TXT, 1); v.add_child(pr)
 		var sai := func(): of.provar(); w.queue_free(); for c in esc: if is_instance_valid(c): c.visible = true
-		var hb := UI.hb(10); v.add_child(hb); var b1 := UI.botao("Voltar", "escuro", sai, "", 30, 92); b1.size_flags_horizontal = SIZE_EXPAND_FILL; hb.add_child(b1)
+		var hb := UI.hb(10); v.add_child(hb); var b1 := UI.botao("Voltar", "escuro", sai if loja < 0 else func(): m.mostrar("loja"), "", 30, 92); b1.size_flags_horizontal = SIZE_EXPAND_FILL; hb.add_child(b1)
+		if loja >= 0:
+			var bc := UI.custo(UI.botao("", "ouro", func():
+				var er := Jogo.comprar_vitrine(loja)
+				if er != "": Som.toca("erro", -6); m.toast(er, UI.CORAL); return
+				Som.toca("moeda"); sai.call(); _montar(); m.popup(Revelar.new(m, [Jogo.d.inv.filter(func(x): return x.uid == p.uid)[0]], "Vitrine do dia")), "", 34, 92), "gema", str(Dados.VITRINE[loja][1]), UI.TINTA, 34); bc.size_flags_horizontal = SIZE_EXPAND_FILL; bc.size_flags_stretch_ratio = 1.5; hb.add_child(bc); UI.pop.call_deferred(pn, 0.0, .9); return
 		var b2 := UI.botao("Equipar", "lima", func(): sai.call(); Jogo.equipar(p); Som.toca("pistola"); mudou(), "equipar", 34, 92); b2.size_flags_horizontal = SIZE_EXPAND_FILL; b2.size_flags_stretch_ratio = 1.5; hb.add_child(b2); UI.pop.call_deferred(pn, 0.0, .9)
 	func _fundir() -> void:
 		if not Jogo.pares().is_empty(): m.popup(Fusao.new(m))
@@ -483,6 +489,8 @@ class Ajustes extends Janela:
 				elif q[1] == "vol_motor": Som.amostra_motor())
 		var on0: bool = Jogo.d.vibra; var h0 := UI.hb(16); vb.add_child(h0); h0.add_child(UI.icone("vibra", 42, UI.INK if on0 else Color("c9b8a0"))); var l0 := UI.rot("Vibração", 28, UI.INK); l0.size_flags_horizontal = SIZE_EXPAND_FILL; h0.add_child(l0)
 		var b0 := UI.botao("Ligada" if on0 else "Desligada", "lima" if on0 else "escuro", func(): Jogo.d.vibra = not Jogo.d.vibra; Jogo.salvar(); Som.vibra(60); _m(), "", 25, 62); b0.custom_minimum_size.x = 160; h0.add_child(b0)
+		var on1: bool = Jogo.d.replay; var h1 := UI.hb(16); vb.add_child(h1); h1.add_child(UI.icone("rebobinar", 42, UI.INK if on1 else Color("c9b8a0"))); var l1 := UI.rot("Replay da ultrapassagem", 28, UI.INK); l1.size_flags_horizontal = SIZE_EXPAND_FILL; h1.add_child(l1)
+		var b1 := UI.botao("Ligado" if on1 else "Desligado", "lima" if on1 else "escuro", func(): Jogo.d.replay = not Jogo.d.replay; Jogo.salvar(); _m(), "", 25, 62); b1.custom_minimum_size.x = 160; h1.add_child(b1)
 		var hq := UI.hb(10); vb.add_child(hq); var lq := UI.rot("Gráficos", 30, UI.INK); lq.size_flags_horizontal = SIZE_EXPAND_FILL; hq.add_child(lq)
 		for i in range(-1, 3):
 			var on: bool = Jogo.d.qual_auto if i < 0 else (not Jogo.d.qual_auto and int(Jogo.d.qualidade) == i)
@@ -513,14 +521,16 @@ class Loja extends Base:
 		vb.add_child(_tit("Vitrine do dia")); var vt := UI.hb(12); vb.add_child(vt); var vi := Jogo.ver_vitrine()
 		for i in 3:
 			var pc: Dictionary = vi.p[i]; var foi: bool = vi.ok[i]; var pv := UI.painel(UI.papel(), 12, 12); pv.size_flags_horizontal = SIZE_EXPAND_FILL; vt.add_child(pv); var vv := UI.vb(6); pv.add_child(vv)
-			var tl := Garagem.tile(pc); tl.custom_minimum_size = Vector2(0, 150); tl.mouse_filter = MOUSE_FILTER_IGNORE; vv.add_child(tl); vv.add_child(UI.rot(Dados.SLOT_INFO[pc.slot].nome, 23, UI.INK, UI.F_FOR, 1))
+			var tl := Garagem.tile(pc); tl.custom_minimum_size = Vector2(0, 150); vv.add_child(tl); vv.add_child(UI.rot(Dados.SLOT_INFO[pc.slot].nome, 23, UI.INK, UI.F_FOR, 1))
 			var eq = Jogo.d.equip.get(pc.slot); var df: int = pc.v - (eq.v if eq else 0); vv.add_child(UI.rot("%s %+d" % [Dados.SLOT_INFO[pc.slot].attr, df], 21, Color("168a45") if df > 0 else (Color("d02a3a") if df < 0 else UI.INK2), UI.F_FOR, 1))
+			if foi: tl.disabled = true; tl.add_theme_stylebox_override("disabled", tl.get_theme_stylebox("normal"))
+			else: tl.pressed.connect(func(): Som.toca("clique", -6); m.provar_vitrine(i))
 			if foi: vv.add_child(UI.rot("Comprada", 26, UI.INK2, UI.F_FOR, 1)); pv.modulate = Color(1, 1, 1, .6); continue
 			vv.add_child(UI.custo(UI.botao("", "ouro", func():
 				var er := Jogo.comprar_vitrine(i)
 				if er != "": Som.toca("erro", -6); m.toast(er, UI.CORAL); return
-				Som.toca("moeda"); m.popup(Revelar.new(m, [pc], "Vitrine do dia")); m.mostrar_loja(), "", 26, 68), "gema", str(Dados.VITRINE[i][1]), UI.TINTA, 28))
-		vb.add_child(UI.rot("Muda todo dia. O número mostra o ganho em relação à sua peça.", 21, UI.TINTA, UI.F_FOR, 1))
+				Som.toca("moeda"); m.popup(Revelar.new(m, [Jogo.d.inv.filter(func(x): return x.uid == pc.uid)[0]], "Vitrine do dia")); m.mostrar_loja(), "", 26, 68), "gema", str(Dados.VITRINE[i][1]), UI.TINTA, 28))
+		vb.add_child(UI.rot("Muda todo dia. Toque na peça para ver no carro.", 21, UI.TINTA, UI.F_FOR, 1))
 		vb.add_child(_tit("Caixas de peças"))
 		var te := Dados.peca_teto(Jogo.d.liga)
 		for q in [["Caixa Azul", te - 1, te - 1, 60, "3aa8ff"], ["Caixa Roxa", te - 1, te, 130, "a04bff"], ["Caixa Dourada", te, Dados.fusao_teto(Jogo.d.liga) if Jogo.d.liga < 25 else 9, 300, "ffb01f"]]:
@@ -630,9 +640,10 @@ class Preparar extends Control:
 		if not due.is_empty(): dp["chefe"] = due.nome; dp["duelo"] = due.nv
 		sim = Corrida.new(Desenhos.Cartao.pista(def), dp, Jogo.d.liga)
 		if copa != "": corpo.add_child(Desenhos.Capa.new(Jogo.copa_info(), 220))
-		if sim.chefe != "": corpo.add_child(_duelo())
+		if sim.chefe != "": corpo.add_child(_duelo()); Som.toca("duelo", -4)
 		var ca := Desenhos.Cartao.new(def, 9); ca.custom_minimum_size = Vector2(0, 150 if sim.chefe != "" or copa != "" else 230); corpo.add_child(ca)
 		var et := UI.selo(def.bonus, UI.LIMA, 23); et.position = Vector2(14, 12); ca.add_child(et)
+		if Jogo.d.recordes.has(def.id): var rc := UI.selo("Seu recorde " + UI.tempo(Jogo.d.recordes[def.id]).replace(".", ","), UI.PAPEL, 21, UI.INK); rc.set_anchors_preset(PRESET_BOTTOM_LEFT); rc.grow_vertical = GROW_DIRECTION_BEGIN; rc.offset_left = 14; rc.offset_bottom = -16; ca.add_child(rc)
 		if copa == "" and sim.chefe == "" and not _trocou and m.forcar_pista == "" and Dados.pistas_abertas(Jogo.d.liga).size() > 1:
 			var bo := UI.custo(UI.botao("Outra", "escuro", func():
 				if _g: return

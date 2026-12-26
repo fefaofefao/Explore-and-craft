@@ -106,6 +106,9 @@ var chuva_ini := -1.0
 var chuva_fim := -1.0
 var chance_chuva := 0.0
 var fotos: Array[Dictionary] = []
+var trilha := []          # posições leves dos últimos 2 s, para o replay
+var lance := {}           # melhor ultrapassagem: {nome, pos, volta, t, nota, q: quadros}
+var _lance := {}          # ainda gravando o que vem depois da manobra
 var _foto_t := 0.0
 var rebobinas := 1
 var trocas := 1
@@ -922,6 +925,7 @@ func _ultrapassou(c: Carro, o: Carro) -> void:
 		for id in c.recarga: c.recarga[id] -= 5.0
 	if c.jogador:
 		ultrapassagens += 1
+		_gravar_lance(o)
 		ev("passei", {"o": o}); if rng.randf() < 0.4: _fala(o, 4)
 	elif o.jogador:
 		ev("levei", {"o": c}); if rng.randf() < 0.6: _fala(c, 3)
@@ -940,6 +944,19 @@ func _fotografar() -> void:
 	for c in carros: f.c.append(c.foto())
 	fotos.append(f)
 	if fotos.size() > int(REBOBINAR_SEG / PASSO_FOTO): fotos.pop_front()
+	var q := {"t": tempo, "c": carros.map(func(c): return [c.s, c.d, c.v, c.vd, c.boost_t, c.boost_f, c.lento_t, c.escudo_t, c.freando])}
+	trilha.append(q)
+	if trilha.size() > 21: trilha.pop_front()
+	if not _lance.is_empty():
+		_lance.q.append(q)
+		if tempo >= _lance.t + 1.5: lance = _lance; _lance = {}
+
+## Guarda a manobra se ela vale mais que a melhor até agora: posição alta, volta final e rival marcado contam mais.
+func _gravar_lance(o: Carro) -> void:
+	var volta := clampi(int(maxf(eu.s, 0.0) / pista.L) + 1, 1, voltas)
+	var nota := 9 - eu.colocacao + (4 if volta == voltas else 0) + (5 if o.nome == nemesis or o.nome == chefe else 0) + (3 if eu.colocacao == 1 else 0)
+	if trilha.size() < 12 or nota < int(lance.get("nota", 0)) or (not _lance.is_empty() and nota <= int(_lance.nota)): return
+	_lance = {"nome": o.nome, "id": o.id, "pos": eu.colocacao, "volta": volta, "t": tempo, "nota": nota, "q": trilha.duplicate()}
 
 func pode_rebobinar() -> bool:
 	return rebobinas > 0 and fotos.size() > 25 and eu.fim < 0.0 and oferta.is_empty() and largou
@@ -971,6 +988,8 @@ func restaurar(f: Dictionary) -> void:
 	decisoes = decisoes.filter(func(q): return q.t <= tempo)
 	for q in decisoes: if tempo - q.t < 12.0: q.g = null
 	_volta_ini = f.volta_ini
+	trilha.clear(); _lance = {}
+	if not lance.is_empty() and lance.t > tempo: lance = {}   # manobra desfeita pelo Rebobinar
 	for i in carros.size(): carros[i].revelar(f.c[i])
 	ordem.sort_custom(func(a, b): return a.colocacao < b.colocacao)
 

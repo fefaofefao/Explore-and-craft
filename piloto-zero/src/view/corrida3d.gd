@@ -3,6 +3,7 @@ extends Node3D
 ## Liga a simulação ao mundo 3D: carros, câmera, efeitos e som do motor.
 
 signal terminou_filme
+signal terminou_replay
 var sim: Corrida
 var mundo: Mundo
 var carros: Array[Carro3D] = []
@@ -110,6 +111,8 @@ func _process(dt: float) -> void:
 	if sim == null: return
 	dt = minf(dt, 0.05)
 	_cam_t += dt
+	if not _rep.is_empty():
+		_rodar_replay(dt); return
 	if not filme.is_empty():
 		_rodar_filme(dt)
 	elif not pausado:
@@ -216,6 +219,12 @@ func _camera(dt: float, seco := false) -> void:
 			olho = c3.global_position + c3.global_basis * Vector3(sin(a) * 7.0, lerpf(1.2, 3.3, f), cos(a) * 8.0)
 			alvo = c3.global_position + c3.global_basis * Vector3(0, .8, lerpf(0.0, -8.0, f))
 			suave = 60.0
+		"replay":
+			olho = _rep_olho
+			var ri := carros[_rep.id].global_position
+			alvo = c3.global_position.lerp(ri, .5 * smoothstep(40.0, 12.0, c3.global_position.distance_to(ri))) + Vector3.UP * .4
+			fov = clampf(rad_to_deg(2.0 * atan(9.0 / maxf(4.0, olho.distance_to(alvo)))), 20.0, 88.0)
+			suave = 60.0
 		"podio":
 			var a := _cam_t * 0.28 + 2.2
 			olho = c3.global_position + c3.global_basis * Vector3(sin(a) * 6.8, 2.1, cos(a) * 6.8)
@@ -277,6 +286,39 @@ func _rodar_filme(dt: float) -> void:
 		if c.jogador: sim.eu.s = s; sim.eu.d = d
 	_camera(dt, true)
 	sim.eu.s = guarda_s; sim.eu.d = guarda_d
+
+# ---------- replay da melhor ultrapassagem ----------
+var _rep := {}; var _rep_t := 0.0; var _rep_olho := Vector3.ZERO; var _rep_volta := []
+const _REP_CAMPOS := ["s", "d", "v", "vd", "boost_t", "boost_f", "lento_t", "escudo_t", "freando"]
+## Câmera de TV parada à beira da pista, em câmera lenta. O estado real dos carros volta no fim.
+func repetir(l: Dictionary) -> void:
+	_rep = l; _rep_t = maxf(l.q[0].t, l.t - 1.35); modo_cam = "replay"; _rep_volta = []
+	for c in sim.carros: _rep_volta.append(_REP_CAMPOS.map(func(k): return c.get(k)) + [c.roda_t, c.modo]); c.roda_t = 0.0; c.modo = 1
+	var m := 0; for i in l.q.size(): if l.q[i].t <= l.t: m = i
+	var a: Array = l.q[m].c[sim.eu.id]; var s: float = a[0] + a[2] * .35; var lado := -1.0 if sim.pista.curva_em(s) > 0.0 else 1.0
+	_rep_olho = sim.pista.ponto(s, lado * 9.6) + Vector3.UP * 2.3
+	_quadro_replay(0.0); _camera(.016, true)
+func _quadro_replay(dt: float) -> void:
+	var q: Array = _rep.q; var i := 0
+	while i < q.size() - 2 and q[i + 1].t <= _rep_t: i += 1
+	var f := clampf((_rep_t - q[i].t) / maxf(.001, q[i + 1].t - q[i].t), 0.0, 1.0)
+	for k in sim.carros.size():
+		var a: Array = q[i].c[k]; var b: Array = q[i + 1].c[k]; var c := sim.carros[k]
+		for j in 4: c.set(_REP_CAMPOS[j], lerpf(a[j], b[j], f))
+		for j in range(4, 9): c.set(_REP_CAMPOS[j], a[j])
+	_posicionar(dt)
+func _rodar_replay(dt: float) -> void:
+	var antes := _rep_t; var perto := absf(_rep_t - _rep.t) < .55
+	_rep_t += dt * (.42 if perto else .8)   # mais lento na hora da manobra
+	if antes < _rep.t and _rep_t >= _rep.t: Som.toca("vento", -3, .8); Som.toca("torcida", -6)
+	if _rep_t >= _rep.q[-1].t: parar_replay(); return
+	_quadro_replay(dt * .5); _camera(dt); _sons(dt)
+func parar_replay() -> void:
+	if _rep.is_empty(): return
+	for i in sim.carros.size():
+		var c := sim.carros[i]; for j in 9: c.set(_REP_CAMPOS[j], _rep_volta[i][j])
+		c.roda_t = _rep_volta[i][9]; c.modo = _rep_volta[i][10]
+	_rep = {}; _posicionar(0.0); podio(); _camera(.016, true); terminou_replay.emit()
 
 # ---------- efeitos ----------
 func _solta(p: CPUParticles3D, onde: Vector3, vida := 2.0) -> void:

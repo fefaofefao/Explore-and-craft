@@ -47,6 +47,19 @@ func _ready() -> void:
 	Jogo.d.duelos.Bigode = 2; r = due.call("Bigode", 3, 1, true); ok("12 lendas: pintura e título", r.duelo.lenda and "duelo3" in Jogo.titulos() and Jogo.titulo_nome("duelo3") == "Dono do Salão")
 	# vitrine
 	Jogo.d.gemas = 100; var vi := Jogo.ver_vitrine(); var ni: int = Jogo.d.inv.size(); ok("vitrine: 3 peças de tipos diferentes", vi.p.size() == 3 and vi.p[0].slot != vi.p[1].slot and vi.p[1].slot != vi.p[2].slot); ok("compra", Jogo.comprar_vitrine(0) == "" and Jogo.d.gemas == 72 and Jogo.d.inv.size() == ni + 1); ok("não compra duas vezes", Jogo.comprar_vitrine(0) != "" and Jogo.d.gemas == 72); ok("sem gemas não compra a terceira depois da segunda", Jogo.comprar_vitrine(1) == "" and Jogo.comprar_vitrine(2) == "Gemas insuficientes")
+	# lance do replay: guarda o melhor, some se for rebobinado, não muda a corrida
+	c = nova("baia"); c.largou = true; c.tempo = 10.0; var alvo_o: Corrida.Carro = c.carros[0] if not c.carros[0].jogador else c.carros[1]
+	for i in 15: c.tempo += .1; c._fotografar()
+	c.eu.colocacao = 4; c._gravar_lance(alvo_o); for i in 20: c.tempo += .1; c._fotografar()
+	ok("lance guardado", c.lance.get("pos", 0) == 4 and c.lance.nome == alvo_o.nome and c.lance.q[0].t < c.lance.t - 1.0 and c.lance.q[-1].t >= c.lance.t + 1.4)
+	c.eu.colocacao = 7; c._gravar_lance(alvo_o); ok("lance pior não troca", c._lance.is_empty()); c.eu.colocacao = 2; c._gravar_lance(alvo_o); for i in 20: c.tempo += .1; c._fotografar()
+	ok("lance melhor troca", c.lance.pos == 2); var fo: Dictionary = c.fotos[0]; fo = fo.duplicate(); fo.tempo = c.lance.t - 1.0; c.restaurar(fo); ok("lance rebobinado some", c.lance.is_empty() and c.trilha.is_empty())
+	# jornal da semana
+	Jogo.d.semana = {}; Jogo.d.jornal = {}; Jogo.dia_teste = "2026-12-21"; var na: String = Jogo.d.nome; Jogo.d.liga = 2; Jogo.d.pontos = 0
+	termina(nova("baia"), 1); termina(nova("baia"), 2); Jogo.dia_teste = "2026-12-27"; termina(nova("neon"), 6); ok("semana vai de segunda a domingo", Jogo.d.semana.n == 3 and Jogo.d.semana.v == 1 and Jogo.d.semana.p == 2 and Jogo.d.semana.pis == {"baia": 2, "neon": 1} and Jogo.d.semana.moedas > 0 and Jogo.d.jornal.is_empty())
+	Jogo.dia_teste = "2026-12-28"; Jogo.virar_semana(); ok("segunda sai o jornal", Jogo.d.jornal.n == 3 and Jogo.d.semana.n == 0 and Desafios.Jornal.manchete(Jogo.d.jornal, na).size() == 2)
+	var js = JSON.parse_string(JSON.stringify(Jogo.d.jornal)); ok("jornal lido do arquivo", Desafios.Jornal.manchete(js, na) == Desafios.Jornal.manchete(Jogo.d.jornal, na) and Desafios.Jornal.rivais(js) == Desafios.Jornal.rivais(Jogo.d.jornal))
+	var gj: int = Jogo.d.gemas; Jogo.ler_jornal(); Jogo.ler_jornal(); ok("jornal paga uma vez", Jogo.d.gemas == gj + Jogo.JORNAL_GEMAS); termina(nova("baia"), 1); Jogo.dia_teste = "2027-01-04"; Jogo.virar_semana(); ok("menos de 3 corridas: sem jornal", Jogo.d.jornal.is_empty()); Jogo.dia_teste = ""
 	# ida e volta pelo arquivo (números viram decimais no JSON)
 	Jogo.d.titulo = "box"; Jogo.d.pistas = {"baia": 7}; var j = JSON.parse_string(JSON.stringify(Jogo.d)); Jogo.d = Jogo.novo(); for k in j: Jogo.d[k] = Jogo._tipo(Jogo.d.get(k), j[k])
 	for k in Jogo.d.pistas: Jogo.d.pistas[k] = int(Jogo.d.pistas[k])

@@ -124,6 +124,22 @@ def sfx_ambiente():
     for n,x in P.items():
         x=x/np.abs(x).max()*.6; tmp=f'{OUT}/amb_{n}.tmp.wav'; wavfile.write(tmp,SR,(x*32767).astype(np.int16)); subprocess.run(['ffmpeg','-y','-loglevel','error','-i',tmp,'-c:a','libvorbis','-q:a','2',f'{OUT}/amb_{n}.ogg'],check=True); os.remove(tmp)
 
+def sfx_vinhetas():
+    """duelo (tensão, tambores e metais), pódio (fanfarra) e jornal (prensa)"""
+    def nota(n,d,k=3.,br=.6): f=440*2**((n-69)/12); t=t_(d); y=sum(saw(f*q,t) for q in(.997,1.,1.004))/3; return filt(y,900+5200*br*1.0)*np.minimum(1,t/.018)*np.exp(-t*k)
+    def tambor(f=70,d=.5): t=t_(d); return np.sin(2*np.pi*np.cumsum(f*(1+1.6*np.exp(-t*34)))/SR)*np.exp(-t*7)+.18*filt(rng.standard_normal(len(t)),1800)*np.exp(-t*24)
+    def monta(d,ev): 
+        o=np.zeros(int(SR*d))
+        for t,y,g in ev: a=int(SR*t); y=y[:len(o)-a]; o[a:a+len(y)]+=y*g
+        return np.tanh(o*1.1)
+    def ac(ns,d,k=3.,br=.6): return sum(nota(n,d,k,br) for n in ns)/len(ns)**.6
+    ev=[(t,tambor(),1.) for t in(0,.18,.36,.9)]+[(0,ac((38,45,50),.5,5,.3),.8),(.36,ac((38,45,50,53),.5,5,.3),.8),(.9,ac((34,46,53,58,62),1.3,1.7,.7),1.)]+[(.54+i*.06,tambor(120,.2),.35+.08*i) for i in range(6)]
+    wav('duelo',monta(2.2,ev),.72)
+    ev=[(0,ac((60,64,67),.22,7),.8),(.15,ac((60,64,67),.22,7),.8),(.30,ac((60,64,67),.22,7),.8),(.45,ac((67,72,76),.5,3),.9),(.80,ac((65,69,74),.3,5),.85),(1.0,ac((67,72,76,79,84),1.6,1.5,.9),1.)]+[(t,tambor(90,.4),.7) for t in(0,.45,1.0)]
+    wav('podio',monta(2.6,ev),.6)
+    x=np.concatenate([(filt(rng.standard_normal(int(SR*.09)),[300,2600],'band')*np.exp(-t_(.09)*30)+.5*np.sin(2*np.pi*95*t_(.09))*np.exp(-t_(.09)*25)) for _ in range(6)]); d=.5; f=filt(rng.standard_normal(int(SR*d)),[1500,7000],'band')*np.sin(np.pi*t_(d)/d)**2*.35
+    wav('jornal',np.concatenate([x,f]),.5)
+
 def musica(nome, bpm, prog, arp, forte, voltas=2, solo=None):
     b=60/bpm; comp=len(prog)*4*b*voltas; N=int(SR*comp); L=np.zeros(N+SR*2); R=np.zeros(N+SR*2); Dr=np.zeros(N+SR*2); Bx=np.zeros(N+SR*2)
     def poe(buf,y,t0,g=1): a=int(SR*t0); buf[a:a+len(y)]+=y*g
@@ -176,6 +192,7 @@ def musica(nome, bpm, prog, arp, forte, voltas=2, solo=None):
     tmp=f'{OUT}/{nome}.tmp.wav'; wavfile.write(tmp,SR,(x*32767).astype(np.int16))
     subprocess.run(['ffmpeg','-y','-loglevel','error','-i',tmp,'-c:a','libvorbis','-q:a','3',f'{OUT}/{nome}.ogg'],check=True); os.remove(tmp)
 if sys.argv[1:]==['cartas']: sfx_cartas(); sys.exit()
+if sys.argv[1:]==['vinhetas']: sfx_vinhetas(); sys.exit()
 if sys.argv[1:]==['ambiente']: sfx_ambiente(); sys.exit()
 sfx(); sfx_corrida(); sfx_cartas(); sfx_ambiente()
 Am=(45,[57,60,64,67]);F=(41,[57,60,65,69]);Cc=(48,[55,60,64,67]);G=(43,[55,59,62,67]);Dm=(38,[57,62,65,69]);Em=(40,[55,59,64,67])
