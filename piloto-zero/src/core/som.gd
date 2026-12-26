@@ -34,11 +34,23 @@ func _ready() -> void:
 	_motor = AudioStreamPlayer.new(); add_child(_motor)
 	_chuva = AudioStreamPlayer.new(); add_child(_chuva); _amb = AudioStreamPlayer.new(); add_child(_amb)
 	_motor2 = AudioStreamPlayer.new(); add_child(_motor2); _rival = AudioStreamPlayer.new(); add_child(_rival); _gente = AudioStreamPlayer.new(); add_child(_gente); _pneu = AudioStreamPlayer.new(); add_child(_pneu)
+	var be := AudioServer.bus_count; AudioServer.add_bus(be); AudioServer.set_bus_name(be, "Efeitos")
+	for q in _vozes + [_chuva, _gente, _pneu, _amb]: q.bus = "Efeitos"
 	for n in ["Musica", "Motor", "Rival"]:
 		var b := AudioServer.bus_count; AudioServer.add_bus(b); AudioServer.set_bus_name(b, n)
 		var f := AudioEffectLowPassFilter.new(); AudioServer.add_bus_effect(b, f); AudioServer.set_bus_effect_enabled(b, 0, false); _filtros.append(f)
 	_pan = AudioEffectPanner.new(); AudioServer.add_bus_effect(AudioServer.get_bus_index("Rival"), _pan)
 	_mus.bus = "Musica"; _motor.bus = "Motor"; _motor2.bus = "Motor"; _rival.bus = "Rival"
+	volumes()
+
+## Níveis escolhidos em Ajustes (1 = mistura original).
+func volumes() -> void:
+	for q in [["Efeitos", "vol_som"], ["Motor", "vol_motor"], ["Rival", "vol_motor"], ["Musica", "vol_mus"]]:
+		var v: float = Jogo.d.get(q[1], 1.0); AudioServer.set_bus_volume_db(AudioServer.get_bus_index(q[0]), linear_to_db(maxf(v, .0001)))
+## Acelerada curta para ouvir o nível escolhido.
+func amostra_motor() -> void:
+	if _motor.playing: return
+	var tw := create_tween(); tw.tween_method(func(x): motor(x, 1.0), 20.0, 62.0, .9); tw.tween_callback(func(): motor(0, 0))
 
 func _carrega(n: String) -> AudioStream:
 	if not _sfx.has(n):

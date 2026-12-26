@@ -51,6 +51,26 @@ class Barra extends Control:
 		for i in 9: p.append(Vector2(r.position.x + k, r.position.y + k) + Vector2.from_angle(PI / 2 + PI * i / 8) * k)
 		draw_colored_polygon(p, c); p.append(p[0]); draw_polyline(p, c, 1.0, true)
 
+## Controle deslizante de volume, de 0 a 150%; a marca do meio é o nível original.
+class Nivel extends Control:
+	signal mudou(v: float)
+	signal soltou
+	var v := 1.0
+	func _init(x := 1.0) -> void: v = x; custom_minimum_size = Vector2(150, 56); size_flags_horizontal = SIZE_EXPAND_FILL
+	func _gui_input(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.button_index == 1:
+			if e.pressed: _vai(e.position.x)
+			else: soltou.emit()
+		elif e is InputEventMouseMotion and e.button_mask & 1: _vai(e.position.x)
+	func _vai(x: float) -> void:
+		var n := clampf((x - 20.0) / (size.x - 40.0), 0.0, 1.0) * 1.5; n = snappedf(n, .05); if absf(n - 1.0) < .06: n = 1.0
+		if n != v: v = n; mudou.emit(v); queue_redraw()
+	func _draw() -> void:
+		var y := size.y * .5; var a := 20.0; var w := size.x - 40.0; var x := a + w * v / 1.5
+		draw_line(Vector2(a, y), Vector2(a + w, y), UI.TINTA, 20, true); draw_circle(Vector2(a, y), 10, UI.TINTA, true, -1, true); draw_circle(Vector2(a + w, y), 10, UI.TINTA, true, -1, true)
+		draw_line(Vector2(a, y), Vector2(a + w, y), Color("d9c5a5"), 11, true); if x > a: draw_line(Vector2(a, y), Vector2(x, y), UI.CIANO, 11, true)
+		draw_line(Vector2(a + w / 1.5, y - 16), Vector2(a + w / 1.5, y + 16), UI.TINTA, 4); draw_circle(Vector2(x, y), 20, UI.TINTA, true, -1, true); draw_circle(Vector2(x, y), 15, UI.LIMA, true, -1, true)
+
 class Mapa extends Control:
 	var pts := PackedVector2Array()
 	var portoes := PackedVector2Array()

@@ -470,10 +470,19 @@ class Ajustes extends Janela:
 	func _m() -> void:
 		for c in get_children(): remove_child(c); c.queue_free()
 		abrir("Ajustes", 60)
-		for q in [["som", "Sons", "som"], ["musica", "Música", "musica"], ["vibra", "Vibração", "vibra"]]:
-			var on: bool = Jogo.d[q[0]]
-			var h := UI.hb(16); vb.add_child(h); h.add_child(UI.icone(q[2], 44, UI.INK if on else Color("c9b8a0"))); var l := UI.rot(q[1], 30, UI.INK); l.size_flags_horizontal = SIZE_EXPAND_FILL; h.add_child(l)
-			var b := UI.botao("Ligado" if on else "Desligado", "lima" if on else "escuro", func(): Jogo.d[q[0]] = not Jogo.d[q[0]]; Som.atualizar_musica(); Jogo.salvar(); _m(), "", 25, 66); b.custom_minimum_size.x = 170; h.add_child(b)
+		for q in [["som", "vol_som", "Efeitos", "som"], ["som", "vol_motor", "Motores", "motor"], ["musica", "vol_mus", "Música", "musica"]]:
+			var h := UI.hb(14); vb.add_child(h); h.add_child(UI.icone(q[3] if q[3] != "motor" else "relogio", 42, UI.INK)); var l := UI.rot(q[2], 28, UI.INK); l.custom_minimum_size.x = 118; h.add_child(l)
+			var n := Desenhos.Nivel.new(Jogo.d[q[1]] if Jogo.d[q[0]] else 0.0); h.add_child(n); var pc := UI.rot("%d%%" % roundi(n.v * 100), 25, UI.INK, UI.F_NUM, 2); pc.custom_minimum_size.x = 76; h.add_child(pc)
+			n.mudou.connect(func(x):
+				pc.text = "%d%%" % roundi(x * 100); Jogo.d[q[1]] = x
+				if x > 0.0: Jogo.d[q[0]] = true
+				Som.volumes())
+			n.soltou.connect(func():
+				Jogo.d.musica = Jogo.d.vol_mus > 0.0; Jogo.d.som = Jogo.d.vol_som > 0.0 or Jogo.d.vol_motor > 0.0; Som.atualizar_musica(); Jogo.salvar()
+				if q[1] == "vol_som": Som.toca("moeda", -4)
+				elif q[1] == "vol_motor": Som.amostra_motor())
+		var on0: bool = Jogo.d.vibra; var h0 := UI.hb(16); vb.add_child(h0); h0.add_child(UI.icone("vibra", 42, UI.INK if on0 else Color("c9b8a0"))); var l0 := UI.rot("Vibração", 28, UI.INK); l0.size_flags_horizontal = SIZE_EXPAND_FILL; h0.add_child(l0)
+		var b0 := UI.botao("Ligada" if on0 else "Desligada", "lima" if on0 else "escuro", func(): Jogo.d.vibra = not Jogo.d.vibra; Jogo.salvar(); Som.vibra(60); _m(), "", 25, 62); b0.custom_minimum_size.x = 160; h0.add_child(b0)
 		var hq := UI.hb(10); vb.add_child(hq); var lq := UI.rot("Gráficos", 30, UI.INK); lq.size_flags_horizontal = SIZE_EXPAND_FILL; hq.add_child(lq)
 		for i in range(-1, 3):
 			var on: bool = Jogo.d.qual_auto if i < 0 else (not Jogo.d.qual_auto and int(Jogo.d.qualidade) == i)
@@ -484,10 +493,7 @@ class Ajustes extends Janela:
 				m.qualidade(); Jogo.salvar(); _m(), "", 24, 66))
 		var nq: String = ["mínimo", "leve", "alto", "ultra"][m.nivel()]
 		vb.add_child(UI.rot(("O jogo ajusta sozinho · agora no %s" % nq if Jogo.d.qual_auto else "Você escolheu o nível") + (" · última corrida a %d quadros/s" % int(Jogo.d.fps) if Jogo.d.fps > 0 else ""), 20, UI.INK2, UI.F_TXT, 1))
-		var hn := UI.hb(10); vb.add_child(hn); var ln := LineEdit.new(); ln.text = Jogo.d.nome; ln.max_length = 14; ln.size_flags_horizontal = SIZE_EXPAND_FILL; ln.custom_minimum_size.y = 72; ln.add_theme_font_override("font", UI.F_FOR); ln.add_theme_font_size_override("font_size", 28); ln.add_theme_stylebox_override("normal", UI.est(Color.WHITE, Color.WHITE, 12).margens(18, 8)); ln.add_theme_stylebox_override("focus", StyleBoxEmpty.new()); ln.add_theme_color_override("font_color", UI.INK); ln.add_theme_color_override("caret_color", UI.INK); hn.add_child(ln)
-		hn.add_child(UI.botao("Salvar nome", "azul", func():
-			var s := ln.text.strip_edges()
-			if s != "": Jogo.d.nome = s; Jogo.salvar(); m.tela_mudou(); m.toast("Nome salvo", UI.VERDE), "", 25, 72))
+		vb.add_child(UI.botao("Nome e título do piloto", "azul", func(): fechar(); m.popup(Perfil.new(m)), "piloto", 26, 74))
 		vb.add_child(UI.rot("Piloto Zero " + str(ProjectSettings.get_setting("application/config/version")), 20, UI.INK2, UI.F_TXT, 1))
 
 # ================= LOJA =================

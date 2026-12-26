@@ -17,12 +17,22 @@ Fora do ciclo (só com decisão do dono do jogo): publicação na Play Store, an
 - Pódio animado, torcida em 3D nas primeiras fileiras, explicação na primeira visita de Desafios e Sede.
 - 16 sons de carta, um por carta; a fusão toca os dois juntos.
 
+## Feito na 1.6.0
+- Sede em 3D: maquete com as 15 obras, que aparecem ao construir, e o carro treinando no circuito.
+- Selos de pista (pódio, vitória e um desafio próprio); com os três, +1 troca de cartas naquela pista. "Outra pista" por 5 gemas.
+- Capa ilustrada em cada Copa e foto real em cada pista (`tests/capas.tscn` + `tools/capas.py`).
+- Perfil do piloto: nome, título ganho com medalhas e números da carreira.
+- Provador na garagem, presente do rival parceiro no rádio e "melhor decisão" no resultado.
+- Marco e som ambiente próprios em cada pista; ronco do motor muda com o grau da peça.
+- Volumes separados de efeitos, motores e música.
+- Economia com 30 carreiras por perfil: prêmios encurtam a carreira de 1% a 8%.
+
 ## Próximas (em ordem)
-1. Conferir no celular: quadros por segundo mostrados em Ajustes e volume de cada som. Ajustar os níveis com esse número.
-2. Sede: mostrar as obras em 3D no fundo da tela.
-3. Carro do jogador: metade do peso que sobra; testar contorno só em volta da silhueta.
-4. Fim de semana: capa própria para cada Copa na tela de preparação.
-5. Conquistas: título para mostrar ao lado do nome do jogador.
-6. Rival parceiro: carta de presente na corrida quando ele está logo à frente.
-7. Garagem: mostrar no carro a peça que está sendo comparada.
-8. Economia: repetir `tools/economia.sh 6 com` e `sem` depois de mexer em prêmios (meta: diferença menor que 15%).
+1. Conferir no celular: quadros por segundo em Ajustes, volumes que o jogador escolheu e tamanho dos textos.
+2. Carro do jogador: usar malha intermediária nos níveis mínimo e leve.
+3. Liga Mestre: objetivo para quem já chegou ao topo.
+4. Rivais: tela de cada um com história, retrospecto e fala conforme o humor.
+5. Loja: vitrine com as peças 3D no lugar da lista de caixas.
+6. Troféus das Copas expostos na maquete da sede.
+7. Fala curta dos rivais no pódio.
+8. Tamanho do APK (63 MB): ver o que pesa e cortar.

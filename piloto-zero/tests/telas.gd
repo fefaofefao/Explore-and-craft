@@ -139,3 +139,8 @@ func rodada3() -> void:
 	m.mostrar("garagem"); await esp(1.0); var p: Dictionary = Jogo.d.inv.filter(func(x): return x.slot == "asa_t")[0]; m.popup(Telas.Ficha.new(m, p, false)); await esp(.5); await foto("t_ficha"); m.janelas.get_child(0).queue_free(); m.tela.provar(p); await esp(1.6); await foto("t_prova")
 	m.mostrar("inicio"); await esp(1.2); m.preparar(); await esp(.7); await foto("t_roleta"); await esp(2.8); await foto("t_preparar"); m.janelas.get_child(0).queue_free(); await esp(.2)
 	m.preparar(Jogo.copa_info().id); await esp(3.6); await foto("t_prepcopa")
+func revista() -> void:
+	Jogo.d.liga = 9
+	for q in ["loja", "passe", "pilotos", "carreira"]: m.mostrar(q); await esp(1.1); await foto("v_" + q)
+	m.popup(Telas.Ajustes.new(m)); await esp(.6); var nv = m.janelas.find_children("*", "Control", true, false).filter(func(x): return x is Desenhos.Nivel); nv[1]._vai(60); nv[1].soltou.emit(); await foto("v_ajustes"); print("motor ", Jogo.d.vol_motor, " bus ", AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Rival"))); m.janelas.get_child(0).queue_free(); await esp(.2)
+	m.popup(Telas.Chances.new(m)); await esp(.6); await foto("v_chances"); m.janelas.get_child(0).queue_free(); await esp(.2); m.popup(Carreira.Propostas.new(m)); await esp(.6); await foto("v_propostas")

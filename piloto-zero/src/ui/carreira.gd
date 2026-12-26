@@ -102,6 +102,9 @@ func _parada(n: int) -> void:
 	if pr.peca: it.append(["motor", "G%d" % pr.peca, "t"])
 	v.add_child(_chip(it, ab, dir))
 	for t in novidades(n): v.add_child(_nota(t, ab, dir))
+	var larg := v.get_combined_minimum_size().x   # prêmio comprido não passa da borda
+	if dir: v.position.x = minf(v.position.x, 712.0 - larg)
+	else: v.position.x = maxf(q.x - 84 - larg, 8.0)
 	if Dados.tem_final(n):
 		var inf: Dictionary = Dados.LIGA_INFO[n / 5]; v.add_child(_nota("Final contra %s" % inf.chefe, n < Jogo.d.liga, dir, true))
 func _chip(it: Array, feito: bool, dir: bool) -> Control:
