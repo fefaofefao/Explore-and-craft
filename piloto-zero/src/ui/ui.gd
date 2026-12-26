@@ -38,9 +38,13 @@ static func sombra(l: Label, t := 5, c := TINTA) -> Label:
 	l.add_theme_color_override("font_outline_color", c)
 	return l
 
+const ITENS := ["motor", "asa_d", "asa_t", "pneus", "carro", "moeda", "gema", "ficha", "caixa_azul", "caixa_roxa", "caixa_ouro"]
 static func icone(n: String, tam := 40.0, cor := Color.WHITE) -> TextureRect:
 	var t := TextureRect.new()
-	t.texture = load("res://assets/icons/%s.svg" % n)
+	# peças, moeda, gema e ficha têm versão 3D renderizada; o resto é símbolo de uma cor
+	var rico: String = "carro" if n == "carroceria" else n
+	if rico in ITENS and tam >= 44.0: t.texture = load("res://assets/itens/%s.png" % rico); tam *= 1.12; cor = Color(1, 1, 1, cor.a)
+	else: t.texture = load("res://assets/icons/%s.svg" % n)
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	t.custom_minimum_size = Vector2(tam, tam)

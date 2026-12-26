@@ -32,7 +32,9 @@ const TALENTOS := {
 	"patrocinio": {"nome": "Logo premium", "desc": "+15% de moedas na corrida"},
 	"troca": {"nome": "Segunda chance", "desc": "+1 troca de cartas por corrida"},
 }
-const CUSTO_SORTEIO := 50
+## Sorteio mais caro nas ligas altas (as peças também saem melhores); vender nunca rende mais que sortear.
+func custo_sorteio(n: int) -> int:
+	return [50, 130, 260, 420, 600, 750][liga_idx(n)]
 
 func sorteios_para_nivel(nv: int) -> int:
 	return 8 + nv * 5
@@ -113,7 +115,7 @@ const LIGA_INFO := [
 ]
 const DIV := ["V", "IV", "III", "II", "I"]
 const PONTOS_DIV := 40
-const PONTOS_POS := [20, 14, 10, 6, 2, -2, -6, -10]
+const PONTOS_POS := [13, 8, 5, 2, 0, -4, -7, -10]
 const MOEDAS_POS := [140, 105, 80, 65, 50, 40, 32, 25]
 
 func liga_nome(n: int) -> String:
@@ -130,7 +132,7 @@ func tem_final(n: int) -> bool:
 
 ## Força média dos rivais (na mesma escala da nota do carro), por degrau.
 ## Anda junto com o teto de peças da liga: ver peca_teto() e tests/economia.
-const FORCA := [4.0, 9.0, 15.0, 22.0, 30.0, 39.0]
+const FORCA := [4.0, 15.5, 25.5, 35.0, 46.0, 57.0]
 func forca_rivais(n: int) -> float:
 	var t := n / 5
 	if t >= 5: return minf(68.0, FORCA[5] + (n - 25) * 1.5)

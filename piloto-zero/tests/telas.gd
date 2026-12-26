@@ -11,11 +11,11 @@ func esp(s: float) -> void: await get_tree().create_timer(s).timeout
 func _ready() -> void:
 	seed(5)
 	RenderingServer.render_loop_enabled = false
-	var a := OS.get_cmdline_user_args(); pasta = a[0]
+	var a := OS.get_cmdline_user_args(); pasta = a[0]; DirAccess.make_dir_recursive_absolute(pasta)
 	Jogo.sem_salvar = true; Jogo.d = Jogo.novo(); Jogo.d.missoes = [{"id": "corridas", "p": 3}, {"id": "podios", "p": 1}, {"id": "passar", "p": 6}]
 	for s in Dados.SLOTS: Jogo.d.equip[s] = Jogo.nova_peca([2, 5, 4, 3, 6][Dados.SLOTS.find(s)], s)
 	for i in 11: Jogo.d.inv.append(Jogo.nova_peca(1 + i % 8))
-	Jogo._arrumar(); Jogo.d.moedas = 4520; Jogo.d.gemas = 230; Jogo.d.liga = 3; Jogo.d.pontos = 22; Jogo.d.passe_xp = 560; Jogo.d.passe_pego = [1, 2]; Jogo.d.nemesis = "Kira Sato"; Jogo.d.equipe = "posto"; Jogo.d.contrato = {"r": 5, "ok": 2, "aum": 0}; Jogo.d.pilotos = {"zero": {"e": 2, "c": 3}, "lola": {"e": 1, "c": 2}, "nara": {"e": 3, "c": 0}, "beto": {"e": 1, "c": 1}}; Jogo.d.piloto = "lola"
+	Jogo._arrumar(); Jogo.d.visto = ["inicio"]; Jogo.d.moedas = 4520; Jogo.d.gemas = 230; Jogo.d.liga = 3; Jogo.d.pontos = 22; Jogo.d.passe_xp = 560; Jogo.d.passe_pego = [1, 2]; Jogo.d.nemesis = "Kira Sato"; Jogo.d.equipe = "posto"; Jogo.d.contrato = {"r": 5, "ok": 2, "aum": 0}; Jogo.d.pilotos = {"zero": {"e": 2, "c": 3}, "lola": {"e": 1, "c": 2}, "nara": {"e": 3, "c": 0}, "beto": {"e": 1, "c": 1}}; Jogo.d.piloto = "lola"
 	m = load("res://src/main.tscn").instantiate(); m.ultima_pista = a[2] if a.size() > 2 else "baia"
 	add_child(m); await esp(1.0)
 	await call(a[1]); get_tree().quit()
@@ -84,3 +84,16 @@ func icone() -> void:
 	RenderingServer.render_loop_enabled = true
 	for i in 6: await get_tree().process_frame
 	sv.get_texture().get_image().save_png(pasta + "/carro_icone.png"); print("ok")
+## Final contra o chefe com carro forte: duelo, resultado e cerimônia.
+func final() -> void:
+	Jogo.d.liga = 9; Jogo.d.pontos = 40; Jogo.d.final = true; for s in Dados.SLOTS: Jogo.d.equip[s] = Jogo.nova_peca(9, s)
+	m.mostrar("inicio"); await esp(1.0); await foto("final_inicio"); m.preparar(); await esp(3.6); await foto("final_duelo"); m.janelas.get_child(0)._ir(); await esp(3.0); Jogo.d.auto = true;
+	var h: Hud = m.tela; var g := 0
+	while h._res == null and g < 14000:
+		g += 1
+		if h._estado == "contagem" and h._verde: h._tocar_largada()
+		if h._estado == "cartas": h._pegar(h.sim.melhor_oferta())
+		if h._radio_no: h._responder(true)
+		if h._box_no: h._toque_pit()
+		await get_tree().process_frame
+	await esp(.8); await foto("final_resultado"); print("pos ", h.sim.eu.colocacao, " liga ", Jogo.d.liga); await esp(4.0); await foto("final_cerimonia")

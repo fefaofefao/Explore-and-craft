@@ -26,6 +26,7 @@ class Barra extends Control:
 		var x := (size.x - o * 2) * clampf(v, 0, 1)
 		if x > h * .6: _pil(Rect2(o, o, x, h - o * 2), cor); if h >= 20: draw_line(Vector2(o + 9, o + 4.5), Vector2(maxf(o + 9, o + x - 9), o + 4.5), Color(1, 1, 1, .6), 3.0, true)
 	func _pil(r: Rect2, c: Color) -> void:
+		r.size.x = maxf(r.size.x, r.size.y + 1.0)   # mais estreita que isso a pílula se cruza
 		var k := r.size.y * .5; var p := PackedVector2Array()
 		for i in 9: p.append(Vector2(r.end.x - k, r.position.y + k) + Vector2.from_angle(-PI / 2 + PI * i / 8) * k)
 		for i in 9: p.append(Vector2(r.position.x + k, r.position.y + k) + Vector2.from_angle(PI / 2 + PI * i / 8) * k)

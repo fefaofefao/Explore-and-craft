@@ -52,7 +52,7 @@ func _ready() -> void:
 func _rola() -> void: rol.scroll_vertical = int(_ponto(_pos).y - rol.size.y * .58)
 func _poe_pino() -> void:
 	if pino == null: return
-	pino.position = _ponto(_pos) + Vector2(0, -44 + sin(_t * 3.0) * 6.0)
+	pino.position = _ponto(_pos) + Vector2(0, -58 + sin(_t * 3.0) * 6.0)
 func _process(dt: float) -> void:
 	_t += dt; _poe_pino()
 	if _pos != roundf(_pos): _rola()
@@ -89,12 +89,12 @@ func _placa(z: int) -> void:
 
 func _parada(n: int) -> void:
 	var q := _ponto(n); var ab: bool = n <= Jogo.d.liga
-	var e := UI.liga(n, 112); e.position = q - Vector2(56, 56); mapa.add_child(e)
-	if not ab: e.modulate = Color(.62, .56, .72, 1)
+	var e := UI.liga(n, 148); e.position = q - Vector2(74, 74); mapa.add_child(e)
+	if not ab: e.modulate = Color(.55, .50, .66, 1)
 	# o que este degrau dá: do lado com mais espaço
 	var dir := q.x < 360
 	var v := UI.vb(4); mapa.add_child(v); v.custom_minimum_size.x = 250
-	v.position = Vector2(q.x + 76 if dir else q.x - 76 - 250, q.y - (128 if n % 5 == 0 and n > 0 else 44)); v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.position = Vector2(q.x + 84 if dir else q.x - 84 - 250, q.y - (128 if n % 5 == 0 and n > 0 else 44)); v.alignment = BoxContainer.ALIGNMENT_CENTER
 	var pr := Dados.premio_liga(n)
 	if n == 0: v.add_child(_chip([["", "Tudo começa aqui", ""]], ab, dir)); return
 	var it := [["moeda", UI.num(pr.moedas), ""], ["gema", str(pr.gemas), ""]]
@@ -366,8 +366,8 @@ class Contratado extends Control:
 		var x: Dictionary = _r[_i]; var d: Dictionary = Dados.PILOTOS[x.id]; var cor: Color = Dados.PIL_COR[d.rar]
 		_cx.add_child(UI.fundo(cor, cor.darkened(.35), Vector2(.5, .42)))
 		var es := Estouro.new(); es.set_anchors_preset(PRESET_CENTER); es.anchor_top = .42; es.anchor_bottom = .42; _cx.add_child(es)
-		var f := UI.foto(x.id, 520); f.set_anchors_preset(PRESET_CENTER); f.anchor_top = .42; f.anchor_bottom = .42; f.offset_left = -260; f.offset_right = 260; f.offset_top = -300; f.offset_bottom = 220; _cx.add_child(f)
-		var v := UI.vb(8); v.set_anchors_preset(PRESET_HCENTER_WIDE); v.anchor_top = .42; v.anchor_bottom = .42; v.offset_left = 30; v.offset_right = -36; v.offset_top = 186; v.offset_bottom = 186; v.grow_vertical = GROW_DIRECTION_END; _cx.add_child(v)
+		var f := UI.foto(x.id, 640); f.set_anchors_preset(PRESET_CENTER); f.anchor_top = .42; f.anchor_bottom = .42; f.offset_left = -320; f.offset_right = 320; f.offset_top = -400; f.offset_bottom = 240; _cx.add_child(f)
+		var v := UI.vb(8); v.set_anchors_preset(PRESET_HCENTER_WIDE); v.anchor_top = .42; v.anchor_bottom = .42; v.offset_left = 30; v.offset_right = -36; v.offset_top = 206; v.offset_bottom = 206; v.grow_vertical = GROW_DIRECTION_END; _cx.add_child(v)
 		var s := UI.selo(Dados.PIL_RAR[d.rar].to_upper(), UI.OURO if d.rar == 3 else UI.PAPEL, 34, UI.INK, UI.F_GRA); s.size_flags_horizontal = SIZE_SHRINK_CENTER; v.add_child(s)
 		v.add_child(UI.sombra(UI.rot(d.nome.to_upper(), 66 if d.nome.length() < 11 else 54, UI.TXT, UI.F_GRA, 1), 24))
 		var p := UI.painel(UI.papel(UI.PAPEL, 20, 7), 20, 12); v.add_child(p); var vp := UI.vb(2); p.add_child(vp)

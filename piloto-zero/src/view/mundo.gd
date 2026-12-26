@@ -212,12 +212,29 @@ func _boxes() -> void:
 	for q in [[-1.5, 0, .15, 6.4], [1.5, 0, .15, 6.4]]:
 		g.caixa(p.ponto(sb, 13.0 + q[0]) + Vector3.UP * .03, Vector3(q[2], .02, q[3]), bb)
 	g.caixa(p.ponto(sb - 3.2, 13.0) + Vector3.UP * .03, Vector3(3.1, .02, .15), bb)
-	for q in [[-1.6, 1.7], [1.6, 1.7], [-1.6, -1.5], [1.6, -1.5], [2.3, 0.2]]:
-		var pe := p.ponto(sb + q[1], 13.0 + q[0])
-		g.pinta(Color("15181f")); g.caixa(pe + Vector3.UP * .4, Vector3(.34, .8, .28), bb)
-		g.pinta(Color("d8ff3e")); g.caixa(pe + Vector3.UP * 1.08, Vector3(.5, .62, .32), bb)
-		g.pinta(Color("f4f6fa")); g.esfera(pe + Vector3.UP * 1.56, Vector3(.19, .2, .19), 8, 6)
+	var pt := Jogo.pintura(); var c1 := Color(pt.c1); var c2 := Color(pt.c2)
+	for q in [[-1.95, 1.7, true], [1.95, 1.7, true], [-1.95, -1.5, true], [1.95, -1.5, true], [2.7, .2, false], [-2.6, -3.4, false]]:
+		_mecanico(g, p.ponto(sb + q[1], 13.0 + q[0]), bb * Basis(Vector3.UP, PI / 2 if q[0] > 0 else -PI / 2), q[2], c1, c2)
 	add_child(g.no(_vc()))
+
+## Mecânico olhando para -z: agachado com a pistola na roda, ou de pé com a placa.
+func _mecanico(g: Malha, o: Vector3, b: Basis, agachado: bool, c1: Color, c2: Color) -> void:
+	var at := func(x: float, y: float, z: float) -> Vector3: return o + b * Vector3(x, y, z)
+	var preto := Color("1a0f2e"); var h := .62 if agachado else 1.0
+	for l in [-1, 1]:
+		var joelho: Vector3 = at.call(l * .20, .48, -.26) if agachado else at.call(l * .13, .50, -.02)
+		g.pinta(c1); g.cone(at.call(l * .12, h - .04, .04), joelho, .13, .11, 8, true); g.cone(joelho, at.call(l * .17, .12, .10 if agachado else .0), .11, .09, 8, true)
+		g.pinta(preto); g.caixa(at.call(l * .17, .07, .02), Vector3(.15, .14, .32), b)
+	g.pinta(c1); g.cone(at.call(0, h - .08, .05), at.call(0, h + .50, -.08 if agachado else .0), .19, .25, 10, true)
+	g.pinta(c2); g.caixa(at.call(0, h + .20, .02), Vector3(.42, .10, .42), b)
+	for l in [-1, 1]:
+		var mao: Vector3 = at.call(l * .10, .52, -.62) if agachado else at.call(l * .30, h + .95, -.12)
+		var cot: Vector3 = at.call(l * .36, h + .14, -.28) if agachado else at.call(l * .42, h + .52, -.05)
+		g.pinta(c1); g.cone(at.call(l * .27, h + .42, -.05), cot, .10, .085, 8, true); g.cone(cot, mao, .085, .07, 8, true); g.pinta(preto); g.esfera(mao, Vector3(.09, .09, .09), 8, 5)
+	var ca: Vector3 = at.call(0, h + .74, -.12 if agachado else .0)
+	g.pinta(c2); g.esfera(ca, Vector3(.235, .25, .26), 14, 9); g.pinta(preto); g.esfera(ca + b * Vector3(0, .01, -.06), Vector3(.215, .10, .225), 14, 7)
+	if agachado: g.pinta(Color("ffc21a")); g.cone(at.call(0, .52, -.55), at.call(0, .50, -.86), .10, .06, 10, true); g.caixa(at.call(0, .36, -.58), Vector3(.09, .28, .11), b)
+	else: g.pinta(preto); g.caixa(at.call(0, h + 1.06, -.14), Vector3(.92, .40, .05), b); g.pinta(Color("c8ff2e")); g.caixa(at.call(0, h + 1.06, -.17), Vector3(.82, .30, .03), b)
 
 var _mvc: StandardMaterial3D
 func _vc() -> StandardMaterial3D:
@@ -235,7 +252,7 @@ func _emis(c: Color, f := 2.0) -> StandardMaterial3D:
 
 func _letreiro(txt: String, tam: float, cor: Color) -> Label3D:
 	var l := Label3D.new()
-	l.text = txt; l.font = preload("res://assets/fonts/titulo.woff2"); l.font_size = 160
+	l.text = txt; l.font = preload("res://assets/fonts/grande.woff2"); l.font_size = 160
 	l.pixel_size = tam / 160.0; l.modulate = cor; l.outline_size = 0; l.double_sided = false
 	l.shaded = false
 	return l

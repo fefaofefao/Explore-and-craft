@@ -83,7 +83,7 @@ func pagar(tipo: String, qtd: int) -> bool:
 
 # ---------- cofre do patrocinador (renda parada) ----------
 func renda_min() -> float:
-	return 4.0 + d.liga * 1.5
+	return 0.8 + d.liga * 0.12
 func cofre_max() -> int:
 	return int(renda_min() * 60 * 8)
 func cofre() -> int:
@@ -155,7 +155,7 @@ func sort_nivel() -> int:
 func sortear(qtd := 1) -> Array:
 	var saida := []
 	for i in qtd:
-		if inv_cheio() or not pagar("moedas", Dados.CUSTO_SORTEIO): break
+		if inv_cheio() or not pagar("moedas", Dados.custo_sorteio(d.liga)): break
 		var pr := Dados.probabilidades(sort_nivel(), Dados.peca_teto(d.liga))
 		var r := randf() * 100.0
 		var g := 1
@@ -199,7 +199,7 @@ func equipar_melhores() -> int:
 	return n
 
 func valor_venda(p: Dictionary) -> int:
-	return int(12 * pow(1.75, p.g - 1))
+	return int(6 * pow(1.5, p.g - 1))
 
 func vender(p: Dictionary) -> void:
 	d.inv.erase(p)
@@ -218,12 +218,16 @@ func guardar(p: Dictionary) -> bool:
 	salvar()
 	return true
 
+## Peça do inventário melhor que a equipada: a fusão automática nunca gasta essas.
+func melhora(p: Dictionary) -> bool:
+	return not d.equip.has(p.slot) or p.v > d.equip[p.slot].v
+
 ## Junta 3 peças do mesmo grau em 1 do grau seguinte, até acabar.
 func fundir_tudo() -> Array:
 	var feitas := []
 	var g := 1
 	while g < Dados.fusao_teto(d.liga):
-		var iguais = d.inv.filter(func(p): return p.g == g)
+		var iguais = d.inv.filter(func(p): return p.g == g and not melhora(p))
 		if iguais.size() < 3:
 			g += 1
 			continue
@@ -244,6 +248,7 @@ func fundir_tudo() -> Array:
 func pode_fundir() -> bool:
 	var c := {}
 	for p in d.inv:
+		if melhora(p): continue
 		c[p.g] = int(c.get(p.g, 0)) + 1
 		if c[p.g] >= 3 and p.g < Dados.fusao_teto(d.liga): return true
 	return false

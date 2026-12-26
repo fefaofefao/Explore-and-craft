@@ -57,10 +57,7 @@ def logo():
     return svg('<g transform="rotate(-4 450 200)">'+fx+sm('PILOTO',60,190,190,'#fff6e6')+sm('ZER',214,356,220,'#c8ff2e')+f'<g transform="translate(9,11)">{c(738,276,104,K,16)}</g>'+c(738,276,104,'#ff4b4b',16)+c(738,276,78,'#fff6e6',12)+tx('0',732,334,166,K)+'</g>',900,420)
 if __name__=='__main__':
     a=[]
-    for i in range(5):
-        for d in range(5): a.append([f'liga_{i*5+d}',svg(emblema(i,d)),256,256])
-    a.append(['liga_25',svg(emblema(5,0)),256,256])
-    for k,e in EQ.items(): a.append(['eq_'+k,svg(logo_eq(e)),256,256])
+    # ligas e equipes são renderizadas por joalheiro.py; aqui sai só o logotipo
     a.append(['logo',logo(),900,420])
     d=tempfile.mkdtemp(); json.dump(a,open(d+'/a.json','w'))
     open(d+'/a.js','w').write("""const {chromium}=require('playwright');const fs=require('fs');(async()=>{const [,,j,out,folha,F]=process.argv;const f=fs.readFileSync(F,'utf8');const a=JSON.parse(fs.readFileSync(j));const b=await chromium.launch();const p=await b.newPage();

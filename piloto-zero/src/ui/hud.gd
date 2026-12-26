@@ -59,9 +59,9 @@ func montar(vista: Corrida3D, margem: float) -> void:
 
 func _esquerda() -> void:
 	esq = UI.vb(10); esq.position = Vector2(20, topo + 8); add_child(esq)
-	var h := UI.hb(12); esq.add_child(h)
-	l_pos = UI.sombra(UI.rot("8", 104, UI.TXT, UI.F_GRA), 24); l_pos.custom_minimum_size = Vector2(76, 96); l_pos.add_theme_constant_override("line_spacing", -20); h.add_child(l_pos)
-	var tot := UI.sombra(UI.rot("/8", 42, UI.LIMA, UI.F_GRA), 16); tot.size_flags_vertical = SIZE_SHRINK_END; h.add_child(tot)
+	var h := UI.hb(2); esq.add_child(h)
+	l_pos = UI.sombra(UI.rot("8", 104, UI.TXT, UI.F_GRA), 24); l_pos.custom_minimum_size = Vector2(70, 96); l_pos.add_theme_constant_override("line_spacing", -20); h.add_child(l_pos)
+	var tot := UI.sombra(UI.rot("/8", 42, UI.LIMA, UI.F_GRA), 16); tot.size_flags_vertical = SIZE_SHRINK_END; h.add_child(tot); h.add_child(UI.esp(10))
 	var vv := UI.vb(-4); vv.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(vv)
 	l_volta = UI.sombra(UI.rot("VOLTA 1/3", 32, UI.TXT, UI.F_NUM), 10); vv.add_child(l_volta)
 	l_tempo = UI.sombra(UI.rot("0:00,00", 32, UI.TXT, UI.F_NUM), 10); vv.add_child(l_tempo)
@@ -604,7 +604,7 @@ func _resultado() -> void:
 			bd.visible = false; Som.toca("moeda"); lt.create_tween().tween_method(func(x): lt.text = UI.num(int(x)), float(r.total), r.total * 2.0, .6); UI.pop(lt, 0, 1.5))
 	# carreira
 	var hl := UI.hb(14); vb.add_child(hl)
-	hl.add_child(UI.liga(r.antes.liga, 96))
+	hl.add_child(UI.liga(r.antes.liga, 124))
 	var vl := UI.vb(4); vl.size_flags_horizontal = SIZE_EXPAND_FILL; vl.size_flags_vertical = SIZE_SHRINK_CENTER; hl.add_child(vl)
 	var h2 := UI.hb(8); vl.add_child(h2); h2.add_child(UI.rot(Dados.liga_nome(r.antes.liga), 30, UI.INK, UI.F_GRA)); h2.add_child(UI.mola())
 	if not r.era_final or not r.final_ok: h2.add_child(UI.rot("%+d pontos" % r.pts, 28, Color("168a45") if r.pts > 0 else (UI.INK2 if r.pts == 0 else Color("d02a3a")), UI.F_FOR))

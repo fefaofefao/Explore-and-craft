@@ -24,7 +24,7 @@ class Base extends Control:
 			var at := func():
 				if ant[0] == Jogo.d[t]: return
 				var tw := l.create_tween(); tw.tween_method(func(x): l.text = UI.num(int(x)), float(ant[0]), float(Jogo.d[t]), .4); ant[0] = Jogo.d[t]
-			Jogo.mudou.connect(at); tree_exiting.connect(func(): Jogo.mudou.disconnect(at))
+			Jogo.mudou.connect(at); l.tree_exiting.connect(func(): if Jogo.mudou.is_connected(at): Jogo.mudou.disconnect(at))
 		var c := UI.botao("", "tinta", func(): m.popup(Ajustes.new(m)), "engrenagem", 28, 58); c.custom_minimum_size.x = 60; c.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(c)
 	func titulo(t: String, cor := UI.LIMA, sub := "") -> void:
 		var h := UI.hb(12); h.position = Vector2(18, topo + 88); add_child(h)
@@ -102,7 +102,7 @@ class Inicio extends Base:
 		var li: int = Jogo.d.liga; var inf: Dictionary = Dados.LIGA_INFO[Dados.liga_idx(li)]
 		var p := UI.painel(UI.papel(UI.PAPEL, 22, 7), 14, 10); _toque(p, func(): m.mostrar("carreira"))
 		var h := UI.hb(12); p.add_child(h)
-		h.add_child(UI.liga(li, 118))
+		var em0 := UI.liga(li, 0); em0.custom_minimum_size = Vector2(142, 118); var cxe := Control.new(); cxe.custom_minimum_size = Vector2(142, 118); cxe.mouse_filter = MOUSE_FILTER_IGNORE; em0.position = Vector2(-14, -34); em0.size = Vector2(170, 170); cxe.add_child(em0); h.add_child(cxe)
 		var v := UI.vb(4); v.size_flags_horizontal = SIZE_EXPAND_FILL; v.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(v)
 		v.add_child(UI.rot(inf.titulo.to_upper(), 22, UI.INK2, UI.F_FOR)); v.add_child(UI.rot(Dados.liga_nome(li), 38, UI.INK, UI.F_GRA))
 		if Jogo.d.final:
@@ -110,7 +110,7 @@ class Inicio extends Base:
 		else:
 			var b := Desenhos.Barra.new(24); b.v = Jogo.d.pontos / 40.0; b.cor = UI.LIMA; v.add_child(b)
 			v.add_child(UI.rot("%d de 40 pontos" % Jogo.d.pontos, 22, UI.INK2, UI.F_FOR))
-			var pr := Dados.premio_liga(li + 1); var vx := UI.vb(0); h.add_child(vx); vx.size_flags_vertical = SIZE_SHRINK_CENTER; vx.add_child(UI.rot("A SEGUIR", 18, UI.INK2, UI.F_FOR, 1)); var em := UI.liga(li + 1, 72); em.modulate = Color(1, 1, 1, .9); vx.add_child(em)
+			var pr := Dados.premio_liga(li + 1); var vx := UI.vb(0); h.add_child(vx); vx.size_flags_vertical = SIZE_SHRINK_CENTER; vx.add_child(UI.rot("A SEGUIR", 18, UI.INK2, UI.F_FOR, 1)); var em := UI.liga(li + 1, 84); em.modulate = Color(1, 1, 1, .9); vx.add_child(em)
 			vx.add_child(UI.rot("+ficha" if pr.ficha else ("+peça" if pr.peca else "+%d" % pr.moedas), 20, UI.INK, UI.F_FOR, 1))
 		return p
 	func _pinta_cofre() -> void:
@@ -189,8 +189,8 @@ class Garagem extends Base:
 				t = Panel.new(); t.add_theme_stylebox_override("panel", UI.est(UI.PAPEL2, UI.PAPEL2, 14, Color("d9c5a5"), 3)); t.mouse_filter = MOUSE_FILTER_PASS
 			t.custom_minimum_size = Vector2(0, 128); t.size_flags_horizontal = SIZE_EXPAND_FILL; g.add_child(t)
 		var hb := UI.hb(8); corpo.add_child(hb)
-		var b1 := UI.custo(UI.botao("Sortear", "lima", _sortear.bind(1), "", 32, 94), "moeda", "50", UI.TINTA); b1.size_flags_horizontal = SIZE_EXPAND_FILL; b1.size_flags_stretch_ratio = 1.3; hb.add_child(b1)
-		var b2 := UI.custo(UI.botao("×10", "ouro", _sortear.bind(10), "", 32, 94), "moeda", "500", UI.TINTA); b2.size_flags_horizontal = SIZE_EXPAND_FILL; hb.add_child(b2)
+		var b1 := UI.custo(UI.botao("Sortear", "lima", _sortear.bind(1), "", 32, 94), "moeda", UI.num(Dados.custo_sorteio(Jogo.d.liga)), UI.TINTA); b1.size_flags_horizontal = SIZE_EXPAND_FILL; b1.size_flags_stretch_ratio = 1.3; hb.add_child(b1)
+		var b2 := UI.custo(UI.botao("×10", "ouro", _sortear.bind(10), "", 32, 94), "moeda", UI.num(Dados.custo_sorteio(Jogo.d.liga) * 10), UI.TINTA); b2.size_flags_horizontal = SIZE_EXPAND_FILL; hb.add_child(b2)
 		var b3 := UI.botao("Fundir", "roxo", _fundir, "fundir", 28, 94); b3.disabled = not Jogo.pode_fundir(); b3.size_flags_horizontal = SIZE_EXPAND_FILL; hb.add_child(b3)
 		var h4 := UI.hb(12); corpo.add_child(h4); var vx := UI.vb(6); vx.size_flags_horizontal = SIZE_EXPAND_FILL; h4.add_child(vx)
 		var need := Dados.sorteios_para_nivel(Jogo.d.sort_nv)
@@ -201,7 +201,7 @@ class Garagem extends Base:
 			if Jogo.mais_vagas(): Som.toca("moeda"); _montar()
 			else: Som.toca("erro", -6); m.toast("Gemas insuficientes", UI.CORAL), "", 22, 56), "gema", str(Jogo.custo_vagas()), UI.INK, 22))
 	func _ic(n: String, cor: Color) -> Control:
-		var p := UI.painel(UI.est(cor, cor, 11, UI.TINTA, 3), 5, 5); p.mouse_filter = MOUSE_FILTER_IGNORE; p.size_flags_vertical = SIZE_SHRINK_CENTER; p.add_child(UI.icone(n, 40, UI.TINTA)); return p
+		var p := UI.painel(UI.est(cor, cor, 11, UI.TINTA, 3), 5, 5); p.mouse_filter = MOUSE_FILTER_IGNORE; p.size_flags_vertical = SIZE_SHRINK_CENTER; p.add_child(UI.icone(n, 44, UI.TINTA)); return p
 	func _fios() -> void:
 		for s in chips:
 			var b: Control = chips[s]; var q := of.ponto(s); var baixo: bool = b.position.y > q.y
@@ -226,7 +226,7 @@ class Garagem extends Base:
 			if p.g >= 8: e.brilho = UI.LIMA; e.brilho_t = 7
 			b.add_theme_stylebox_override(k, e)
 		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-		var i := UI.icone(Dados.SLOT_INFO[p.slot].icone, 60, UI.TINTA); i.set_anchors_preset(PRESET_CENTER); i.offset_left = -29; i.offset_right = 29; i.offset_top = -34; i.offset_bottom = 24; b.add_child(i)
+		var i := UI.icone(Dados.SLOT_INFO[p.slot].icone, 60, UI.TINTA); i.set_anchors_preset(PRESET_CENTER); i.offset_left = -48; i.offset_right = 48; i.offset_top = -54; i.offset_bottom = 38; b.add_child(i)
 		var l := UI.sombra(UI.rot(str(p.g), 25, UI.TXT, UI.F_GRA), 9); l.position = Vector2(9, -3); b.add_child(l)
 		var v := UI.sombra(UI.rot("+%d" % p.v, 25, UI.TXT, UI.F_NUM, 1), 8); v.set_anchors_preset(PRESET_BOTTOM_WIDE); v.offset_top = -34; v.offset_bottom = -4; b.add_child(v)
 		if p.tal != "": var s := UI.icone("estrela", 26, UI.PAPEL); s.set_anchors_preset(PRESET_TOP_RIGHT); s.offset_left = -34; s.offset_right = -10; s.offset_top = 14; s.offset_bottom = 38; b.add_child(s)
@@ -369,8 +369,8 @@ class Loja extends Base:
 		var te := Dados.peca_teto(Jogo.d.liga)
 		for q in [["Caixa Azul", te - 1, te - 1, 60, "3aa8ff"], ["Caixa Roxa", te - 1, te, 130, "a04bff"], ["Caixa Dourada", te, Dados.fusao_teto(Jogo.d.liga) if Jogo.d.liga < 25 else 9, 300, "ffb01f"]]:
 			q.append("3 peças de grau %d" % q[1] if q[1] == q[2] else "3 peças de grau %d ou %d" % [q[1], q[2]])
-			var c := Color(q[4]); var p := UI.painel(UI.papel(), 16, 12); vb.add_child(p); var h := UI.hb(18); p.add_child(h)
-			var cx := Control.new(); cx.custom_minimum_size = Vector2(130, 116); cx.draw.connect(_caixa.bind(cx, c)); h.add_child(cx)
+			var p := UI.painel(UI.papel(), 16, 12); vb.add_child(p); var h := UI.hb(18); p.add_child(h)
+			h.add_child(UI.icone({"Caixa Azul": "caixa_azul", "Caixa Roxa": "caixa_roxa", "Caixa Dourada": "caixa_ouro"}[q[0]], 128))
 			var v := UI.vb(2); v.size_flags_horizontal = SIZE_EXPAND_FILL; v.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(v); v.add_child(UI.rot(q[0], 34, UI.INK, UI.F_TIT)); v.add_child(UI.rot(q[5], 23, UI.INK2))
 			var b := UI.custo(UI.botao("", "ouro", func():
 				if Jogo.d.inv.size() + 3 > Jogo.d.vagas: Som.toca("erro", -6); m.toast("Precisa de 3 vagas no inventário", UI.CORAL); return
@@ -388,12 +388,6 @@ class Loja extends Base:
 				else: Som.toca("erro", -6); m.toast("Gemas insuficientes", UI.CORAL), "", 26, 68), "gema", str(q[0])))
 		vb.add_child(UI.esp(40))
 		for b in sc.find_children("*", "Control", true, false): b.mouse_filter = MOUSE_FILTER_PASS if b.mouse_filter == MOUSE_FILTER_STOP else b.mouse_filter
-	func _caixa(c: Control, cor: Color) -> void:
-		var p := func(x, y): return Vector2(x * c.size.x, y * c.size.y)
-		c.draw_colored_polygon(PackedVector2Array([p.call(.5, .98), p.call(.06, .74), p.call(.06, .38), p.call(.5, .60)]), cor.darkened(.35)); c.draw_colored_polygon(PackedVector2Array([p.call(.5, .98), p.call(.94, .74), p.call(.94, .38), p.call(.5, .60)]), cor.darkened(.15))
-		c.draw_colored_polygon(PackedVector2Array([p.call(.5, .62), p.call(.02, .36), p.call(.5, .08), p.call(.98, .36)]), cor.lightened(.25)); c.draw_colored_polygon(PackedVector2Array([p.call(.5, .52), p.call(.18, .355), p.call(.5, .18), p.call(.82, .355)]), cor.darkened(.6))
-		c.draw_colored_polygon(PackedVector2Array([p.call(.42, .60), p.call(.58, .60), p.call(.58, .82), p.call(.5, .87), p.call(.42, .82)]), UI.LIMA)
-		c.draw_circle(p.call(.5, .30), 9, Color(1, 1, 1, .9), true, -1, true)
 	func _tit(t: String) -> Control:
 		var s := UI.selo(t, UI.TINTA, 27, UI.LIMA); s.size_flags_horizontal = SIZE_SHRINK_BEGIN; return s
 

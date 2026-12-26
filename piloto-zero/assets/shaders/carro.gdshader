@@ -40,7 +40,7 @@ vec3 pintura(vec3 p) {
 	return mix(c, c3, step(0.18, z) * step(z, 0.22));
 }
 void fragment() {
-	vec3 a = vec3(0.045, 0.05, 0.065); float r = 0.42; float m = 0.25; vec3 e = vec3(0.0);
+	vec3 a = vec3(0.075, 0.06, 0.12); float r = 0.42; float m = 0.25; vec3 e = vec3(0.0);
 	if (parte == 1) { a = pintura(lp); r = 0.22; m = 0.08; }
 	else if (parte == 2) { a = c_asa_t; r = 0.25; m = 0.12; e = c_asa_t * realce * 0.5; }
 	else if (parte == 3) { a = c_asa_d; r = 0.25; m = 0.12; e = c_asa_d * realce * 0.5; }
@@ -58,7 +58,7 @@ void fragment() {
 // Luz em dois tons, com um brilho recortado: traço de quadrinho.
 void light() {
 	float n = dot(NORMAL, LIGHT) * ATTENUATION;
-	float t = mix(0.34, 1.0, smoothstep(0.10, 0.16, n)) + 0.18 * smoothstep(0.80, 0.84, n);
+	float t = mix(0.46, 1.0, smoothstep(0.06, 0.12, n)) + 0.18 * smoothstep(0.80, 0.84, n);
 	if (!LIGHT_IS_DIRECTIONAL) t = smoothstep(0.15, 0.25, n) * 0.6;
 	DIFFUSE_LIGHT += LIGHT_COLOR * t / PI;
 	vec3 h = normalize(LIGHT + VIEW);

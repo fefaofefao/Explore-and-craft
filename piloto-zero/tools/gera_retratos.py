@@ -1,8 +1,9 @@
-"""Desenha os retratos em quadrinho dos personagens (assets/retratos/*.png).
+"""Ficha de cada personagem (G) e versão 2D em vetor, usada só como rascunho.
+Os retratos do jogo saem de escultor.py, que lê estas mesmas fichas.
 Cada pessoa é uma combinação de peças vetoriais; o Chromium do Playwright transforma em PNG.
 uso: python3 tools/gera_retratos.py [folha.png]"""
 import os, sys, subprocess, json, tempfile
-AQ=os.path.dirname(os.path.abspath(__file__)); OUT=os.path.join(AQ,'..','assets','retratos'); os.makedirs(OUT,exist_ok=True)
+AQ=os.path.dirname(os.path.abspath(__file__)); OUT=os.path.join(AQ,'..','rascunho')
 K='#1a0f2e'
 def esc(c,f=.72):
     c=c.lstrip('#'); r=[int(c[i:i+2],16) for i in (0,2,4)]
@@ -168,6 +169,7 @@ G={
  'conde':dict(p='#e9d8e6',r='fino',cab='curto',h='#1a0f2e',s='ironica',b='canto',c=['#15171f','#c9a45c'],o='meia',a=['cartola','monoculo','bigode'],n='gancho',m=0,g=-3),
 }
 if __name__=='__main__':
+    os.makedirs(OUT,exist_ok=True)
     d=tempfile.mkdtemp(); js=[]
     for n,q in G.items(): js.append([n,pessoa(q)])
     json.dump(js,open(d+'/a.json','w'))
