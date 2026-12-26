@@ -42,6 +42,15 @@ func carreira(hab: float, ads: bool, c: Corrida) -> Dictionary:
 			Jogo.abrir_bau()
 			for q2 in Dados.CONQUISTAS: Jogo.pegar_conquista(q2)
 			for i in 5: for ra in Dados.SEDE: if Jogo.trava_no(ra, i) == "": Jogo.construir(ra, i)
+			if n % 10 == 5 and int(n / 10) < 36: # um duelo a cada 10 corridas, com chance pela habilidade: gasta a corrida e não rende pontos
+				var al: Array = Dados.RIVAIS.filter(func(x): Jogo.rel(x.nome); return Jogo.trava_duelo(x.nome) == "")
+				if not al.is_empty():
+					n += 1; var rv: String = al.pick_random().nome; var nv: int = Jogo.d.duelos.get(rv, 0)
+					if R.randf() < [.5, .3, .2][nv] + hab * .25: Jogo.d.duelos[rv] = nv + 1; Jogo.d.gemas += Dados.DUELOS[nv].gemas
+			var vi := Jogo.ver_vitrine()   # compra a peça da vitrine que mais melhora o carro
+			for i in 3:
+				var pc: Dictionary = vi.p[i]
+				if not vi.ok[i] and pc.v > (Jogo.d.equip[pc.slot].v if Jogo.d.equip.has(pc.slot) else 0) * 1.1 and Jogo.d.gemas >= Dados.VITRINE[i][1]: Jogo.comprar_vitrine(i)
 			while Jogo.d.gemas >= 130 and Jogo.d.inv.size() < Jogo.d.vagas - 3: # gemas viram caixa roxa
 				Jogo.d.gemas -= 130; for i in 3: Jogo.d.inv.append(Jogo.nova_peca(maxi(1, Dados.peca_teto(Jogo.d.liga) - randi() % 2)))
 		for l in range(ant + 1, Jogo.d.liga + 1): if l % 5 == 0: marco[l] = n

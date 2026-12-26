@@ -23,7 +23,7 @@ func _ready() -> void:
 	var l := DirectionalLight3D.new(); l.rotation_degrees = Vector3(-52, 38, 0); l.light_color = Color("fff2da"); l.light_energy = 1.05; l.shadow_enabled = true; l.shadow_opacity = .7
 	l.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; l.directional_shadow_max_distance = 110; add_child(l)
 	_mat = StandardMaterial3D.new(); _mat.vertex_color_use_as_albedo = true; _mat.vertex_color_is_srgb = true; _mat.roughness = 1.0; _mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON; _mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-	_terreno()
+	_terreno(); _estante()
 	for k in LOTES: if Jogo.tem_no(k): _ergue(k, false)
 	_carro = Carro3D.new(); _carro.scale = Vector3.ONE * .55; add_child(_carro); _carro.do_jogador(); _carro.pneu(Dados.COMPOSTOS.macio.cor)
 	var an := Malha.new(); an.pinta(Color("c8ff2e"))
@@ -95,6 +95,17 @@ func _arvore(g: Malha, p: Vector3, s: float) -> void:
 
 ## O telhado muda de altura quando o escritório de cima existe.
 var _tel: Node3D
+## Troféus das Copas, um degrau por metal; a pilha cresce até cinco taças de cada.
+func _estante() -> void:
+	if Jogo.d.trofeus.max() == 0: return
+	var g := Malha.new(); var o := Vector3(9.2, .3, 14.3)
+	g.pinta(Color("1a0f2e")); g.caixa(o + Vector3(0, .12, 0), Vector3(9.0, .24, 2.6)); g.pinta(Color("7a4bff")); g.caixa(o + Vector3(0, .5, -.4), Vector3(8.4, .6, 1.5)); g.pinta(Color("fff6e6")); g.caixa(o + Vector3(0, .84, -.4), Vector3(8.7, .1, 1.7))
+	for i in 4:
+		for k in mini(5, int(Jogo.d.trofeus[i])):
+			var p := o + Vector3(-3.2 + i * 2.13 + [0.0, -.55, .55, -.3, .3][k], .89 if k < 3 else .26, [-.4, -.4, -.4, .8, .8][k]); var s: float = [1.35, .95, .95, .8, .8][k]; g.pinta(Dados.COPA_TROFEUS[i].cor)
+			g.cone(p, p + Vector3(0, .16, 0) * s, .3 * s, .24 * s, 10, true); g.cone(p + Vector3(0, .16, 0) * s, p + Vector3(0, .6, 0) * s, .08 * s, .08 * s, 6); g.cone(p + Vector3(0, .6, 0) * s, p + Vector3(0, 1.35, 0) * s, .16 * s, .46 * s, 12, true)
+			for l in [-1, 1]: g.tubo([p + Vector3(l * .4, 1.2, 0) * s, p + Vector3(l * .68, 1.05, 0) * s, p + Vector3(l * .28, .75, 0) * s], .06 * s, 4)
+	add_child(g.no(_mat))
 func _telhado() -> void:
 	if _tel: _tel.queue_free()
 	var y := _alto(); var g := Malha.new(); g.pinta(Color("3a2f56")); g.caixa(Vector3(0, y + .12, -7.4), Vector3(9.0, .26, 6.0)); g.pinta(UI.LIMA); g.caixa(Vector3(0, y + .12, -4.38), Vector3(9.04, .12, .06))

@@ -165,12 +165,18 @@ class Medalha extends Control:
 func _rivais(v: VBoxContainer) -> void:
 	var p := UI.painel(UI.papel(UI.PAPEL, 18, 6, false), 16, 10); v.add_child(p)
 	var t := UI.rot("Eles lembram de você. Golpes repetidos deixam o rival irritado; furioso, ele mira em você. Corrida limpa e trégua rendem respeito, e ele passa a mirar nos outros.", 23, UI.INK, UI.F_FOR); t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; p.add_child(t)
+	var hd := UI.hb(10); v.add_child(hd); hd.add_child(_selo("Duelos")); hd.add_child(UI.mola())
+	for i in 3: hd.add_child(Fita.new(i, true, 40)); var lq := UI.sombra(UI.rot("%d/12" % Jogo.duelos_feitos(i + 1), 24, UI.TXT, UI.F_NUM), 8); lq.size_flags_vertical = SIZE_SHRINK_CENTER; hd.add_child(lq)
 	var ls := Dados.RIVAIS.duplicate(); ls.sort_custom(func(a, b): return _n(a) > _n(b))
 	for r in ls:
 		var q: Dictionary = Jogo.d.rel.get(r.nome, {"v": 0, "d": 0, "h": 0}); var novo: bool = q.v + q.d == 0; var h: int = q.h; var nem: bool = r.nome == Jogo.d.nemesis
 		var c := UI.painel(UI.papel(Color("ffd0cc") if nem else UI.PAPEL, 18, 6, false), 12, 10); v.add_child(c); var hb := UI.hb(14); c.add_child(hb)
+		c.mouse_filter = MOUSE_FILTER_PASS; c.gui_input.connect(func(e): if e is InputEventMouseButton and e.button_index == 1: _clica(e, r.nome))
 		hb.add_child(UI.quadro(r.foto, r.cor, 104, 16)); var x := UI.vb(0); x.size_flags_horizontal = SIZE_EXPAND_FILL; x.size_flags_vertical = SIZE_SHRINK_CENTER; hb.add_child(x)
 		var hn := UI.hb(8); x.add_child(hn); hn.add_child(UI.rot(r.nome, 29, UI.INK, UI.F_GRA))
+		var du: int = Jogo.d.duelos.get(r.nome, 0)
+		for i in 3: if i < du: hn.add_child(Fita.new(i, true, 32))
+		if Jogo.trava_duelo(r.nome) == "": hn.add_child(UI.selo("Duelo!", UI.LIMA, 19))
 		if nem: hn.add_child(UI.icone("nemesis", 28, UI.CORAL.darkened(.15)))
 		if novo: x.add_child(UI.rot("Vocês ainda não correram juntos", 22, UI.INK2, UI.F_FOR)); continue
 		var hs := UI.hb(8); x.add_child(hs); hs.add_child(Rosto.new(h)); hs.add_child(UI.rot(Dados.humor_nome(h), 24, Dados.humor_cor(h), UI.F_FOR))
@@ -178,8 +184,54 @@ func _rivais(v: VBoxContainer) -> void:
 			var f := UI.rot("“%s”" % Dados.FALAS[r.nome][0 if h < 0 else 1], 21, UI.INK2, UI.F_TXT); f.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; x.add_child(f)
 		if int(q.get("c", 0)) == 1: x.add_child(UI.rot("Termine na frente: +%d moedas" % Jogo.premio_conta(), 21, Color("d02a3a"), UI.F_FOR))
 		var vs := UI.vb(-6); vs.size_flags_vertical = SIZE_SHRINK_CENTER; vs.custom_minimum_size.x = 120; hb.add_child(vs); vs.add_child(UI.rot("%d × %d" % [q.v, q.d], 36, Color("168a45") if q.v > q.d else (UI.INK if q.v == q.d else Color("d02a3a")), UI.F_NUM, 1)); vs.add_child(UI.rot("você × rival", 18, UI.INK2, UI.F_TXT, 1))
+var _y0 := 0.0
+func _clica(e: InputEventMouseButton, nome: String) -> void:
+	if e.pressed: _y0 = e.global_position.y
+	elif absf(e.global_position.y - _y0) < 14.0: Som.toca("clique", -6); m.popup(FichaRival.new(m, nome))
 func _n(r: Dictionary) -> int:
 	var q = Jogo.d.rel.get(r.nome); return (1000 if r.nome == Jogo.d.nemesis else 0) + (absi(q.h) * 100 + q.v + q.d if q else -1)
+## Quem é o rival, o retrospecto e os três duelos.
+class FichaRival extends Telas.Janela:
+	func _init(main, nome: String) -> void:
+		super(main); var r := Dados.rival(nome); var f: Array = Dados.FICHA[nome]; var q: Dictionary = Jogo.d.rel.get(nome, {"v": 0, "d": 0, "h": 0}); var pi := Dados.pista(f[0]); var es: Array = Dados.ESTILO_TXT[r.estilo]
+		abrir(nome, 28)
+		var h := UI.hb(18); vb.add_child(h); h.add_child(UI.quadro(r.foto, r.cor, 190, 24)); var x := UI.vb(6); x.size_flags_horizontal = SIZE_EXPAND_FILL; x.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(x)
+		var hs := UI.hb(8); x.add_child(hs); hs.add_child(Rosto.new(int(q.h))); hs.add_child(UI.rot(Dados.humor_nome(int(q.h)), 27, Dados.humor_cor(int(q.h)), UI.F_FOR))
+		x.add_child(UI.rot(es[0], 27, UI.INK, UI.F_FOR)); _txt(x, es[1], 22)
+		var hc := UI.hb(8); x.add_child(hc); hc.add_child(UI.icone("rota", 28, UI.INK2)); hc.add_child(UI.rot("Casa: " + pi.nome, 23, UI.INK2, UI.F_FOR))
+		_txt(vb, f[1], 25, UI.INK)
+		# retrospecto: a barra mostra quem leva a melhor
+		var t: int = int(q.v) + int(q.d); var hr := UI.hb(12); vb.add_child(hr); hr.add_child(UI.rot("Você %d" % q.v, 26, Color("168a45"), UI.F_NUM)); var ba := Desenhos.Barra.new(20); ba.v = .5 if t == 0 else float(q.v) / t; ba.cor = UI.LIMA; ba.fundo = UI.CORAL if t > 0 else ba.fundo; hr.add_child(ba); hr.add_child(UI.rot("%d %s" % [q.d, nome.split(" ")[-1] if nome.length() > 10 else nome], 26, Color("d02a3a"), UI.F_NUM))
+		var nv: int = Jogo.d.duelos.get(nome, 0); var tr := Jogo.trava_duelo(nome)
+		for i in 3:
+			var d: Dictionary = Dados.DUELOS[i]; var feito := i < nv; var vez := i == nv; var p := UI.painel(UI.est(d.cor if feito else (Color.WHITE if vez else UI.PAPEL2), d.cor if feito else (Color.WHITE if vez else UI.PAPEL2), 14, UI.TINTA, 4 if vez else 3), 14, 8); vb.add_child(p); var hd := UI.hb(14); p.add_child(hd)
+			hd.add_child(Fita.new(i, feito, 56)); var xd := UI.vb(-2); xd.size_flags_horizontal = SIZE_EXPAND_FILL; hd.add_child(xd); xd.add_child(UI.rot(d.nome, 28, UI.INK, UI.F_GRA)); xd.add_child(UI.rot(d.meta if i <= nv or Jogo.d.liga >= d.liga else "Abre em " + Dados.liga_nome(d.liga), 22, UI.INK2 if not feito else UI.INK, UI.F_FOR))
+			if feito: hd.add_child(UI.icone("check", 40, UI.INK))
+			else:
+				var xp := UI.vb(-4); xp.size_flags_vertical = SIZE_SHRINK_CENTER; hd.add_child(xp); var hg := UI.hb(6, 2); xp.add_child(hg); hg.add_child(UI.rot("+%d" % d.gemas, 25, UI.INK, UI.F_NUM)); hg.add_child(UI.icone("gema", 28))
+				if i == 1: xp.add_child(UI.rot("+ pintura", 20, UI.INK2, UI.F_FOR, 2))
+		if nv == 1: vb.add_child(_amostra(Dados.pintura_rival(nome)))
+		if tr == "": vb.add_child(UI.botao("DESAFIAR", "coral", func(): fechar(); (func(): m.preparar("", {"nome": nome, "nv": nv + 1})).call_deferred(), "nemesis", 36, 96)); vb.add_child(UI.rot("Duelo não tira pontos da carreira", 21, UI.INK2, UI.F_TXT, 1))
+		else: vb.add_child(UI.rot(tr, 25, UI.INK2, UI.F_FOR, 1))
+	func _txt(c: Control, t: String, tam: int, cor := UI.INK2) -> void:
+		var l := UI.rot(t, tam, cor, UI.F_TXT); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; c.add_child(l)
+	func _amostra(p: Dictionary) -> Control:
+		var h := UI.hb(12); h.add_child(UI.rot("Pintura em jogo:", 23, UI.INK, UI.F_FOR)); var c := Control.new(); c.custom_minimum_size = Vector2(0, 34); c.size_flags_horizontal = SIZE_EXPAND_FILL; c.mouse_filter = MOUSE_FILTER_IGNORE; h.add_child(c)
+		c.draw.connect(func():
+			var w := c.size.x; c.draw_rect(Rect2(0, 0, w * .6, 34), p.c1); c.draw_rect(Rect2(w * .6, 0, w * .27, 34), p.c2); c.draw_rect(Rect2(w * .87, 0, w * .13, 34), p.c3); c.draw_rect(Rect2(0, 0, w, 34), UI.TINTA, false, 4))
+		return h
+## Medalha de duelo: bronze, prata ou ouro, com fita.
+class Fita extends Control:
+	var i: int; var on: bool
+	func _init(q: int, tem: bool, t := 40.0) -> void: i = q; on = tem; custom_minimum_size = Vector2(t, t); mouse_filter = MOUSE_FILTER_IGNORE; size_flags_vertical = SIZE_SHRINK_CENTER
+	func _draw() -> void:
+		var t := custom_minimum_size.x; var c := Vector2(size.x * .5, size.y * .5 + t * .14); var r := t * .34; var cor: Color = Dados.DUELOS[i].cor if on else UI.PAPEL2; var b := UI.TINTA if on else Color("a797b8")
+		for s in [-1, 1]: draw_colored_polygon(PackedVector2Array([c + Vector2(s * t * .06, -r * .6), c + Vector2(s * t * .34, -t * .62), c + Vector2(s * t * .12, -t * .62), c + Vector2(-s * t * .08, -r * .9)]), (UI.CORAL if s < 0 else UI.AZUL) if on else b)
+		draw_circle(c, r, b, true, -1, true); draw_circle(c, r - t * .06, cor, true, -1, true); draw_arc(c, r - t * .12, -2.6, -1.2, 10, cor.lightened(.6), t * .045, true)
+		if not on: return
+		var p := PackedVector2Array()
+		for k in 10: p.append(c + Vector2.from_angle(-PI / 2 + k * TAU / 10) * r * (.52 if k % 2 == 0 else .24))
+		draw_colored_polygon(p, cor.darkened(.45))
 ## Carinha do humor, desenhada.
 class Rosto extends Control:
 	var h := 0

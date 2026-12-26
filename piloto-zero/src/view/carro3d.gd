@@ -79,7 +79,7 @@ func cores(c1: Color, c2: Color, c3: Color, padrao := 1) -> void:
 
 ## Aplica pintura e peças do jogador (a cor do grau aparece em cada parte).
 func do_jogador(prova := {}) -> void:
-	var p := Jogo.pintura()
+	var p := Jogo.pintura(); aparar()
 	cores(p.c1, p.c2, p.c3, p.padrao)
 	var e: Dictionary = Jogo.d.equip
 	if not prova.is_empty(): e = e.duplicate(); e[prova.slot] = prova   # experimenta sem equipar
@@ -92,6 +92,9 @@ func do_jogador(prova := {}) -> void:
 	mat.set_shader_parameter("c_lado", ct.call("carro", p.c1))
 	mat_roda.set_shader_parameter("aro", Dados.GRAU_COR[maxi(1, g.call("pneus"))])
 
+## Nos níveis mínimo e leve o carro do jogador também usa a malha simplificada.
+func aparar() -> void:
+	for q in [corpo, asa_d, asa_t] + rodas: q.lod_bias = [.3, .6, 1.0, 1.0][Mundo.detalhe]
 ## Carros dos rivais: menos detalhe conforme a distância e sem traço quando longe.
 static var traco_max := 38.0
 static var leve_max := 15.0   # além disso o rival usa a malha leve

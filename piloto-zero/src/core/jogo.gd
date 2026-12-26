@@ -24,7 +24,7 @@ func novo() -> Dictionary:
 		"pilotos": {"zero": {"e": 1, "c": 0}}, "piloto": "zero", "garantia": 0, "fichas": 1,
 		"equipe": "pai", "contrato": {"r": 0, "ok": 0, "aum": 0}, "proposta": false,
 		"dia": {"k": "", "m": [], "bau": false}, "presente": {"n": 0, "k": ""}, "stats": {}, "conq": {}, "copa": {"k": "", "p": 0, "t": 0}, "copa_fim": {},
-		"sede": [], "proj_extra": 0, "titulo": "", "vol_som": 1.0, "vol_motor": 1.0, "vol_mus": 1.0, "pistas": {}, "rel": {}, "qual_auto": true, "q_nivel": 2, "q_teto": 3, "q_versao": "", "fps": 0,
+		"sede": [], "proj_extra": 0, "titulo": "", "vol_som": 1.0, "vol_motor": 1.0, "vol_mus": 1.0, "pistas": {}, "rel": {}, "duelos": {}, "trofeus": [0, 0, 0, 0], "vitrine": {"k": "", "p": [], "ok": []}, "qual_auto": true, "q_nivel": 2, "q_teto": 3, "q_versao": "", "fps": 0,
 		"final": false, "visto": [], "videos": 0, "videos_dia": "", "rota_vista": 0,
 	}
 
@@ -37,7 +37,7 @@ func carregar() -> void:
 				for k in j:
 					if d.has(k): d[k] = _tipo(d[k], j[k])
 				break
-	for lista in [d.inv, d.dep, d.equip.values()]:
+	for lista in [d.inv, d.dep, d.equip.values(), d.vitrine.get("p", [])]:
 		for p in lista:
 			p.g = int(p.g); p.uid = int(p.uid); p.v = int(p.v)
 	# salvos antigos: as peças ainda não tinham marca
@@ -53,9 +53,12 @@ func carregar() -> void:
 	for k in d.rel: for q in d.rel[k]: d.rel[k][q] = int(d.rel[k][q])
 	for k in d.stats: d.stats[k] = int(d.stats[k])
 	for k in d.pistas: d.pistas[k] = int(d.pistas[k])
-	if d.titulo != "" and not Dados.CONQUISTAS.has(d.titulo): d.titulo = ""
+	for k in d.duelos: d.duelos[k] = int(d.duelos[k])
+	for i in 4: d.trofeus[i] = int(d.trofeus[i]) if i < d.trofeus.size() else 0
+	if d.titulo != "" and not Dados.CONQUISTAS.has(d.titulo) and not Dados.TITULOS_DUELO.has(d.titulo): d.titulo = ""
 	for k in d.conq: d.conq[k] = int(d.conq[k])
 	for q in [d.copa, d.presente]: for k in q: q[k] = _tipo(0 if k != "k" else "", q[k])
+	if d.trofeus.max() == 0: for i in int(d.copa.t): d.trofeus[i] = 1   # troféus da Copa em andamento, ganhos antes de existir a estante
 	for q in [d.copa.get("r", {}), d.copa_fim]: for k in q: q[k] = _tipo(0 if k != "nome" else "", q[k])
 	for k in ["corridas", "vitorias", "podios"]: d.stats[k] = maxi(int(d.stats.get(k, 0)), d[k])   # salvos antigos já contam para as conquistas
 	if d.equip.is_empty():
@@ -362,10 +365,11 @@ func concluir_corrida(c: Corrida) -> Dictionary:
 		if meta_ok: d.contrato.ok += 1
 		if d.contrato.r <= 0: d.proposta = true
 	# carreira
-	var ja_final: bool = d.final; var era_final: bool = d.final and c.copa == ""; var final_ok := false
+	var ja_final: bool = d.final; var era_final: bool = d.final and c.copa == "" and c.duelo == 0; var final_ok := false
 	var pts: int = Dados.PONTOS_POS[pos - 1]
 	var degraus := []
-	if era_final:
+	if c.duelo > 0: pts = 0
+	elif era_final:
 		for o in c.carros:
 			if o.nome == c.chefe and o.colocacao > pos: final_ok = true
 		if pos == 1: final_ok = true
@@ -397,7 +401,7 @@ func concluir_corrida(c: Corrida) -> Dictionary:
 		d.recordes[id] = c.melhor_volta
 	var selos := _selar(c)
 	var copa := _copa_corrida(pos, c.carros) if c.copa != "" else {}
-	var mem := _lembrar(c)
+	var mem := _lembrar(c); var duelo := _duelar(c)
 	var xp: int = [40, 34, 30, 25, 22, 20, 18, 16][pos - 1]
 	d.passe_xp += xp
 	var total := moedas + bonus + extra_nem + c.moedas_extra + salario + bonus_eq + int(mem.conta)
@@ -405,7 +409,7 @@ func concluir_corrida(c: Corrida) -> Dictionary:
 	salvar()
 	return {"pos": pos, "moedas": moedas, "bonus": bonus, "nem": extra_nem, "nem_nome": c.nemesis, "aposta": c.moedas_extra, "conta": mem.conta, "rivais": mem.ev, "selos": selos, "gemas": gemas, "pts": pts,
 		"antes": antes, "subiu": subiu, "degraus": degraus, "salario": salario, "bonus_eq": bonus_eq, "meta_ok": meta_ok, "total": total,
-		"era_final": era_final, "final_ok": final_ok, "abriu_final": d.final and not ja_final, "copa": copa, "chefe": c.chefe, "xp": xp, "recorde": recorde, "volta": c.melhor_volta, "ultra": c.ultrapassagens}
+		"duelo": duelo, "era_final": era_final, "final_ok": final_ok, "abriu_final": d.final and not ja_final, "copa": copa, "chefe": c.chefe, "xp": xp, "recorde": recorde, "volta": c.melhor_volta, "ultra": c.ultrapassagens}
 
 ## Selos novos desta corrida, na pista em que ela aconteceu.
 func _selar(c: Corrida) -> Array:
@@ -429,8 +433,45 @@ func selos_total() -> int:
 	return n
 
 # ---------- nome e título ----------
-func titulo_nome() -> String: return Dados.CONQUISTAS[d.titulo].nome if d.titulo != "" else ""
-func titulos() -> Array: return Dados.CONQUISTAS.keys().filter(func(k): return int(d.conq.get(k, 0)) > 0)
+func titulo_nome(k: String = d.titulo) -> String: return "" if k == "" else (Dados.TITULOS_DUELO[k] if Dados.TITULOS_DUELO.has(k) else Dados.CONQUISTAS[k].nome)
+func titulos() -> Array:
+	return Dados.CONQUISTAS.keys().filter(func(k): return int(d.conq.get(k, 0)) > 0) + range(1, 4).filter(func(n): return duelos_feitos(n) == Dados.RIVAIS.size()).map(func(n): return "duelo%d" % n)
+
+# ---------- duelos ----------
+func duelos_feitos(nv := 1) -> int: return d.duelos.values().filter(func(n): return n >= nv).size()
+## Por que o próximo duelo com este rival está fechado; "" se dá para desafiar.
+func trava_duelo(nome: String) -> String:
+	var nv: int = d.duelos.get(nome, 0); if nv >= 3: return "Você já é a lenda aqui"
+	var pi := Dados.pista(Dados.FICHA[nome][0]); var li: int = maxi(Dados.DUELOS[nv].liga, pi.liga)
+	if d.liga < li: return "Abre em %s" % Dados.liga_nome(li)
+	var q: Dictionary = d.rel.get(nome, {"v": 0, "d": 0}); var f: int = Dados.DUELO_ENCONTROS - int(q.v) - int(q.d)
+	return "" if f <= 0 else ("Corra mais %d vez%s contra esse rival" % [f, "es" if f > 1 else ""])
+func _duelar(c: Corrida) -> Dictionary:
+	if c.duelo == 0: return {}
+	var df: Dictionary = Dados.DUELOS[c.duelo - 1]; var pos := c.eu.colocacao; var frente := false
+	for o in c.carros: if o.nome == c.chefe and not o.jogador and o.colocacao > pos: frente = true
+	var ok: bool = frente and pos <= [8, 3, 1][c.duelo - 1]; var r := {"nome": c.chefe, "nv": c.duelo, "ok": ok, "g": 0, "pint": false, "lenda": false}
+	if ok and int(d.duelos.get(c.chefe, 0)) < c.duelo:
+		d.duelos[c.chefe] = c.duelo; r.g = df.gemas; d.gemas += df.gemas
+		if c.duelo == 2 and not "r_" + c.chefe in d.pinturas: d.pinturas.append("r_" + c.chefe); r.pint = true
+		if duelos_feitos(3) == Dados.RIVAIS.size() and not "lenda" in d.pinturas: d.pinturas.append("lenda"); r.lenda = true
+	return r
+
+# ---------- vitrine ----------
+func ver_vitrine() -> Dictionary:
+	var k := "%s/%d" % [hoje(), Dados.liga_idx(d.liga)]
+	if d.vitrine.k != k:
+		var sl := Dados.SLOTS.duplicate(); sl.shuffle(); var ps := []; var te := Dados.peca_teto(d.liga)
+		for i in 3: ps.append(nova_peca(maxi(1, te + Dados.VITRINE[i][0]), sl[i]))
+		d.vitrine = {"k": k, "p": ps, "ok": [false, false, false]}; salvar()
+	return d.vitrine
+## "" se comprou; senão, o motivo.
+func comprar_vitrine(i: int) -> String:
+	var v := ver_vitrine()
+	if v.ok[i]: return "Essa já é sua"
+	if d.inv.size() >= d.vagas: return "Inventário cheio"
+	if not pagar("gemas", Dados.VITRINE[i][1]): return "Gemas insuficientes"
+	v.ok[i] = true; d.inv.append(v.p[i].duplicate()); _arrumar(); salvar(); return ""
 ## Devolve "" se deu certo; senão, o motivo.
 func batizar(n: String) -> String:
 	n = n.strip_edges().left(14)
@@ -663,7 +704,7 @@ func _copa_corrida(pos: int, carros := []) -> Dictionary:
 	for r in Dados.RIVAIS: tab[r.nome] = int(tab.get(r.nome, 0)) + int(feitos.get(r.nome, Dados.COPA_PONTOS.pick_random()))   # quem não estava nesta corrida pontuou em outra
 	var g: int = Dados.COPA_PONTOS[pos - 1]; d.copa.p += g; var novos := []
 	while d.copa.t < Dados.COPA_TROFEUS.size() and d.copa.p >= Dados.COPA_TROFEUS[d.copa.t].p:
-		var t: Dictionary = Dados.COPA_TROFEUS[d.copa.t]; d.copa.t += 1; novos.append(t)
+		var t: Dictionary = Dados.COPA_TROFEUS[d.copa.t]; d.trofeus[int(d.copa.t)] += 1; d.copa.t += 1; novos.append(t)
 		d.moedas += int(t.moedas * (1.0 + 0.10 * d.liga)); d.gemas += t.gemas; d.fichas += t.fichas; d.proj_extra += t.projeto
 		progresso("copas")
 	return {"p": g, "novos": novos, "lugar": copa_tabela().find_custom(func(q): return q.eu) + 1}

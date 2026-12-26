@@ -113,7 +113,7 @@ class Inicio extends Base:
 			v.add_child(UI.rot("Vença %s para subir!" % inf.chefe, 25, UI.CORAL, UI.F_FOR)); h.add_child(UI.quadro(Dados.rival(inf.chefe).foto, UI.CORAL, 104))
 		else:
 			var b := Desenhos.Barra.new(24); b.v = Jogo.d.pontos / 40.0; b.cor = UI.LIMA; v.add_child(b)
-			v.add_child(UI.rot("%d de 40 pontos" % Jogo.d.pontos, 22, UI.INK2, UI.F_FOR))
+			v.add_child(UI.rot(("%d de 40 pontos" % Jogo.d.pontos) + ("  ·  Lendas %d/12" % Jogo.duelos_feitos(3) if li >= 25 else ""), 22, UI.INK2, UI.F_FOR))
 			var pr := Dados.premio_liga(li + 1); var vx := UI.vb(0); h.add_child(vx); vx.size_flags_vertical = SIZE_SHRINK_CENTER; vx.add_child(UI.rot("A SEGUIR", 18, UI.INK2, UI.F_FOR, 1)); var em := UI.liga(li + 1, 84); em.modulate = Color(1, 1, 1, .9); vx.add_child(em)
 			vx.add_child(UI.rot("+ficha" if pr.ficha else ("+peça" if pr.peca else "+%d" % pr.moedas), 20, UI.INK, UI.F_FOR, 1))
 		return p
@@ -297,11 +297,11 @@ class Perfil extends Janela:
 		le.text_submitted.connect(ok); le.focus_exited.connect(ok)
 		var tt := UI.selo(Jogo.titulo_nome() if d.titulo != "" else eq.nome, UI.LIMA, 25); tt.size_flags_horizontal = SIZE_SHRINK_BEGIN; v.add_child(tt)
 		var g := GridContainer.new(); g.columns = 3; g.add_theme_constant_override("h_separation", 8); g.add_theme_constant_override("v_separation", 8); vb.add_child(g)
-		for q in [["Corridas", UI.num(d.corridas)], ["Vitórias", UI.num(d.vitorias)], ["Pódios", UI.num(d.podios)], ["Vence", "%d%%" % roundi(100.0 * d.vitorias / maxi(1, d.corridas))], ["Passou", "%s carros" % UI.num(int(d.stats.get("passar", 0)))], ["Selos", "%d/18" % Jogo.selos_total()]]:
+		for q in [["Corridas", UI.num(d.corridas)], ["Vitórias", UI.num(d.vitorias)], ["Pódios", UI.num(d.podios)], ["Vence", "%d%%" % roundi(100.0 * d.vitorias / maxi(1, d.corridas))], ["Passou", "%s carros" % UI.num(int(d.stats.get("passar", 0)))], ["Selos", "%d/18" % Jogo.selos_total()], ["Duelos", "%d/36" % (Jogo.duelos_feitos(1) + Jogo.duelos_feitos(2) + Jogo.duelos_feitos(3))], ["Troféus", str(Jogo.d.trofeus.reduce(func(a, b): return a + b, 0))], ["Pinturas", str(Jogo.d.pinturas.size())]]:
 			var p := UI.painel(UI.est(UI.PAPEL2, UI.PAPEL2, 12, UI.TINTA, 3), 8, 6); p.size_flags_horizontal = SIZE_EXPAND_FILL; g.add_child(p); var x := UI.vb(-4); p.add_child(x); x.add_child(UI.rot(q[0], 20, UI.INK2, UI.F_FOR, 1)); x.add_child(UI.rot(q[1], 31, UI.INK, UI.F_NUM, 1))
 		vb.add_child(UI.rot("Título ao lado do nome", 26, UI.INK, UI.F_GRA)); var fl := HFlowContainer.new(); fl.add_theme_constant_override("h_separation", 8); fl.add_theme_constant_override("v_separation", 8); vb.add_child(fl)
 		for k in [""] + Jogo.titulos():
-			fl.add_child(UI.botao(eq.nome if k == "" else Dados.CONQUISTAS[k].nome, "lima" if d.titulo == k else "escuro", func(): Jogo.d.titulo = k; Jogo.salvar(); _m(), "", 24, 62))
+			fl.add_child(UI.botao(eq.nome if k == "" else Jogo.titulo_nome(k), "lima" if d.titulo == k else "escuro", func(): Jogo.d.titulo = k; Jogo.salvar(); _m(), "", 24, 62))
 		if Jogo.titulos().is_empty(): var l := UI.rot("Cada medalha de Desafios libera um título.", 22, UI.INK2, UI.F_FOR); vb.add_child(l)
 	func fechar() -> void:
 		super(); if m.nome_tela != "corrida": m.refaz_topo()
@@ -440,7 +440,7 @@ class Pinturas extends Janela:
 	func _m() -> void:
 		for c in get_children(): remove_child(c); c.queue_free()
 		abrir("Pintura", 40); var g := GridContainer.new(); g.columns = 3; g.add_theme_constant_override("h_separation", 10); g.add_theme_constant_override("v_separation", 10); vb.add_child(g)
-		for p in [Dados.pintura_equipe(Jogo.d.equipe)] + Dados.PINTURAS:
+		for p in [Dados.pintura_equipe(Jogo.d.equipe)] + Dados.PINTURAS + Jogo.d.pinturas.filter(func(k): return k == "lenda" or k.begins_with("r_")).map(func(k): return Dados.pintura(k)):
 			var tem: bool = p.id in Jogo.d.pinturas; var uso: bool = Jogo.d.pintura == p.id
 			var b := UI.botao("", "escuro", func():
 				if not tem:
@@ -510,6 +510,17 @@ class Loja extends Base:
 				var p := UI.painel(UI.papel(), 18, 14); p.size_flags_horizontal = SIZE_EXPAND_FILL; h.add_child(p); var v := UI.vb(8); p.add_child(v)
 				v.add_child(UI.icone(q[2], 110)); v.add_child(UI.rot(UI.num(q[1]), 44, UI.INK, UI.F_TIT, 1))
 				v.add_child(UI.botao("Grátis", "lima", func(): Jogo.ganhar(q[1] if q[0] == "moedas" else 0, q[1] if q[0] == "gemas" else 0); Jogo.salvar(); Som.toca("moeda"), "", 30, 80))
+		vb.add_child(_tit("Vitrine do dia")); var vt := UI.hb(12); vb.add_child(vt); var vi := Jogo.ver_vitrine()
+		for i in 3:
+			var pc: Dictionary = vi.p[i]; var foi: bool = vi.ok[i]; var pv := UI.painel(UI.papel(), 12, 12); pv.size_flags_horizontal = SIZE_EXPAND_FILL; vt.add_child(pv); var vv := UI.vb(6); pv.add_child(vv)
+			var tl := Garagem.tile(pc); tl.custom_minimum_size = Vector2(0, 150); tl.mouse_filter = MOUSE_FILTER_IGNORE; vv.add_child(tl); vv.add_child(UI.rot(Dados.SLOT_INFO[pc.slot].nome, 23, UI.INK, UI.F_FOR, 1))
+			var eq = Jogo.d.equip.get(pc.slot); var df: int = pc.v - (eq.v if eq else 0); vv.add_child(UI.rot("%s %+d" % [Dados.SLOT_INFO[pc.slot].attr, df], 21, Color("168a45") if df > 0 else (Color("d02a3a") if df < 0 else UI.INK2), UI.F_FOR, 1))
+			if foi: vv.add_child(UI.rot("Comprada", 26, UI.INK2, UI.F_FOR, 1)); pv.modulate = Color(1, 1, 1, .6); continue
+			vv.add_child(UI.custo(UI.botao("", "ouro", func():
+				var er := Jogo.comprar_vitrine(i)
+				if er != "": Som.toca("erro", -6); m.toast(er, UI.CORAL); return
+				Som.toca("moeda"); m.popup(Revelar.new(m, [pc], "Vitrine do dia")); m.mostrar_loja(), "", 26, 68), "gema", str(Dados.VITRINE[i][1]), UI.TINTA, 28))
+		vb.add_child(UI.rot("Muda todo dia. O número mostra o ganho em relação à sua peça.", 21, UI.TINTA, UI.F_FOR, 1))
 		vb.add_child(_tit("Caixas de peças"))
 		var te := Dados.peca_teto(Jogo.d.liga)
 		for q in [["Caixa Azul", te - 1, te - 1, 60, "3aa8ff"], ["Caixa Roxa", te - 1, te, 130, "a04bff"], ["Caixa Dourada", te, Dados.fusao_teto(Jogo.d.liga) if Jogo.d.liga < 25 else 9, 300, "ffb01f"]]:
@@ -578,22 +589,23 @@ class Passe extends Base:
 # ================= PREPARAÇÃO =================
 class Preparar extends Control:
 	var m; var corpo: VBoxContainer; var pn: PanelContainer; var def: Dictionary; var sim: Corrida; var _g := false
-	var copa := ""; var _trocou := false
+	var copa := ""; var _trocou := false; var due := {}
 	const OUTRA := 5
-	func _init(main, cp := "") -> void: m = main; copa = cp; set_anchors_preset(PRESET_FULL_RECT)
+	func _init(main, cp := "", du := {}) -> void: m = main; copa = cp; due = du; set_anchors_preset(PRESET_FULL_RECT)
 	func _ready() -> void:
 		var f := UI.fundo(Color("7a4bff"), Color("4a22c8"), Vector2(.5, .5)); f.mouse_filter = MOUSE_FILTER_STOP; add_child(f)
 		if copa != "": var cc: Color = Jogo.copa_info().cor; (f.material as ShaderMaterial).set_shader_parameter("a", cc); (f.material as ShaderMaterial).set_shader_parameter("b", cc.darkened(.35))
-		elif Jogo.d.final: (f.material as ShaderMaterial).set_shader_parameter("a", Color("ff5a4b")); (f.material as ShaderMaterial).set_shader_parameter("b", Color("c81f3a"))
+		elif Jogo.d.final or not due.is_empty(): (f.material as ShaderMaterial).set_shader_parameter("a", Color("ff5a4b")); (f.material as ShaderMaterial).set_shader_parameter("b", Color("c81f3a"))
 		var ops := Dados.pistas_abertas(Jogo.d.liga).filter(func(p): return p.id != m.ultima_pista)
 		def = ops.pick_random()
 		if copa == "noite": def = Dados.pista("neon")
+		if not due.is_empty(): def = Dados.pista(Dados.FICHA[due.nome][0])
 		if m.forcar_pista != "": def = Dados.pista(m.forcar_pista)
 		m.ultima_pista = def.id
 		pn = UI.painel(null, 20, 18); pn.set_anchors_preset(PRESET_HCENTER_WIDE); pn.anchor_top = .5; pn.anchor_bottom = .5; pn.offset_left = 18; pn.offset_right = -24; pn.grow_vertical = GROW_DIRECTION_BOTH; add_child(pn)
 		var bv := UI.botao("", "escuro", func(): if not _g: queue_free(), "voltar", 28, 62); bv.custom_minimum_size.x = 66; bv.position = Vector2(16, m.margem + 8); add_child(bv)
 		corpo = UI.vb(13); pn.add_child(corpo)
-		if copa == "noite": _pronto()
+		if copa == "noite" or not due.is_empty(): _pronto()
 		else: _roleta()
 	func _roleta() -> void:
 		corpo.add_child(UI.rot("ONDE VAI SER?", 42, UI.INK, UI.F_GRA, 1))
@@ -615,6 +627,7 @@ class Preparar extends Control:
 		for c in corpo.get_children(): corpo.remove_child(c); c.queue_free()
 		var dp := Jogo.dados_piloto()
 		if copa != "": dp["copa"] = copa; dp["chefe"] = ""
+		if not due.is_empty(): dp["chefe"] = due.nome; dp["duelo"] = due.nv
 		sim = Corrida.new(Desenhos.Cartao.pista(def), dp, Jogo.d.liga)
 		if copa != "": corpo.add_child(Desenhos.Capa.new(Jogo.copa_info(), 220))
 		if sim.chefe != "": corpo.add_child(_duelo())
@@ -657,11 +670,12 @@ class Preparar extends Control:
 		corpo.add_child(UI.botao("PARA O GRID", "lima", _ir, "bandeira", 40, 104))
 		UI.pop(pn, 0, .92)
 	func _duelo() -> Control:
-		var inf: Dictionary = Dados.LIGA_INFO[Dados.liga_idx(Jogo.d.liga)]; var v := UI.vb(6)
-		v.add_child(UI.rot("FINAL DA LIGA %s" % Dados.LIGAS[Dados.liga_idx(Jogo.d.liga)].to_upper(), 32, UI.CORAL.darkened(.1), UI.F_GRA, 1))
+		var inf: Dictionary = Dados.LIGA_INFO[Dados.liga_idx(Jogo.d.liga)]; var v := UI.vb(6); var du := not due.is_empty()
+		if du: inf = {"chefe": due.nome, "fala": Dados.FALAS[due.nome][0 if int(sim.humor.get(due.nome, 0)) < 1 else 1]}
+		v.add_child(UI.rot("DUELO · %s" % Dados.DUELOS[due.nv - 1].nome.to_upper() if du else "FINAL DA LIGA %s" % Dados.LIGAS[Dados.liga_idx(Jogo.d.liga)].to_upper(), 32, UI.CORAL.darkened(.1), UI.F_GRA, 1))
 		var h := UI.hb(14, 1); v.add_child(h); h.add_child(UI.quadro(Jogo.d.piloto, UI.LIMA, 150)); var x := UI.sombra(UI.rot("VS", 62, UI.OURO, UI.F_GRA), 18); x.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(x); h.add_child(UI.quadro(Dados.rival(inf.chefe).foto, UI.CORAL, 150)); UI.pulsa(x, 1.1, .4)
 		v.add_child(UI.rot("“%s”" % inf.fala, 24, UI.INK, UI.F_FOR, 1)); (v.get_child(-1) as Label).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		v.add_child(UI.rot("Chegue na frente de %s para subir de liga" % inf.chefe, 23, UI.INK2, UI.F_FOR, 1)); return v
+		v.add_child(UI.rot("%s de %s" % [["Chegue na frente", "Chegue ao pódio na frente", "Vença a corrida na casa"][due.nv - 1], inf.chefe] if du else "Chegue na frente de %s para subir de liga" % inf.chefe, 23, UI.INK2, UI.F_FOR, 1)); return v
 	func _pneus(h: HBoxContainer) -> void:
 		for c in h.get_children(): h.remove_child(c); c.queue_free()
 		for k in Dados.COMPOSTOS: h.add_child(Hud.botao_pneu(k, sim.eu.composto == k, func(): sim.eu.composto = k; Jogo.d.composto = k; _pneus(h)))

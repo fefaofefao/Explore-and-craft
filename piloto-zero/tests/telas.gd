@@ -139,8 +139,41 @@ func rodada3() -> void:
 	m.mostrar("garagem"); await esp(1.0); var p: Dictionary = Jogo.d.inv.filter(func(x): return x.slot == "asa_t")[0]; m.popup(Telas.Ficha.new(m, p, false)); await esp(.5); await foto("t_ficha"); m.janelas.get_child(0).queue_free(); m.tela.provar(p); await esp(1.6); await foto("t_prova")
 	m.mostrar("inicio"); await esp(1.2); m.preparar(); await esp(.7); await foto("t_roleta"); await esp(2.8); await foto("t_preparar"); m.janelas.get_child(0).queue_free(); await esp(.2)
 	m.preparar(Jogo.copa_info().id); await esp(3.6); await foto("t_prepcopa")
+func rodada4() -> void:
+	Jogo.d.liga = 26; Jogo.d.rel = {"Bigode": {"v": 9, "d": 4, "h": 1}, "Kira Sato": {"v": 5, "d": 7, "h": -2, "c": 1}, "O Conde": {"v": 2, "d": 2, "h": 0}, "Zé Relâmpago": {"v": 1, "d": 1, "h": 0}}
+	Jogo.d.duelos = {"Bigode": 2, "Kira Sato": 1}; Jogo.d.pinturas.append("r_Bigode"); Jogo.d.trofeus = [6, 3, 2, 1]; Jogo.d.gemas = 500
+	m.aba_desafios = "rivais"; m.mostrar("desafios"); await esp(.9); await foto("q_rivais")
+	for n in ["Kira Sato", "Bigode"]: m.popup(Desafios.FichaRival.new(m, n)); await esp(.6); await foto("q_" + n.left(4)); m.janelas.get_child(0).queue_free(); await esp(.2)
+	m.popup(Telas.Pinturas.new(m)); await esp(.6); await foto("q_pinturas"); m.janelas.get_child(0).queue_free(); await esp(.2); m.popup(Telas.Perfil.new(m)); await esp(.6); await foto("q_perfil"); m.janelas.get_child(0).queue_free(); await esp(.2)
+	m.mostrar("loja"); await esp(.8); await foto("q_loja"); m.tela.find_children("*", "Button", true, false).filter(func(b): return b.size.y < 80 and b.global_position.y > 400)[0].pressed.emit(); await esp(1.2); await foto("q_comprou"); m.janelas.get_child(0).queue_free(); await esp(.2); await foto("q_loja2")
+	m.mostrar("sede"); await esp(1.2); await foto("q_sede"); m.mostrar("inicio"); await esp(1.0); await foto("q_inicio")
+	m.preparar("", {"nome": "Kira Sato", "nv": 2}); await esp(.9); await foto("q_duelo")
+func duelo() -> void:
+	Jogo.d.liga = 12; Jogo.d.rel = {"Kira Sato": {"v": 5, "d": 7, "h": -2}}; m.mostrar("inicio"); await esp(.6); m.preparar("", {"nome": "Kira Sato", "nv": 2}); await esp(.5); m.janelas.get_child(0)._ir(); await esp(1.5)
+	for q in [2, 5]:
+		var h: Hud = m.tela; h.sim.largou = true; var k := 1; var o := h.sim.carros.filter(func(c): return not c.jogador); o.sort_custom(func(a, b): return a.nome > b.nome)
+		if q == 5: var kk: Array = o.filter(func(c): return c.nome == "Kira Sato"); o.erase(kk[0]); o.push_front(kk[0])
+		else: var kk: Array = o.filter(func(c): return c.nome == "Kira Sato"); o.erase(kk[0]); o.push_back(kk[0])
+		h.sim.eu.colocacao = q; h.sim.eu.fim = 90 + q
+		for c in o:
+			if k == q: k += 1
+			c.colocacao = k; c.fim = 90.0 + k; k += 1
+		h.sim.ordem.sort_custom(func(a, b): return a.colocacao < b.colocacao); h.set_process(false); h.v.podio()
+		if q == 2: h._podio(); await esp(2.6); await foto("q_podio"); h._sai_podio()
+		else: h._resultado()
+		await esp(1.4); await foto("q_res%d" % q)
+		if q == 2: m._sair("corrida"); await esp(1.0); print("proxima e corrida comum: ", m.janelas.get_child(0).due.is_empty()); m.janelas.get_child(0).queue_free(); await esp(.2); m.preparar("", {"nome": "Kira Sato", "nv": 3}); await esp(.5); m.janelas.get_child(0)._ir(); await esp(1.5)
+	m._sair("revanche"); await esp(1.4); print("revanche: ", m.janelas.get_child(0).due)
 func revista() -> void:
 	Jogo.d.liga = 9
 	for q in ["loja", "passe", "pilotos", "carreira"]: m.mostrar(q); await esp(1.1); await foto("v_" + q)
 	m.popup(Telas.Ajustes.new(m)); await esp(.6); var nv = m.janelas.find_children("*", "Control", true, false).filter(func(x): return x is Desenhos.Nivel); nv[1]._vai(60); nv[1].soltou.emit(); await foto("v_ajustes"); print("motor ", Jogo.d.vol_motor, " bus ", AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Rival"))); m.janelas.get_child(0).queue_free(); await esp(.2)
 	m.popup(Telas.Chances.new(m)); await esp(.6); await foto("v_chances"); m.janelas.get_child(0).queue_free(); await esp(.2); m.popup(Carreira.Propostas.new(m)); await esp(.6); await foto("v_propostas")
+func niveis() -> void:
+	for n in [0, 1, 2]: Mundo.detalhe = n; m.mostrar("garagem"); await esp(1.2); await foto("k_nivel%d" % n); m.mostrar("inicio"); await esp(.8); await foto("k_ini%d" % n)
+func oficina() -> void:
+	for l in [0, 5, 10, 15, 20, 25]: Jogo.d.liga = l; m.mostrar("inicio"); await esp(.3); m.mostrar("garagem"); await esp(1.1); await foto("o_%d" % l)
+	Jogo.d.liga = 9; m.mostrar("carreira"); await esp(1.0); await foto("o_estrada"); m.popup(Control.new()) if false else null
+	var pr := Carreira.Promocao.new([{"n": 10, "moedas": 350, "gemas": 30, "ficha": 1, "peca": 5}]); m.janelas.add_child(pr); await esp(3.0); await foto("o_promo")
+func estrada() -> void:
+	for l in [6, 11]: Jogo.d.liga = l; Jogo.d.rota_vista = l; m.mostrar("inicio"); await esp(.3); m.mostrar("carreira"); await esp(1.6); await foto("e_%d" % l)

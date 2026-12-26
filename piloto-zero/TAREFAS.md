@@ -27,12 +27,18 @@ Fora do ciclo (só com decisão do dono do jogo): publicação na Play Store, an
 - Volumes separados de efeitos, motores e música.
 - Economia com 30 carreiras por perfil: prêmios encurtam a carreira de 1% a 8%.
 
+## Feito na 1.7.0
+- Duelos: ficha de cada rival (história, estilo, pista de casa, retrospecto) e três níveis de desafio. A Rixa dá a pintura do rival; as 12 Lendas dão pintura e título. É o objetivo da liga Mestre.
+- Oficina muda a cada liga, da garagem de madeira ao Salão das Lendas.
+- Vitrine do dia na loja: 3 peças à vista, com o ganho em relação à sua.
+- Troféus das Copas expostos na sede; fala do rival no pódio.
+- Nível mínimo de gráficos com 29% menos triângulos (Lago de Gelo: 258 para 182 mil).
+- Testes: `regras` cobre duelos e vitrine; `duelos.tscn` mede a chance de vencer (Amistoso e Rixa perto de 50%, Lenda 8% a 33%, 24 corridas por caso).
+
 ## Próximas (em ordem)
 1. Conferir no celular: quadros por segundo em Ajustes, volumes que o jogador escolheu e tamanho dos textos.
-2. Carro do jogador: usar malha intermediária nos níveis mínimo e leve.
-3. Liga Mestre: objetivo para quem já chegou ao topo.
-4. Rivais: tela de cada um com história, retrospecto e fala conforme o humor.
-5. Loja: vitrine com as peças 3D no lugar da lista de caixas.
-6. Troféus das Copas expostos na maquete da sede.
-7. Fala curta dos rivais no pódio.
-8. Tamanho do APK (63 MB): ver o que pesa e cortar.
+2. Tamanho do APK (63 MB): 48 MB são o motor em duas versões, 32 e 64 bits. Tirar a de 32 cortaria uns 25 MB, mas não abre em celulares antigos: decisão do dono do jogo.
+3. Som: vinheta própria para o duelo e para o pódio.
+4. Provar no carro a peça da vitrine antes de comprar.
+5. Resumo da semana: melhor corrida, rival mais vencido, volta mais rápida.
+6. Replay curto da ultrapassagem decisiva no resultado.

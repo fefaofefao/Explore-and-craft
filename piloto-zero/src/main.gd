@@ -11,6 +11,7 @@ var ultima_pista := ""
 var forcar_pista := ""
 var aba_desafios := "hoje"
 var _copa := ""
+var _duelo := {}
 var _ocupado := false
 var _cam_ini: Camera3D
 var _t := 0.0
@@ -123,6 +124,10 @@ func mostrar(n: String) -> void:
 		Jogo.d.visto.append("n160"); Jogo.salvar()
 		popup(Carreira.Dialogo.new([["livia", "LÍVIA", "Novidade! Cada pista tem 3 selos. Junte os três e você passa a dominá-la. Estão em Desafios, na aba Pistas."],
 			["pai", "SEU PAI", "E a sede agora se vê de verdade, com obra e tudo. Ah, toque no seu rosto lá em cima para escolher nome e título."]]))
+	elif n == "inicio" and Jogo.d.corridas > 3 and "n160" in Jogo.d.visto and not "n170" in Jogo.d.visto and not Jogo.sem_salvar and Dados.RIVAIS.any(func(r): return Jogo.trava_duelo(r.nome) == ""):
+		Jogo.d.visto.append("n170"); Jogo.salvar()
+		popup(Carreira.Dialogo.new([["livia", "LÍVIA", "Tem rival querendo te enfrentar! Em Desafios, na aba Rivais, toque em quem tiver a etiqueta Duelo."],
+			["livia", "LÍVIA", "É sempre na pista de casa do rival. Se perder, nada sai da carreira. Se ganhar a Rixa, a pintura do carro é sua."]]))
 	if n == "inicio" and not "inicio" in Jogo.d.visto and not Jogo.sem_salvar: _abertura()
 
 ## Explicação curta na primeira visita de cada tela.
@@ -175,6 +180,10 @@ func refaz_topo() -> void:
 
 func popup(j: Control) -> void: janelas.add_child(j)
 
+## Refaz só a loja, sem trocar o fundo nem fechar a janela aberta.
+func mostrar_loja() -> void:
+	if nome_tela == "loja": for c in tela.get_children(): tela.remove_child(c); c.queue_free()
+	if nome_tela == "loja": tela._ready()
 func toast(t: String, cor := UI.TXT) -> void:
 	for c in _toasts.get_children(): c.queue_free()
 	var e := UI.est(UI.TINTA, UI.TINTA, 14, cor, 3); var p := UI.painel(e, 22, 10); p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; p.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -189,9 +198,10 @@ func gratis(t: String) -> void:
 		_: Jogo.ganhar(1000, 100); toast("+1.000 moedas e +100 gemas", UI.OURO)
 	Som.toca("moeda"); Jogo.salvar()
 
-func preparar(copa := "") -> void:
+func preparar(copa := "", duelo := {}) -> void:
 	if janelas.get_child_count() > 0: return
-	_copa = copa
+	_copa = copa; _duelo = duelo
+	if not duelo.is_empty(): popup(Telas.Preparar.new(self, "", duelo)); return
 	if copa != "": popup(Telas.Preparar.new(self, copa)); return
 	if Jogo.d.proposta: popup(Carreira.Propostas.new(self, func(): (func(): popup(Telas.Preparar.new(self))).call_deferred())); return
 	popup(Telas.Preparar.new(self))
@@ -210,7 +220,9 @@ func correr(sim: Corrida) -> void:
 
 func _sair(d: String) -> void:
 	fim_medicao(); Jogo.salvar()
-	if d == "corrida":
+	if d == "revanche":
+		await _ir_para("inicio"); preparar("", _duelo)
+	elif d == "corrida":
 		await _ir_para("inicio"); preparar(_copa if Jogo.copa_aberta() else "")
 	else: mostrar(d)
 func _ir_para(n: String) -> void:

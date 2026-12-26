@@ -30,6 +30,23 @@ func _ready() -> void:
 		var n := c.eu.cartas.size(); c.responder(sim); ok("ajuda entregue", a.lento_t > 1.0 and c.eu.boost_t > 1.0 if sim else c.eu.cartas.size() == n + 1); ok("uma vez por corrida", c._achar_radio().get("id", "") != "presente")
 	# decisão e rebobinar
 	c = nova("baia"); c.tempo = 50; c.eu.colocacao = 6; c._decidiu("Carta X"); c.eu.colocacao = 3; ok("melhor decisão conta posições", c.melhor_decisao() == {"txt": "Carta X", "g": 3}); c._fotografar(); c.paradas = 2; c.tempo = 58; c._decidiu("Depois"); c.restaurar(c.fotos[0]); ok("rebobinar apaga o que veio depois", c.decisoes.size() == 1 and c.paradas == 0)
+	# duelos: metas por nível, prêmio único, sem mexer na carreira nem na Final
+	Jogo.d.liga = 4; Jogo.d.final = true; Jogo.d.pontos = 40; Jogo.d.rel = {}; ok("duelo pede 3 corridas juntos", Jogo.trava_duelo("Bigode") != ""); Jogo.d.rel = {"Bigode": {"v": 1, "d": 2, "h": 0}, "Kira Sato": {"v": 3, "d": 0, "h": 0}}
+	ok("duelo abre", Jogo.trava_duelo("Bigode") == ""); ok("casa fechada trava o duelo", Jogo.trava_duelo("Kira Sato") != "")
+	var due := func(nome: String, nv: int, pos: int, frente: bool) -> Dictionary:
+		var dp := Jogo.dados_piloto(); dp["chefe"] = nome; dp["duelo"] = nv; var cc := Corrida.new(Pista.new(Dados.pista(Dados.FICHA[nome][0])), dp, Jogo.d.liga, 5); cc.largou = true
+		var ri: Corrida.Carro = cc.carros.filter(func(o): return o.nome == nome)[0]; var ls := cc.carros.filter(func(o): return o != ri and o != cc.eu)
+		if frente: ls.push_back(ri)
+		else: ls.push_front(ri)
+		ls.insert(pos - 1, cc.eu); for i in 8: ls[i].colocacao = i + 1
+		cc.ordem.assign(ls); return Jogo.concluir_corrida(cc)
+	var g2: int = Jogo.d.gemas; r = due.call("Bigode", 1, 5, true); ok("amistoso em 5º na frente vale", r.duelo.ok and r.duelo.g == 10 and Jogo.d.gemas - g2 >= 10 and Jogo.d.duelos.Bigode == 1)
+	ok("a Final continua esperando", Jogo.d.final and Jogo.d.liga == 4 and Jogo.d.pontos == 40 and not r.era_final and r.pts == 0); ok("rixa trava até Ouro", Jogo.trava_duelo("Bigode") == "Abre em Ouro V")
+	Jogo.d.liga = 12; Jogo.d.final = false; ok("rixa em 4º não vale", not due.call("Bigode", 2, 4, true).duelo.ok); ok("atrás do rival não vale", not due.call("Bigode", 2, 3, false).duelo.ok); r = due.call("Bigode", 2, 3, true); ok("rixa dá a pintura", r.duelo.pint and "r_Bigode" in Jogo.d.pinturas and Dados.pintura("r_Bigode").nome == "Bigode")
+	ok("repetir não paga", due.call("Bigode", 2, 1, true).duelo.g == 0); Jogo.d.liga = 25; ok("lenda exige vitória", not due.call("Bigode", 3, 2, true).duelo.ok); for q in Dados.RIVAIS: Jogo.d.duelos[q.nome] = 3
+	Jogo.d.duelos.Bigode = 2; r = due.call("Bigode", 3, 1, true); ok("12 lendas: pintura e título", r.duelo.lenda and "duelo3" in Jogo.titulos() and Jogo.titulo_nome("duelo3") == "Dono do Salão")
+	# vitrine
+	Jogo.d.gemas = 100; var vi := Jogo.ver_vitrine(); var ni: int = Jogo.d.inv.size(); ok("vitrine: 3 peças de tipos diferentes", vi.p.size() == 3 and vi.p[0].slot != vi.p[1].slot and vi.p[1].slot != vi.p[2].slot); ok("compra", Jogo.comprar_vitrine(0) == "" and Jogo.d.gemas == 72 and Jogo.d.inv.size() == ni + 1); ok("não compra duas vezes", Jogo.comprar_vitrine(0) != "" and Jogo.d.gemas == 72); ok("sem gemas não compra a terceira depois da segunda", Jogo.comprar_vitrine(1) == "" and Jogo.comprar_vitrine(2) == "Gemas insuficientes")
 	# ida e volta pelo arquivo (números viram decimais no JSON)
 	Jogo.d.titulo = "box"; Jogo.d.pistas = {"baia": 7}; var j = JSON.parse_string(JSON.stringify(Jogo.d)); Jogo.d = Jogo.novo(); for k in j: Jogo.d[k] = Jogo._tipo(Jogo.d.get(k), j[k])
 	for k in Jogo.d.pistas: Jogo.d.pistas[k] = int(Jogo.d.pistas[k])

@@ -125,6 +125,7 @@ static func novidades(n: int) -> Array:
 		if p.liga == n and n > 0: o.append("Pista: " + p.nome)
 	for k in Dados.EQUIPES:
 		if Dados.EQUIPES[k].liga == n and n > 0: o.append("Novas equipes"); break
+	if n > 0 and n <= 25 and n % 5 == 0: o.append("Oficina nova")
 	if n > 0 and n <= 25 and Dados.peca_teto(n) > Dados.peca_teto(n - 1): o.append("Peças até grau %d" % Dados.fusao_teto(n))
 	if n == 25: o.append("Peças até grau 10")
 	return o

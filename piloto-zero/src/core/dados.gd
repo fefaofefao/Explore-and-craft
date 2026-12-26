@@ -296,7 +296,14 @@ func pintura_equipe(eq: String) -> Dictionary:
 	var e: Dictionary = EQUIPES[eq]
 	return {"id": "equipe", "nome": "Da equipe", "c1": e.c1, "c2": e.c2, "c3": e.c3, "padrao": 1, "gemas": 0}
 
+const PINTURA_LENDA := {"id": "lenda", "nome": "Lenda", "c1": Color("2a1048"), "c2": Color("ffc21a"), "c3": Color("ff4b8b"), "padrao": 5, "gemas": 0}
+## A pintura de um rival é ganha no duelo de Rixa; o id é "r_" + nome.
+func pintura_rival(nome: String) -> Dictionary:
+	var r := rival(nome); var i := RIVAIS.find(r)
+	return {"id": "r_" + nome, "nome": nome, "c1": r.cor, "c2": r.cor2, "c3": Color("fff6e6") if r.cor2.get_luminance() < .5 else Color("1a0f2e"), "padrao": 1 + i % 5, "gemas": 0}
 func pintura(id: String) -> Dictionary:
+	if id == "lenda": return PINTURA_LENDA
+	if id.begins_with("r_"): return pintura_rival(id.substr(2))
 	for p in PINTURAS:
 		if p.id == id:
 			return p
@@ -411,3 +418,46 @@ const FALAS := {
 	"Nina Braga": ["Fiz um mapa da sua derrota.", "Quando quiser, troco dados com você.", "Golpe baixo!", "Curva perfeita, obrigada.", "Como você fez isso?"],
 	"O Conde": ["Um duelo, então. Ao amanhecer.", "Raro encontrar tal elegância.", "Que ultraje!", "Permita-me.", "Bravo, bravo."],
 }
+
+# ---------- DUELOS ----------
+## Três duelos por rival, sempre na pista de casa dele. Não valem pontos de carreira: ninguém cai por desafiar.
+const DUELOS := [
+	{"nome": "Amistoso", "meta": "Chegue na frente", "gemas": 10, "liga": 0, "f": 1.15, "cor": Color("e8843c")},
+	{"nome": "Rixa", "meta": "Chegue na frente e no pódio", "gemas": 20, "liga": 10, "f": 1.28, "cor": Color("b9c2dc")},
+	{"nome": "Lenda", "meta": "Vença a corrida", "gemas": 40, "liga": 25, "f": 1.4, "cor": Color("ffc21a")},
+]
+const DUELO_ENCONTROS := 3   # corridas juntos antes do primeiro duelo
+const TITULOS_DUELO := {"duelo1": "Bom de briga", "duelo2": "Caça-rivais", "duelo3": "Dono do Salão"}   # todos os rivais vencidos naquele nível
+const ESTILO_TXT := {"agressivo": ["Agressivo", "Usa cartas de ataque e arrisca na freada"], "tecnico": ["Técnico", "Forte nas curvas, erra pouco"], "frio": ["Frio", "Poupa pneu e cresce no fim"]}
+const FICHA := {
+	"V. Fagundes": ["serra", "Aprendeu a dirigir no caminhão da família. Ainda freia como se levasse carga."],
+	"Kira Sato": ["neon", "Analista de dados que cansou de ver os outros errarem. Anota tudo num caderno rosa."],
+	"Dom Ferraz": ["canion", "Herdeiro de uma rede de churrascarias. O capacete é folheado a ouro; o ego também."],
+	"L. Petrov": ["neve", "Fala uma palavra por entrevista. O recorde é três, no dia do primeiro pódio."],
+	"Maré Alta": ["baia", "Surfa de manhã e corre de tarde. Diz que uma curva é só uma onda parada."],
+	"Bigode": ["baia", "Quarenta anos de Kartódromo da Vila. Ensinou metade do grid, e lembra disso a cada volta."],
+	"N. Okafor": ["selva", "Professor de física. Corrige a sua trajetória pelo rádio, com nota."],
+	"Zé Relâmpago": ["serra", "Eletricista. Jura que foi atingido por dois raios e que os dois ajudaram."],
+	"A. Lindqvist": ["neve", "Cresceu dirigindo em lago congelado. Acha asfalto seco fácil demais."],
+	"Rocha 77": ["canion", "Ex-piloto de demolição. Setenta e sete é o número de carros que já destruiu."],
+	"Nina Braga": ["selva", "Desenha mapas de trilhas. Conhece um atalho para tudo, menos para a paciência."],
+	"O Conde": ["neon", "Ninguém sabe o nome verdadeiro. Chega de cartola e sai antes do amanhecer."],
+}
+## Fala no pódio: quando vence você, quando perde para você.
+const FALA_PODIO := {
+	"V. Fagundes": ["Carga entregue. No prazo!", "Hoje faltou estrada."],
+	"Kira Sato": ["Exatamente como estava na planilha.", "Vou precisar de um caderno novo."],
+	"Dom Ferraz": ["Garçom, champanhe para a mesa do Dom!", "Aproveite. O troféu eu compro igual."],
+	"L. Petrov": ["Bom.", "Hm. Parabéns."],
+	"Maré Alta": ["Surfei essa do começo ao fim!", "Que onda você pegou!"],
+	"Bigode": ["O velho ainda tem lenha!", "Fui eu que te ensinei essa, hein?"],
+	"N. Okafor": ["Aula encerrada. Tem prova na próxima.", "Nota dez. Sem recuperação."],
+	"Zé Relâmpago": ["Duzentos e vinte na veia!", "Caiu o disjuntor…"],
+	"A. Lindqvist": ["Um dia fresco de trabalho.", "Você me fez suar. Raro."],
+	"Rocha 77": ["Passou o trator!", "Setenta e oito: o meu orgulho."],
+	"Nina Braga": ["O mapa estava certo.", "Me ensina esse caminho?"],
+	"O Conde": ["Uma noite impecável.", "Tiro a cartola para você."],
+}
+
+# ---------- VITRINE DO DIA ----------
+const VITRINE := [[-1, 28], [-1, 28], [0, 70]]   # [grau em relação ao teto da liga, gemas]

@@ -130,7 +130,9 @@ var decisoes := []                     # {txt, t, pos, g}: o que mudou 12 s depo
 var moedas_extra := 0
 var auto := false
 var nemesis := ""
-var chefe := ""                        # rival da Final da liga
+var chefe := ""                        # rival da Final da liga ou do duelo
+var chefe_f := 1.25                    # força dele em relação ao grid
+var duelo := 0                         # nível do duelo (1 a 3); 0 = corrida comum
 var hab := ""                          # habilidade do piloto e sua força
 var hv := 0.0
 var ef := ""
@@ -159,7 +161,8 @@ func _init(def_pista: Pista, meu: Dictionary, liga: int, semente := 0, n_voltas 
 	talentos = meu.get("talentos", {}); marcas = meu.get("marcas", {})
 	rebobinas = 1 + int(talentos.get("rebobina", 0))
 	trocas = 1 + int(talentos.get("troca", 0)) + (1 if conj("coringa", 2) else 0)
-	chefe = meu.get("chefe", ""); hab = meu.get("hab", ""); hv = float(meu.get("hv", 0))
+	chefe = meu.get("chefe", ""); duelo = int(meu.get("duelo", 0)); if duelo > 0: chefe_f = Dados.DUELOS[duelo - 1].f
+	hab = meu.get("hab", ""); hv = float(meu.get("hv", 0))
 	if hab == "tempo": rebobinas += 1
 	if "replay" in sede: rebobinas += 1
 	if pista.info.get("id", "") in meu.get("dominadas", []): trocas += 1   # quem domina a pista troca cartas uma vez a mais
@@ -198,7 +201,7 @@ func _init(def_pista: Pista, meu: Dictionary, liga: int, semente := 0, n_voltas 
 			var f := maxf(0.0, base * rng.randf_range(0.78, 1.16) + rng.randf_range(-1.5, 1.5))
 			if c.nome == nemesis:
 				f = base * 1.18 + 1.0
-			if c.nome == chefe: f = base * 1.25 + 1.0
+			if c.nome == chefe: f = base * chefe_f + 1.0
 			var a := {}
 			for sl in Dados.SLOTS:
 				a[sl] = f * rng.randf_range(0.8, 1.2)

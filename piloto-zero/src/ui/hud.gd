@@ -588,7 +588,11 @@ func _podio() -> void:
 		if k == 0: var t := UI.icone("trofeu", 84, UI.OURO); t.position = Vector2(72, -lf - 82); g.add_child(t)
 		var tw := g.create_tween(); tw.tween_interval([.75, .4, .1][k]); tw.tween_callback(func(): Som.toca("peca", -6, [1.3, 1.12, 1.0][k])); tw.tween_property(g, "position:y", alt - h, .38).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		if c.jogador: tw.tween_callback(func(): UI.pop(f, 0.0, 1.35); v.confete())
-	_pod.create_tween().tween_callback(_sai_podio).set_delay(3.6)
+	# quem dividiu o pódio com você comenta: o vencedor provoca, o vencido reconhece
+	var fa: Corrida.Carro = sim.ordem[1] if sim.ordem[0].jogador else sim.ordem[0]
+	var ba := Carreira.balao(Dados.rival(fa.nome).foto, fa.nome.to_upper(), Dados.FALA_PODIO[fa.nome][1 if sim.ordem[0].jogador else 0], fa.cor, 110); ba.position = Vector2(34, alt - 850); ba.size = Vector2(652, 0); ba.modulate.a = 0; _pod.add_child(ba)
+	var tb := ba.create_tween(); tb.tween_interval(1.5); tb.tween_callback(func(): ba.modulate.a = 1.0; UI.pop(ba, 0.0, .8); Som.toca("radio", -8))
+	_pod.create_tween().tween_callback(_sai_podio).set_delay(4.8)
 func _sai_podio() -> void:
 	if _pod == null or not _pod.visible or _res: return
 	_pod.visible = false; _resultado()
@@ -609,6 +613,11 @@ func _resultado() -> void:
 	if r.recorde: var sr := UI.selo("RECORDE!", UI.CORAL, 22, UI.TXT); sr.size_flags_horizontal = SIZE_SHRINK_BEGIN; ct.add_child(sr)
 	if r.era_final:
 		var ok: bool = r.final_ok; vb.add_child(UI.selo("FINAL VENCIDA! %s ficou para trás" % r.chefe if ok else "%s levou a final. Volte com 40 pontos!" % r.chefe, UI.LIMA if ok else UI.CORAL, 25, UI.INK if ok else UI.TXT))
+	if not r.duelo.is_empty():
+		var ok: bool = r.duelo.ok; vb.add_child(UI.selo("DUELO VENCIDO contra %s!" % r.duelo.nome if ok else "%s venceu o duelo" % r.duelo.nome, UI.LIMA if ok else UI.CORAL, 26, UI.INK if ok else UI.TXT))
+		if r.duelo.g > 0:
+			var pd := UI.painel(UI.est(Dados.DUELOS[r.duelo.nv - 1].cor, Dados.DUELOS[r.duelo.nv - 1].cor, 12, UI.TINTA, 3), 12, 4); vb.add_child(pd); var hd := UI.hb(8); pd.add_child(hd); hd.add_child(Desafios.Fita.new(r.duelo.nv - 1, true, 44))
+			var ld := UI.rot("Medalha de " + Dados.DUELOS[r.duelo.nv - 1].nome + ("  +  pintura do rival" if r.duelo.pint else ("  +  pintura Lenda!" if r.duelo.lenda else "")), 23, UI.INK, UI.F_FOR); ld.size_flags_horizontal = SIZE_EXPAND_FILL; ld.clip_text = true; hd.add_child(ld); hd.add_child(UI.rot("+%d" % r.duelo.g, 26, UI.INK, UI.F_NUM)); hd.add_child(UI.icone("gema", 30))
 	# classificação compacta
 	var g := GridContainer.new(); g.columns = 2; g.add_theme_constant_override("h_separation", 8); g.add_theme_constant_override("v_separation", 4); vb.add_child(g)
 	for k in 8:
@@ -654,10 +663,12 @@ func _resultado() -> void:
 	hl.add_child(UI.liga(r.antes.liga, 124))
 	var vl := UI.vb(4); vl.size_flags_horizontal = SIZE_EXPAND_FILL; vl.size_flags_vertical = SIZE_SHRINK_CENTER; hl.add_child(vl)
 	var h2 := UI.hb(8); vl.add_child(h2); h2.add_child(UI.rot(Dados.liga_nome(r.antes.liga), 30, UI.INK, UI.F_GRA)); h2.add_child(UI.mola())
-	if not r.era_final or not r.final_ok: h2.add_child(UI.rot("%+d pontos" % r.pts, 28, Color("168a45") if r.pts > 0 else (UI.INK2 if r.pts == 0 else Color("d02a3a")), UI.F_FOR))
+	if not r.duelo.is_empty(): h2.add_child(UI.rot("Duelo não conta", 23, UI.INK2, UI.F_FOR))
+	elif not r.era_final or not r.final_ok: h2.add_child(UI.rot("%+d pontos" % r.pts, 28, Color("168a45") if r.pts > 0 else (UI.INK2 if r.pts == 0 else Color("d02a3a")), UI.F_FOR))
 	var ba := Desenhos.Barra.new(24); ba.v = r.antes.pontos / 40.0; ba.cor = UI.LIMA; vl.add_child(ba)
 	var tx := "Faltam %d pontos para %s" % [40 - Jogo.d.pontos, Dados.liga_nome(Jogo.d.liga + 1)]
 	if r.abriu_final: tx = "Final liberada: vença %s para subir!" % Dados.LIGA_INFO[Dados.liga_idx(Jogo.d.liga)].chefe
+	elif Jogo.d.final: tx = "Final esperando: vença %s para subir!" % Dados.LIGA_INFO[Dados.liga_idx(Jogo.d.liga)].chefe
 	elif r.subiu: tx = "Subiu para %s!" % Dados.liga_nome(Jogo.d.liga)
 	vl.add_child(UI.rot(tx, 23, UI.INK2, UI.F_FOR))
 	var tw := create_tween(); tw.tween_interval(.5)
@@ -672,6 +683,8 @@ func _resultado() -> void:
 	var hb := UI.hb(8); vb.add_child(hb)
 	for q in [["Início", "escuro", "inicio", "voltar"], ["Garagem", "azul", "garagem", "chave"]]:
 		var b := UI.botao(q[0], q[1], func(): sair.emit(q[2]), "", 27, 94); b.size_flags_horizontal = SIZE_EXPAND_FILL; hb.add_child(b)
+	if not r.duelo.is_empty() and not r.duelo.ok:
+		var br := UI.botao("REVANCHE", "coral", func(): sair.emit("revanche"), "nemesis", 32, 94); br.size_flags_horizontal = SIZE_EXPAND_FILL; br.size_flags_stretch_ratio = 2.0; hb.add_child(br); UI.pop.call_deferred(p); Som.toca("moeda", -4); return
 	var b2 := UI.botao("PRÓXIMA", "coral" if Jogo.d.final else "lima", func(): sair.emit("corrida"), "bandeira", 36, 94); b2.size_flags_horizontal = SIZE_EXPAND_FILL; b2.size_flags_stretch_ratio = 2.0; hb.add_child(b2)
 	UI.pop.call_deferred(p); Som.toca("moeda", -4)
 
