@@ -1,6 +1,25 @@
 class_name Desenhos
 ## Controles desenhados por código: barra, mapa, emblema da liga, miniatura de pista.
 
+## Preenche o controle com a imagem, cortando as sobras.
+static var _fotos := {}   # guarda as texturas: soltas, o desenho sairia em branco
+static func cobre(c: Control, arq: String) -> void:
+	if not _fotos.has(arq): _fotos[arq] = load(arq)
+	var t: Texture2D = _fotos[arq]
+	var q := t.get_size(); var k := maxf(c.size.x / q.x, c.size.y / q.y); var r := c.size / k
+	c.draw_texture_rect_region(t, Rect2(Vector2.ZERO, c.size), Rect2((q - r) * .5, r))
+
+## Capa ilustrada da Copa, com nome e regra.
+class Capa extends Control:
+	var inf: Dictionary
+	func _init(c: Dictionary, alt := 250.0) -> void:
+		inf = c; custom_minimum_size = Vector2(0, alt); mouse_filter = MOUSE_FILTER_IGNORE; clip_contents = true
+		var v := UI.vb(-4); v.set_anchors_preset(PRESET_FULL_RECT); v.offset_left = 22; v.offset_top = 16; v.offset_right = -20; v.offset_bottom = -14; v.alignment = BoxContainer.ALIGNMENT_END; add_child(v)
+		var p: PackedStringArray = c.nome.to_upper().split(" "); var u := p[-1]; p.remove_at(p.size() - 1)
+		v.add_child(UI.sombra(UI.rot(" ".join(p), 30, c.cor.lightened(.35), UI.F_GRA), 10)); v.add_child(UI.sombra(UI.rot(u, 52, UI.TXT, UI.F_GRA), 14)); v.add_child(UI.sombra(UI.rot(c.desc, 23, UI.TXT, UI.F_FOR), 8))
+	func _draw() -> void:
+		Desenhos.cobre(self, "res://assets/capas/copa_%s.webp" % inf.id); draw_rect(Rect2(Vector2(3, 3), size - Vector2(6, 6)), UI.TINTA, false, 7.0)
+
 class Barra extends Control:
 	var v := 0.5: 
 		set(x): v = x; queue_redraw()
@@ -85,6 +104,9 @@ class Cartao extends Control:
 		if not _c.has(d.id): _c[d.id] = Pista.new(d)
 		return _c[d.id]
 	func _draw() -> void:
+		var arq := "res://assets/capas/p_%s.webp" % def.id
+		if ResourceLoader.exists(arq): # foto da própria pista; o traçado vai por cima
+			Desenhos.cobre(self, arq); draw_rect(Rect2(Vector2.ZERO, size), Color(UI.TINTA, .22)); draw_rect(Rect2(Vector2(2, 2), size - Vector2(4, 4)), UI.TINTA, false, 5.0); return
 		var t := Tema.de(def.tema); var w := size.x; var h := size.y
 		var hor := h * 0.62
 		draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(w, 0), Vector2(w, hor), Vector2(0, hor)]), PackedColorArray([Color(t.topo), Color(t.topo), Color(t.hor), Color(t.hor)]))

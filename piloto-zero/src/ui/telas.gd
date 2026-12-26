@@ -11,9 +11,10 @@ class Base extends Control:
 	func barra_topo() -> void:
 		var h := UI.hb(8); h.set_anchors_preset(PRESET_TOP_WIDE); h.offset_left = 16; h.offset_right = -16; h.offset_top = topo + 6; add_child(h)
 		var eq: Dictionary = Dados.EQUIPES[Jogo.d.equipe]
-		h.add_child(UI.quadro(Jogo.d.piloto, eq.c1, 68, 14))
+		var ft := UI.quadro(Jogo.d.piloto, eq.c1, 68, 14); ft.mouse_filter = MOUSE_FILTER_STOP; h.add_child(ft)
+		ft.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed and e.button_index == 1: Som.toca("clique", -6); m.popup(Perfil.new(m)))
 		var vn := UI.vb(-6); vn.size_flags_horizontal = SIZE_EXPAND_FILL; vn.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(vn)
-		for q in [[Jogo.d.nome, 27, UI.TXT], [eq.nome, 21, UI.LIMA]]:
+		for q in [[Jogo.d.nome, 27, UI.TXT], [Jogo.titulo_nome() if Jogo.d.titulo != "" else eq.nome, 21, UI.LIMA]]:
 			var l := UI.sombra(UI.rot(q[0], q[1], q[2], UI.F_FOR), 8); l.clip_text = true; vn.add_child(l)
 		for t in ["moedas", "gemas"]:
 			var b := UI.botao("", "escuro", (func(): m.gratis(t)) if Dados.MODO_TESTE else Callable(), "moeda" if t == "moedas" else "gema", 26, 58)
@@ -225,6 +226,19 @@ class Garagem extends Base:
 		var r: Array = Jogo.sortear(n)
 		if r.is_empty(): Som.toca("erro", -6); m.toast("Moedas insuficientes", UI.CORAL); return
 		_montar(); m.popup(Revelar.new(m, r, "Peça nova!" if r.size() == 1 else "%d peças novas" % r.size()))
+	## Provador: a peça aparece no carro antes de você decidir.
+	func provar(p: Dictionary) -> void:
+		of.provar(p); Som.toca("carta", -6)
+		var esc := [linhas, corpo] + chips.values(); for c in esc: c.visible = false
+		var w := Control.new(); w.set_anchors_preset(PRESET_FULL_RECT); add_child(w); w.mouse_filter = MOUSE_FILTER_STOP; var cor: Color = Dados.GRAU_COR[p.g]; var inf: Dictionary = Dados.SLOT_INFO[p.slot]
+		w.gui_input.connect(func(e): if e is InputEventMouseMotion and e.button_mask & 1: of.arrastar(e.relative.x))
+		var pn := UI.painel(UI.papel(UI.PAPEL, 24, 8), 22, 18); pn.set_anchors_preset(PRESET_HCENTER_WIDE); pn.anchor_top = .5; pn.anchor_bottom = .5; pn.offset_top = 0; pn.offset_left = 22; pn.offset_right = -28; w.add_child(pn); var v := UI.vb(12); pn.add_child(v)
+		var h := UI.hb(16); v.add_child(h); var t := tile(p); t.custom_minimum_size = Vector2(120, 122); t.mouse_filter = MOUSE_FILTER_IGNORE; h.add_child(t); var x := UI.vb(0); x.size_flags_horizontal = SIZE_EXPAND_FILL; x.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(x)
+		x.add_child(UI.rot("Provando: " + inf.nome, 30, UI.INK, UI.F_GRA)); x.add_child(UI.rot("Grau %d · %s" % [p.g, Dados.GRAU_NOME[p.g]], 25, cor.darkened(.3), UI.F_FOR))
+		var eq = Jogo.d.equip.get(p.slot); var dif: int = p.v - (eq.v if eq else 0); x.add_child(UI.rot("%s %+d com ela" % [inf.attr, dif], 25, Color("168a45") if dif > 0 else (Color("d02a3a") if dif < 0 else UI.INK2), UI.F_FOR))
+		var sai := func(): of.provar(); w.queue_free(); for c in esc: if is_instance_valid(c): c.visible = true
+		var hb := UI.hb(10); v.add_child(hb); var b1 := UI.botao("Voltar", "escuro", sai, "", 30, 92); b1.size_flags_horizontal = SIZE_EXPAND_FILL; hb.add_child(b1)
+		var b2 := UI.botao("Equipar", "lima", func(): sai.call(); Jogo.equipar(p); Som.toca("pistola"); mudou(), "equipar", 34, 92); b2.size_flags_horizontal = SIZE_EXPAND_FILL; b2.size_flags_stretch_ratio = 1.5; hb.add_child(b2); UI.pop.call_deferred(pn, 0.0, .9)
 	func _fundir() -> void:
 		if not Jogo.pares().is_empty(): m.popup(Fusao.new(m))
 	## Medalhinha da marca da peça.
@@ -266,6 +280,32 @@ class Janela extends Control:
 		UI.pop.call_deferred(pn, 0.0, .85)
 	func fechar() -> void: queue_free()
 
+## Quem você é: nome, título e números da carreira.
+class Perfil extends Janela:
+	func _init(main) -> void: super(main); _m()
+	func _m() -> void:
+		for c in get_children(): remove_child(c); c.queue_free()
+		abrir("Seu piloto", 36); var d: Dictionary = Jogo.d; var eq: Dictionary = Dados.EQUIPES[d.equipe]
+		var h := UI.hb(18); vb.add_child(h); h.add_child(UI.quadro(d.piloto, eq.c1, 168, 24)); var v := UI.vb(8); v.size_flags_horizontal = SIZE_EXPAND_FILL; v.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(v)
+		var le := LineEdit.new(); le.text = d.nome; le.max_length = 14; le.custom_minimum_size.y = 70; le.add_theme_font_override("font", UI.F_GRA); le.add_theme_font_size_override("font_size", 34); le.add_theme_color_override("font_color", UI.INK); le.add_theme_color_override("caret_color", UI.INK); le.select_all_on_focus = true
+		for k in ["normal", "focus"]: var e := UI.est(Color.WHITE, Color.WHITE, 12, UI.TINTA if k == "normal" else UI.AZUL, 4); e.margens(14, 6); le.add_theme_stylebox_override(k, e)
+		v.add_child(le); var av := UI.rot("Toque no nome para mudar", 20, UI.INK2, UI.F_FOR); v.add_child(av)
+		var ok := func(_t = ""):
+			if le.text == Jogo.d.nome: return
+			var er := Jogo.batizar(le.text); av.text = er if er != "" else "Nome salvo!"; av.add_theme_color_override("font_color", Color("d02a3a") if er != "" else Color("168a45"))
+			if er != "": le.text = Jogo.d.nome
+		le.text_submitted.connect(ok); le.focus_exited.connect(ok)
+		var tt := UI.selo(Jogo.titulo_nome() if d.titulo != "" else eq.nome, UI.LIMA, 25); tt.size_flags_horizontal = SIZE_SHRINK_BEGIN; v.add_child(tt)
+		var g := GridContainer.new(); g.columns = 3; g.add_theme_constant_override("h_separation", 8); g.add_theme_constant_override("v_separation", 8); vb.add_child(g)
+		for q in [["Corridas", UI.num(d.corridas)], ["Vitórias", UI.num(d.vitorias)], ["Pódios", UI.num(d.podios)], ["Vence", "%d%%" % roundi(100.0 * d.vitorias / maxi(1, d.corridas))], ["Passou", "%s carros" % UI.num(int(d.stats.get("passar", 0)))], ["Selos", "%d/18" % Jogo.selos_total()]]:
+			var p := UI.painel(UI.est(UI.PAPEL2, UI.PAPEL2, 12, UI.TINTA, 3), 8, 6); p.size_flags_horizontal = SIZE_EXPAND_FILL; g.add_child(p); var x := UI.vb(-4); p.add_child(x); x.add_child(UI.rot(q[0], 20, UI.INK2, UI.F_FOR, 1)); x.add_child(UI.rot(q[1], 31, UI.INK, UI.F_NUM, 1))
+		vb.add_child(UI.rot("Título ao lado do nome", 26, UI.INK, UI.F_GRA)); var fl := HFlowContainer.new(); fl.add_theme_constant_override("h_separation", 8); fl.add_theme_constant_override("v_separation", 8); vb.add_child(fl)
+		for k in [""] + Jogo.titulos():
+			fl.add_child(UI.botao(eq.nome if k == "" else Dados.CONQUISTAS[k].nome, "lima" if d.titulo == k else "escuro", func(): Jogo.d.titulo = k; Jogo.salvar(); _m(), "", 24, 62))
+		if Jogo.titulos().is_empty(): var l := UI.rot("Cada medalha de Desafios libera um título.", 22, UI.INK2, UI.F_FOR); vb.add_child(l)
+	func fechar() -> void:
+		super(); if m.nome_tela != "corrida": m.refaz_topo()
+
 class Ficha extends Janela:
 	func _init(main, p: Dictionary, equipada: bool) -> void:
 		super(main); var inf: Dictionary = Dados.SLOT_INFO[p.slot]; var cor: Color = Dados.GRAU_COR[p.g]
@@ -288,6 +328,7 @@ class Ficha extends Janela:
 		else: vb.add_child(UI.botao("Fundir com outra igual", "roxo", func(): fechar(); m.popup(Fusao.new(m, [p, pc[0]])), "fundir", 28, 84))
 		if equipada: vb.add_child(UI.rot("Peça em uso no carro", 24, UI.INK2, UI.F_TXT, 1)); return
 		vb.add_child(UI.botao("Equipar", "lima", func(): Jogo.equipar(p); Som.toca("pistola"); m.tela_mudou(); fechar(), "equipar", 34, 96))
+		if m.nome_tela == "garagem": vb.add_child(UI.botao("Ver no carro", "azul", func(): fechar(); m.tela.provar(p), "carro", 27, 78))
 		var hb := UI.hb(10); vb.add_child(hb)
 		var a := UI.custo(UI.botao("Vender", "escuro", func(): Jogo.vender(p); Som.toca("moeda"); m.tela_mudou(); fechar(), "", 27, 78), "moeda", "+" + UI.num(Jogo.valor_venda(p)), UI.INK, 27); a.size_flags_horizontal = SIZE_EXPAND_FILL; hb.add_child(a)
 		var b := UI.botao("Guardar" if p in Jogo.d.inv else "Retirar", "escuro", func():
@@ -531,7 +572,8 @@ class Passe extends Base:
 # ================= PREPARAÇÃO =================
 class Preparar extends Control:
 	var m; var corpo: VBoxContainer; var pn: PanelContainer; var def: Dictionary; var sim: Corrida; var _g := false
-	var copa := ""
+	var copa := ""; var _trocou := false
+	const OUTRA := 5
 	func _init(main, cp := "") -> void: m = main; copa = cp; set_anchors_preset(PRESET_FULL_RECT)
 	func _ready() -> void:
 		var f := UI.fundo(Color("7a4bff"), Color("4a22c8"), Vector2(.5, .5)); f.mouse_filter = MOUSE_FILTER_STOP; add_child(f)
@@ -568,11 +610,20 @@ class Preparar extends Control:
 		var dp := Jogo.dados_piloto()
 		if copa != "": dp["copa"] = copa; dp["chefe"] = ""
 		sim = Corrida.new(Desenhos.Cartao.pista(def), dp, Jogo.d.liga)
-		if copa != "": var sc := UI.selo("%s: %s" % [Jogo.copa_info().nome, Jogo.copa_info().desc.to_lower()], Jogo.copa_info().cor, 23, UI.TXT); sc.size_flags_horizontal = SIZE_SHRINK_CENTER; corpo.add_child(sc)
+		if copa != "": corpo.add_child(Desenhos.Capa.new(Jogo.copa_info(), 220))
 		if sim.chefe != "": corpo.add_child(_duelo())
-		var ca := Desenhos.Cartao.new(def, 9); ca.custom_minimum_size = Vector2(0, 150 if sim.chefe != "" else 230); corpo.add_child(ca)
+		var ca := Desenhos.Cartao.new(def, 9); ca.custom_minimum_size = Vector2(0, 150 if sim.chefe != "" or copa != "" else 230); corpo.add_child(ca)
 		var et := UI.selo(def.bonus, UI.LIMA, 23); et.position = Vector2(14, 12); ca.add_child(et)
-		var hn := UI.hb(10); corpo.add_child(hn); var ln := UI.rot(def.nome, 38, UI.INK, UI.F_GRA); ln.size_flags_horizontal = SIZE_EXPAND_FILL; hn.add_child(ln); hn.add_child(UI.rot("%d voltas" % sim.voltas, 27, UI.INK2, UI.F_FOR))
+		if copa == "" and sim.chefe == "" and not _trocou and m.forcar_pista == "" and Dados.pistas_abertas(Jogo.d.liga).size() > 1:
+			var bo := UI.custo(UI.botao("Outra", "escuro", func():
+				if _g: return
+				if not Jogo.pagar("gemas", OUTRA): Som.toca("erro", -6); m.toast("Gemas insuficientes", UI.CORAL); return
+				var ant: String = def.id; def = Dados.pistas_abertas(Jogo.d.liga).filter(func(p): return p.id != ant).pick_random(); m.ultima_pista = def.id; _trocou = true; Jogo.salvar()
+				for c in corpo.get_children(): corpo.remove_child(c); c.queue_free()
+				_roleta(), "", 23, 58), "gema", str(OUTRA), UI.INK, 24); bo.set_anchors_preset(PRESET_BOTTOM_RIGHT); bo.grow_horizontal = GROW_DIRECTION_BEGIN; bo.grow_vertical = GROW_DIRECTION_BEGIN; bo.offset_right = -14; bo.offset_bottom = -16; ca.add_child(bo)
+		var hn := UI.hb(10); corpo.add_child(hn); var ln := UI.rot(def.nome, 38, UI.INK, UI.F_GRA); ln.size_flags_horizontal = SIZE_EXPAND_FILL; hn.add_child(ln); var ns: int = Jogo.d.pistas.get(def.id, 0)
+		for i in 3: hn.add_child(Desafios.Selo.new(i, bool(ns & (1 << i)), 40))
+		hn.add_child(UI.rot("%d voltas" % sim.voltas, 27, UI.INK2, UI.F_FOR))
 		var hp := UI.hb(12); corpo.add_child(hp); var ch: float = sim.chance_chuva; var agora: bool = sim.chuva > .3
 		hp.add_child(UI.icone("chuva" if agora or ch > .5 else ("nuvem" if ch > .2 else "sol"), 40, UI.AZUL if agora or ch > .5 else Color("e08a00")))
 		hp.add_child(UI.rot("Chovendo agora" if agora else "Chance de chuva: %d%%" % roundi(ch * 100), 26, UI.INK, UI.F_FOR)); hp.add_child(UI.mola()); hp.add_child(UI.rot("Você larga em %dº" % sim.eu.colocacao, 26, UI.INK, UI.F_FOR))

@@ -31,7 +31,7 @@ var _canta := 0.0
 static var _tex: GradientTexture2D
 
 func montar(s: Corrida) -> void:
-	sim = s
+	sim = s; Som.grau_motor = Jogo.d.equip.motor.g if Jogo.d.equip.has("motor") else 1
 	mundo = Mundo.new()
 	add_child(mundo)
 	mundo.montar(sim.pista)
@@ -147,7 +147,7 @@ func _sons(dt: float) -> void:
 		if eu.freando and eu.v > 45.0: canta = maxf(canta, .45 * (1.0 - sim.chuva * .8))
 		if eu.roda_t > 0.0: canta = 1.0
 	_canta = move_toward(_canta, canta, dt * 6.0); Som.pneu(_canta)
-	Som.chuva(sim.chuva)
+	Som.chuva(sim.chuva); Som.ambiente(sim.pista.info.tema, (1.0 if fim else clampf(1.0 - eu.v / 70.0, .28, 1.0)) * (1.0 - sim.chuva * .6))
 	var volta := int(maxf(eu.s, 0.0) / pi.L)
 	Som.tensao(.12 + (.42 if disputa else 0.0) + (.30 if volta >= sim.voltas - 1 else 0.0) + (.18 if eu.boost_t > 0.0 else 0.0) + (.35 if eu.s < 260.0 else 0.0), dt)
 	Som.abafar(pausado and not fim, dt)

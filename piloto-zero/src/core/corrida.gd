@@ -125,6 +125,8 @@ var _volta_ini := 0.0
 var fusoes_feitas := 0
 var radios_resp := 0
 var box_perfeito := 0
+var paradas := 0
+var decisoes := []                     # {txt, t, pos, g}: o que mudou 12 s depois de cada escolha
 var moedas_extra := 0
 var auto := false
 var nemesis := ""
@@ -160,6 +162,7 @@ func _init(def_pista: Pista, meu: Dictionary, liga: int, semente := 0, n_voltas 
 	chefe = meu.get("chefe", ""); hab = meu.get("hab", ""); hv = float(meu.get("hv", 0))
 	if hab == "tempo": rebobinas += 1
 	if "replay" in sede: rebobinas += 1
+	if pista.info.get("id", "") in meu.get("dominadas", []): trocas += 1   # quem domina a pista troca cartas uma vez a mais
 	if hab == "sabia": trocas += int(hv)
 	var nomes := Dados.RIVAIS.duplicate()
 	for i in range(nomes.size() - 1, 0, -1):
@@ -306,6 +309,7 @@ func passo(dt: float) -> void:
 	tempo += dt
 	_fala_t -= dt
 	if chuva > 0.5: choveu = true
+	for q in decisoes: if q.g == null and tempo - q.t > 12.0: q.g = q.pos - eu.colocacao
 	_clima(dt)
 	_foto_t -= dt
 	if _foto_t <= 0.0:
@@ -485,6 +489,7 @@ func _mover(c: Carro, dt: float) -> void:
 		var r := fposmod(c.s, L) - L
 		if r > BOX_ENTRA and r < BOX_ENTRA + 20.0 and int(c.s / L) < voltas - 1:
 			c.box_fase = 1
+			if c.jogador: paradas += 1
 			ev("box_entra", {"c": c})
 			return
 	# --- integra ---
@@ -643,6 +648,7 @@ func escolher(i: int) -> void:
 	if oferta.is_empty(): return
 	var q := oferta[i]
 	oferta = []
+	_decidiu("Carta " + Dados.CARTAS[q.id].nome)
 	dar_carta(eu, q)
 
 func trocar_cartas() -> bool:
@@ -927,7 +933,7 @@ func diferenca(c: Carro) -> float:
 
 # ---------- rebobinar ----------
 func _fotografar() -> void:
-	var f := {"tempo": tempo, "chuva": chuva, "golpes": golpes_dei.duplicate(), "quebrou": quebrou_tregua.duplicate(), "ultra": ultrapassagens, "extra": moedas_extra, "volta_ini": _volta_ini, "c": []}
+	var f := {"tempo": tempo, "chuva": chuva, "golpes": golpes_dei.duplicate(), "quebrou": quebrou_tregua.duplicate(), "ultra": ultrapassagens, "extra": moedas_extra, "paradas": paradas, "volta_ini": _volta_ini, "c": []}
 	for c in carros: f.c.append(c.foto())
 	fotos.append(f)
 	if fotos.size() > int(REBOBINAR_SEG / PASSO_FOTO): fotos.pop_front()
@@ -958,7 +964,9 @@ func restaurar(f: Dictionary) -> void:
 	tempo = f.tempo
 	chuva = f.chuva
 	ultrapassagens = f.ultra; golpes_dei = f.golpes.duplicate(); quebrou_tregua = f.quebrou.duplicate()
-	moedas_extra = f.extra
+	moedas_extra = f.extra; paradas = f.paradas
+	decisoes = decisoes.filter(func(q): return q.t <= tempo)
+	for q in decisoes: if tempo - q.t < 12.0: q.g = null
 	_volta_ini = f.volta_ini
 	for i in carros.size(): carros[i].revelar(f.c[i])
 	ordem.sort_custom(func(a, b): return a.colocacao < b.colocacao)
@@ -978,6 +986,16 @@ func _radio(dt: float) -> void:
 	radio = r
 	ev("radio")
 
+func _decidiu(txt: String) -> void:
+	decisoes.append({"txt": txt, "t": tempo, "pos": eu.colocacao, "g": null})
+## A escolha que mais rendeu posições. {} se nenhuma ajudou.
+func melhor_decisao() -> Dictionary:
+	var m := {}
+	for q in decisoes:
+		var g: int = q.g if q.g != null else q.pos - eu.colocacao
+		if g > 0 and (m.is_empty() or g > m.g): m = {"txt": q.txt, "g": g}
+	return m
+
 func _pode(id: String, intervalo: float) -> bool:
 	return not _radio_feitos.has(id) or tempo - _radio_feitos[id] > intervalo
 
@@ -989,6 +1007,10 @@ func _achar_radio() -> Dictionary:
 	if eu.pneu < 0.32 and pode_box() and eu.box_pedido == "" and _pode("pneu", 40):
 		return {"id": "pneu", "txt": "Os pneus estão com %d%%. O que fazemos?" % int(eu.pneu * 100), "a": "Box nesta volta", "b": "Aguentar e poupar"}
 	var i := eu.colocacao - 1
+	if i > 0 and tempo > 12.0 and _pode("presente", 9999): # quem respeita você devolve o favor, uma vez por corrida
+		var p := ordem[i - 1]
+		if int(humor.get(p.nome, 0)) >= 2 and p.s - eu.s < 60.0 and p.box_fase == 0:
+			return {"id": "presente", "txt": "Te devo uma! Quer passar ou prefere uma carta minha?", "a": "Quero passar", "b": "Quero a carta", "alvo": p, "foto": Dados.rival(p.nome).foto, "quem": p.nome.to_upper()}
 	var ops := []
 	if i > 0 and ordem[i - 1].s - eu.s < 28.0 and _pode("mergulho", 25):
 		ops.append({"id": "mergulho", "txt": "%s abriu a porta na próxima curva!" % ordem[i - 1].nome, "a": "Mergulhar (65%)", "b": "Colar no vácuo", "alvo": ordem[i - 1]})
@@ -1011,7 +1033,7 @@ func responder(sim: bool, por_tempo := false) -> void:
 	if radio.is_empty(): return
 	var r := radio
 	radio = {}
-	if not por_tempo: radios_resp += 1
+	if not por_tempo: radios_resp += 1; _decidiu(r.a if sim else r.b)
 	var msg := ""
 	match r.id:
 		"chuva":
@@ -1039,6 +1061,10 @@ func responder(sim: bool, por_tempo := false) -> void:
 		"tregua":
 			if sim: paz[r.alvo.nome] = tempo + 30.0; tregua_ok[r.alvo.nome] = true; msg = "Trégua feita. Não acerte %s!" % r.alvo.nome
 			else: _impulso(eu, 2.5, 0.06); msg = "Aqui é corrida!"
+		"presente":
+			if sim: r.alvo.lento_t = 1.6; r.alvo.lento_f = 0.22; _impulso(eu, 2.4, 0.12); msg = "Valeu, %s!" % r.alvo.nome
+			else:
+				var id := _carta_livre(eu); dar_carta(eu, {"id": id, "rar": 1}); msg = "Ganhou a carta %s!" % Dados.CARTAS[id].nome
 		"motor":
 			if sim: _impulso(eu, 5.0, 0.09); eu.pneu = maxf(0.0, eu.pneu - 0.08); msg = "Mapa agressivo ligado!"
 			else: eu.bateria = 1.0; msg = "Bateria cheia"

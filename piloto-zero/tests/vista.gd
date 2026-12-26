@@ -37,6 +37,16 @@ func _ready() -> void:
 		RenderingServer.render_loop_enabled = true
 		for w in 6: await get_tree().process_frame
 		get_viewport().get_texture().get_image().save_png("%s/g_%s.png" % [arg[0], def.id]); RenderingServer.render_loop_enabled = false
+		cam.position = p.ponto(30.0, 0) + Vector3.UP * 3.4; cam.look_at(p.ponto(90.0, 0) + Vector3.UP * 6)
+		RenderingServer.render_loop_enabled = true
+		for w in 5: await get_tree().process_frame
+		get_viewport().get_texture().get_image().save_png("%s/m_%s.png" % [arg[0], def.id])
+		var mc := m._vista_livre(70.0)
+		if mc != Vector3.INF:
+			var de := (p.ponto(70.0, 0) - mc); de.y = 0; cam.position = mc + de.normalized() * 95 + Vector3.UP * 34; cam.look_at(mc + Vector3.UP * 22)
+			for w in 5: await get_tree().process_frame
+			get_viewport().get_texture().get_image().save_png("%s/n_%s.png" % [arg[0], def.id])
+		RenderingServer.render_loop_enabled = false
 		m.queue_free()
 		await get_tree().process_frame
 	get_tree().quit()

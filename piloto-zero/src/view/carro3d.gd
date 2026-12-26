@@ -78,10 +78,11 @@ func cores(c1: Color, c2: Color, c3: Color, padrao := 1) -> void:
 	mat_roda.set_shader_parameter("aro", c3.lerp(Color("aeb6c8"), 0.5))
 
 ## Aplica pintura e peças do jogador (a cor do grau aparece em cada parte).
-func do_jogador() -> void:
+func do_jogador(prova := {}) -> void:
 	var p := Jogo.pintura()
 	cores(p.c1, p.c2, p.c3, p.padrao)
 	var e: Dictionary = Jogo.d.equip
+	if not prova.is_empty(): e = e.duplicate(); e[prova.slot] = prova   # experimenta sem equipar
 	var g := func(s): return e[s].g if e.has(s) else 0
 	formato(g.call("asa_t"), g.call("asa_d"))
 	var ct := func(s, base): return Dados.GRAU_COR[g.call(s)] if g.call(s) >= 2 else base

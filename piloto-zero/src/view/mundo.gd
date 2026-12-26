@@ -688,6 +688,83 @@ func _detalhes() -> void:
 	elif t.estilo == "costa":
 		_roda_gigante(p.ponto(p.L * .5, 0) + Vector3(-120, 0, 90))
 	if _noite() == 0: _baloes()
+	_marco()
+
+# ---------- marco de cada pista ----------
+## Lugar livre à frente da reta: longe do asfalto e perto o bastante para ser visto.
+func _vista_livre(s: float, folga := 48.0, voltas := 0) -> Vector3:
+	var o := p.ponto(s, 0); var f := p.frente(s); var d := p.direita(s)
+	for q in [[230, -40], [230, 55], [270, -80], [270, 90], [190, -90], [190, 100], [310, 0], [150, -120], [150, 130], [90, -110], [90, 110]]:
+		var c: Vector3 = o + f * q[0] + d * q[1]; var h := altura(c.x, c.z)
+		if h.y > folga and h.y < 210.0: c.y = maxf(h.x, _nivel_agua()) - 1.5; return c
+	return _vista_livre(s + p.L * .17, folga, voltas + 1) if voltas < 5 else Vector3.INF
+func _nivel_agua() -> float: return float(t.nivel) if t.agua != "" else -90.0
+func _roda(n: Node3D, eixo: Vector3, seg: float) -> void:
+	var b := n.basis; n.create_tween().set_loops().tween_method(func(a): n.basis = b * Basis(eixo, a), 0.0, TAU, seg)
+func _marco() -> void:
+	var c := _vista_livre(70.0)
+	if c == Vector3.INF: return
+	var olho := p.ponto(70.0, 0) - c; olho.y = 0; var ba := Basis.looking_at(-olho.normalized(), Vector3.UP)   # +Z do marco olha para a reta
+	var n := Node3D.new(); n.transform = Transform3D(ba, c); add_child(n); var g := Malha.new()
+	match String(p.info.tema):
+		"costa": # farol listrado e veleiros
+			g.pinta(Color("8a7f8f")); g.cone(Vector3(0, -6, 0), Vector3(0, 3, 0), 13, 9, 10, true)
+			for i in 6: g.pinta(Color("ff4b4b") if i % 2 == 0 else Color("fff6e6")); g.cone(Vector3(0, 3 + i * 6, 0), Vector3(0, 9 + i * 6, 0), 6.0 - i * .45, 5.55 - i * .45, 18)
+			g.pinta(Color("2b2240")); g.cone(Vector3(0, 39, 0), Vector3(0, 40, 0), 5.2, 5.2, 18, true); g.cone(Vector3(0, 45, 0), Vector3(0, 49.5, 0), 4.2, .2, 14); g.pinta(Color("ffe27a")); g.cone(Vector3(0, 40, 0), Vector3(0, 45, 0), 2.8, 2.8, 14)
+			var fe := 0
+			for i in 260:
+				if fe >= 7: break
+				var q := p.ponto(rng.randf() * p.L, 0) + Vector3(rng.randf_range(-190, 190), 0, rng.randf_range(-190, 190)); var h := altura(q.x, q.z)
+				if h.y < 32.0 or h.x > _nivel_agua() - .8 or h.x < -60.0: continue
+				fe += 1; var b := Malha.new(); b.pinta(Color("fff6e6")); b.caixa(Vector3(0, .5, 0), Vector3(3, 1.6, 9)); b.pinta(Color("7a4a2c")); b.cone(Vector3(0, 1, 0), Vector3(0, 14, 0), .2, .12, 5)
+				b.pinta([Color("ff4b4b"), Color("ffc21a"), Color("ff4b8b"), Color("fff6e6")][fe % 4]); b.quad(Vector3(0, 13.5, -.2), Vector3(0, 2.4, -.2), Vector3(0, 2.4, -5), Vector3(0, 2.4, -5), true); b.pinta(Color("fff6e6")); b.quad(Vector3(0, 12, .3), Vector3(0, 2.4, 4.2), Vector3(0, 2.4, .3), Vector3(0, 2.4, .3), true)
+				var bn := b.no(_vc(), false); bn.position = Vector3(q.x, _nivel_agua(), q.z); bn.rotation = Vector3(0, rng.randf() * TAU, -.07); add_child(bn)
+				var tw := bn.create_tween().set_loops(); tw.tween_property(bn, "rotation:z", .07, 2.4 + fe * .2).set_trans(Tween.TRANS_SINE); tw.tween_property(bn, "rotation:z", -.07, 2.4 + fe * .2).set_trans(Tween.TRANS_SINE)
+		"serra": # cataventos gigantes
+			for i in 5:
+				var q := c + ba * Vector3((i - 2) * 34.0, 0, -absf(i - 2) * 9.0 - (i % 2) * 16.0); var h := altura(q.x, q.z); q.y = maxf(h.x, c.y) - 1.0
+				if h.y < 34.0: continue
+				var tr := Malha.new(); tr.pinta(Color("fff6e6")); tr.cone(Vector3.ZERO, Vector3(0, 44, 0), 1.8, 1.0, 12); tr.pinta(Color("ff4b4b")); tr.cone(Vector3(0, 36, 0), Vector3(0, 39, 0), 1.22, 1.17, 12); tr.pinta(Color("e4dcec")); tr.caixa(Vector3(0, 44.6, -.6), Vector3(2, 2.2, 5))
+				var tn := tr.no(_vc(), false); tn.transform = Transform3D(ba, q); add_child(tn); var pa := Malha.new(); pa.pinta(Color("ff4b4b")); pa.esfera(Vector3.ZERO, Vector3(1.2, 1.2, 1.2), 8, 6)
+				for k in 3: var bk := Basis(Vector3.BACK, TAU * k / 3); pa.pinta(Color("fff6e6")); pa.caixa(bk * Vector3(0, 9, 0), Vector3(1.9, 17, .3), bk, .35); pa.pinta(Color("ff4b4b")); pa.caixa(bk * Vector3(0, 16.4, 0), Vector3(.9, 2.4, .34), bk, .8)
+				var pn := pa.no(_vc(), false); pn.position = Vector3(0, 44.6, 2.6); tn.add_child(pn); pn.rotation.z = i * .7; _roda(pn, Vector3.BACK, 5.0 + i * .6)
+		"canion": # viaduto com trem a vapor
+			g.pinta(Color("7a3f2a"))
+			for i in 15:
+				var x := (i - 7) * 20.0; var no := n.transform * Vector3(x, 0, 0)
+				if _perto_da_pista(no, 15.0): continue   # o viaduto passa por cima, sem pilar no asfalto
+				g.caixa(Vector3(x, 7, 0), Vector3(2.2, 30, 3.2), Basis.IDENTITY, .7); g.tubo([Vector3(x, 6, 0), Vector3(x + 10, 20, 0), Vector3(x + 20, 6, 0)], .6, 4)
+			g.pinta(Color("5a2c20")); g.caixa(Vector3(0, 22.6, 0), Vector3(300, 1.6, 5.4)); g.pinta(Color("e8b07a")); g.caixa(Vector3(0, 23.6, 2.6), Vector3(300, .4, .3))
+			var tr := Malha.new(); tr.pinta(Color("d23145")); tr.caixa(Vector3(-2.5, 3.6, 0), Vector3(5, 5.2, 4.2)); tr.pinta(Color("1a0f2e")); tr.cone(Vector3(0, 2.8, 0), Vector3(8, 2.8, 0), 1.9, 1.9, 12, true); tr.cone(Vector3(6.5, 4, 0), Vector3(6.5, 7, 0), .6, 1.1, 10); tr.caixa(Vector3(2, .8, 0), Vector3(14, 1.4, 3.6)); tr.pinta(Color("ffc21a")); tr.cone(Vector3(8, 2.8, 0), Vector3(8.4, 2.8, 0), 1.0, .9, 10, true); tr.caixa(Vector3(-2.5, 6.4, 0), Vector3(5.8, .5, 4.8))
+			for i in 5: tr.pinta([Color("2f7bff"), Color("ffb01f"), Color("17b8a8")][i % 3]); tr.caixa(Vector3(-13.5 - i * 13.0, 3.4, 0), Vector3(11.6, 4.4, 4)); tr.pinta(Color("fff6e6")); tr.caixa(Vector3(-13.5 - i * 13.0, 4.1, 2.02), Vector3(9.6, 1.3, .1)); tr.pinta(Color("1a0f2e")); tr.caixa(Vector3(-13.5 - i * 13.0, .8, 0), Vector3(12.6, 1.0, 3.2))
+			var tn := tr.no(_vc(), false); tn.position = Vector3(-60, 23.4, 0); n.add_child(tn); var tw := tn.create_tween().set_loops(); tw.tween_property(tn, "position:x", 135.0, 13.0).from(-75.0); tw.tween_property(tn, "scale", Vector3.ONE * .01, .4); tw.tween_interval(5.0); tw.tween_property(tn, "position:x", -75.0, .01); tw.tween_property(tn, "scale", Vector3.ONE, .4)
+		"neon": # dirigível com letreiro e torre de anéis
+			g.pinta(Color("241a52")); g.cone(Vector3(0, -4, 0), Vector3(0, 74, 0), 7, 2.2, 10); var lu := Malha.new()
+			for i in 6: var r := 13.0 - i * 1.5; var ar := []; for k in 25: ar.append(Vector3(cos(TAU * k / 24) * r, 24 + i * 9, sin(TAU * k / 24) * r)); if i < 6: lu.tubo(ar, .55, 4)
+			n.add_child(lu.no(_emis(Color("16d8ff"), 2.0), false))
+			var bl := Node3D.new(); add_child(bl); var ce := p.ponto(p.L * .3, 0) * .5 + p.ponto(p.L * .8, 0) * .5; bl.position = Vector3(ce.x, 78, ce.z); var b := Malha.new(); b.pinta(Color("ff2f92")); b.esfera(Vector3(150, 0, 0), Vector3(8, 8, 23), 16, 10); b.pinta(Color("2a1470")); b.caixa(Vector3(150, -8.6, 0), Vector3(4, 2.6, 9)); b.pinta(Color("16d8ff")); b.caixa(Vector3(150, 0, 21), Vector3(.8, 15, 6)); b.caixa(Vector3(150, 0, 21), Vector3(15, .8, 6))
+			bl.add_child(b.no(_vc(), false)); for l in [-1, 1]: var le := _letreiro("PILOTO ZERO", 5.0, Color("fff6e6")); bl.add_child(le); le.transform = Transform3D(Basis(Vector3.UP, l * PI / 2), Vector3(150 + l * 8.4, .4, 0))
+			_roda(bl, Vector3.UP, 95.0)
+		"neve": # castelo de gelo e teleférico
+			for q in [[0, 0, 9, 34], [-15, 3, 6, 24], [15, 3, 6, 24], [-26, 8, 5, 17], [26, 8, 5, 17]]:
+				g.pinta(Color("a9dcf7")); g.cone(Vector3(q[0], -4, q[1]), Vector3(q[0], q[3], q[1]), q[2], q[2] * .82, 8); g.pinta(Color("ff4b8b") if q[0] == 0 else Color("5a7fe0")); g.cone(Vector3(q[0], q[3], q[1]), Vector3(q[0], q[3] * 1.62, q[1]), q[2] * 1.15, .1, 8); g.pinta(Color("fff6e6")); g.cone(Vector3(q[0], q[3] - .8, q[1]), Vector3(q[0], q[3] + .4, q[1]), q[2] * 1.1, q[2] * 1.18, 8)
+			g.pinta(Color("8fc8ee")); g.caixa(Vector3(0, 5, 6), Vector3(52, 18, 5)); g.pinta(Color("3a5fb0")); g.caixa(Vector3(0, 4, 8.6), Vector3(7, 14, .5)); g.pinta(Color("ffe27a")); for x in [-19, -11, 11, 19]: g.caixa(Vector3(x, 8, 8.6), Vector3(2.2, 4.4, .4))
+			g.pinta(Color("4a5578")); var a := Vector3(34, 32, 12); var z := Vector3(150, 74, -40)
+			for f in [0.0, .5, 1.0]: var q := a.lerp(z, f); g.cone(Vector3(q.x, -20, q.z), q, 1.2, .7, 6)
+			g.tubo([a, z], .18, 4)
+			for i in 4:
+				var cb := Malha.new(); cb.pinta([Color("ff4b4b"), Color("ffc21a")][i % 2]); cb.caixa(Vector3(0, -6, 0), Vector3(4, 4, 4)); cb.pinta(Color("e8f6ff")); cb.caixa(Vector3(0, -5.6, 0), Vector3(4.1, 1.6, 4.1)); cb.pinta(Color("4a5578")); cb.caixa(Vector3(0, -2, 0), Vector3(.3, 4, .3))
+				var cn := cb.no(_vc(), false); n.add_child(cn); cn.position = a.lerp(z, i / 4.0); cn.create_tween().set_loops().tween_method(func(f): var u := fposmod(f + i * .25, 1.0); cn.position = a.lerp(z, u), 0.0, 1.0, 46.0)
+		"selva": # pirâmide em degraus com tochas e araras
+			for i in 7: var w := 52.0 - i * 6.6; g.pinta(Color("c9b88a") if i % 2 == 0 else Color("b3a273")); g.caixa(Vector3(0, -1 + i * 5.4, 0), Vector3(w, 5.4, w), Basis.IDENTITY, .95); g.pinta(Color("4fa84a")); g.caixa(Vector3(-w * .3, 1.75 + i * 5.4, w * .47), Vector3(w * .24, .5, 1.6))
+			g.pinta(Color("8f7f58")); g.caixa(Vector3(0, 38, 0), Vector3(9, 7, 9)); g.pinta(Color("ffc21a")); g.caixa(Vector3(0, 42.4, 0), Vector3(11, 1.8, 11)); g.pinta(Color("1a0f2e")); g.caixa(Vector3(0, 37.4, 4.6), Vector3(3.4, 5, .2))
+			g.pinta(Color("dccb9c")); for i in 24: g.caixa(Vector3(0, i * 1.5 - 1, 28.6 - i * 1.02), Vector3(9, 1.5, 1.6))
+			var fo := Malha.new(); for x in [-6.5, 6.5]: fo.cone(Vector3(x, 36, 8), Vector3(x, 41, 8), 1.3, .1, 8)
+			n.add_child(fo.no(_emis(Color("ff8a1f"), 2.0), false))
+			var av := Node3D.new(); av.position = Vector3(0, 52, 0); n.add_child(av); var am := Malha.new()
+			for i in 9: var q := Vector3(26 + (i % 3) * 5, sin(i * 2.1) * 5, 0).rotated(Vector3.UP, i * .23); am.pinta([Color("ff4b4b"), Color("2f7bff"), Color("ffc21a")][i % 3]); am.quad(q, q + Vector3(-3, 1.2, 1), q + Vector3(-2.6, 1.0, 2), q + Vector3(0, 0, 1.4), true); am.quad(q, q + Vector3(3, 1.2, 1), q + Vector3(2.6, 1.0, 2), q + Vector3(0, 0, 1.4), true)
+			av.add_child(am.no(_vc(), false)); _roda(av, Vector3.UP, 16.0)
+	if not g.v.is_empty(): n.add_child(g.no(_vc(), false))
 
 func _roda_gigante(q: Vector3) -> void:
 	for tent in 12:

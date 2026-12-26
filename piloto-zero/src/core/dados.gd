@@ -193,6 +193,12 @@ const PISTAS := [
 		"pts": [[0,0],[90,0],[180,0],[250,22],[275,85],[240,140],[175,150],[110,130],[50,110],[5,140],[15,200],[70,235],[60,290],[-10,300],[-75,265],[-95,205],[-145,175],[-210,195],[-262,160],[-265,85],[-230,20],[-165,0],[-80,0]]},
 ]
 
+## Selos de pista: pódio, vitória e um desafio próprio de cada traçado. Os três juntos dão o domínio.
+const SELO_GEMAS := [4, 6, 8]
+const SELO_DESAFIO := {"baia": "Faça 8 ultrapassagens", "serra": "Vença com asa alta", "canion": "Pódio sem parar no box",
+	"neon": "Desperte 2 fusões", "neve": "Largada perfeita e pódio", "selva": "Pódio com chuva"}
+func selo_nome(id: String, i: int) -> String: return ["Suba ao pódio", "Vença", SELO_DESAFIO[id]][i]
+
 func pistas_abertas(n: int) -> Array:
 	return PISTAS.filter(func(p): return p.liga <= n)
 

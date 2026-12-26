@@ -97,6 +97,33 @@ def sfx_cartas():
      'ima':(np.sin(2*np.pi*(120+500*t_(.5)**2)*t_(.5))*(1+.8*np.sin(2*np.pi*30*t_(.5)))*np.exp(-2.5*t_(.5))*.7,0,nota(66,.4,.9),.26)}
     for n,p in P.items(): wav('carta_'+n,soma(*[(p[i]/np.abs(p[i]).max()*(.9 if i==0 else .6),p[i+1]) for i in range(0,len(p),2)]),.62)
 
+def sfx_ambiente():
+    """um laço de 8 s por tipo de pista, para o cenário ter voz própria"""
+    g=np.random.default_rng(51); N=SR*8; f=np.fft.rfftfreq(N,1/SR); u=np.arange(N)/SR
+    def cama(lo,hi,q=1.): r=np.fft.rfft(g.standard_normal(N)); r*=1/(1+(lo/np.maximum(f,1))**4)/(1+(f/hi)**(2*q)); x=np.fft.irfft(r); return x/np.abs(x).max()   # ruído periódico: laço sem corte
+    def onda(k,p=0): return .5+.5*np.sin(2*np.pi*k*u/8+p)                       # k ciclos inteiros por laço
+    def poe(x,y,t,v): i=(int(t*SR)+np.arange(len(y)))%N; np.add.at(x,i,y*v)
+    def pio(f0,f1,d,k=5,vib=0): t=t_(d); fr=f0*(f1/f0)**(t/d)*(1+vib*np.sin(2*np.pi*28*t)); return np.sin(2*np.pi*np.cumsum(fr)/SR)*np.minimum(1,t/.012)*np.exp(-t*k)*np.minimum(1,(d-t)/.01)
+    P={}
+    x=cama(180,1100)*(.15+.85*onda(2)**2)+cama(900,5000)*.35*onda(2,-.7)**3                    # mar e gaivotas
+    for t in(1.3,1.65,5.9): poe(x,pio(1500,950,.32,3,.03),t,.16)
+    P['costa']=x
+    x=cama(120,520)*(.35+.65*onda(1))*.8
+    for i in range(9): f0=g.uniform(2600,4200); t=g.uniform(0,8); [poe(x,pio(f0,f0*g.uniform(.8,1.25),.09,9),t+j*.13,.13) for j in range(g.integers(2,5))]
+    P['serra']=x
+    x=cama(90,380)*(.25+.75*onda(2,1)**2)+np.sin(2*np.pi*np.cumsum(np.round(410+60*np.sin(2*np.pi*u/8))+0)/SR)*0+cama(520,640,3)*.5*onda(1)**3; P['canion']=x      # vento assobiando
+    x=cama(50,240)*.9
+    for i in range(3): t=np.arange(int(SR*1.6))/SR; poe(x,filt(g.standard_normal(len(t)),[200,1400],'band')*np.sin(np.pi*t/1.6)**2,g.uniform(0,8),.5)
+    for t in(2.1,2.42): t2=t_(.2); poe(x,(np.sign(np.sin(2*np.pi*440*t2))+np.sign(np.sin(2*np.pi*554*t2)))*np.sin(np.pi*t2/.2),t,.03)
+    P['neon']=x
+    P['neve']=cama(300,900,2)*(.2+.8*onda(1)**2)+cama(1500,4000)*.25*onda(3,2)
+    x=cama(3800,6500,3)*.16*(.6+.4*np.sign(np.sin(2*np.pi*11*u)))+cama(150,700)*.3
+    for i in range(12): f0=g.uniform(1100,3200); t=g.uniform(0,8); [poe(x,pio(f0,f0*g.uniform(.7,1.6),.14,7,.02),t+j*.2,.20) for j in range(g.integers(1,5))]
+    for t in(3.2,3.42,3.6): poe(x,pio(520,380,.18,6,.08),t,.25)
+    P['selva']=x
+    for n,x in P.items():
+        x=x/np.abs(x).max()*.6; tmp=f'{OUT}/amb_{n}.tmp.wav'; wavfile.write(tmp,SR,(x*32767).astype(np.int16)); subprocess.run(['ffmpeg','-y','-loglevel','error','-i',tmp,'-c:a','libvorbis','-q:a','2',f'{OUT}/amb_{n}.ogg'],check=True); os.remove(tmp)
+
 def musica(nome, bpm, prog, arp, forte, voltas=2, solo=None):
     b=60/bpm; comp=len(prog)*4*b*voltas; N=int(SR*comp); L=np.zeros(N+SR*2); R=np.zeros(N+SR*2); Dr=np.zeros(N+SR*2); Bx=np.zeros(N+SR*2)
     def poe(buf,y,t0,g=1): a=int(SR*t0); buf[a:a+len(y)]+=y*g
@@ -149,7 +176,8 @@ def musica(nome, bpm, prog, arp, forte, voltas=2, solo=None):
     tmp=f'{OUT}/{nome}.tmp.wav'; wavfile.write(tmp,SR,(x*32767).astype(np.int16))
     subprocess.run(['ffmpeg','-y','-loglevel','error','-i',tmp,'-c:a','libvorbis','-q:a','3',f'{OUT}/{nome}.ogg'],check=True); os.remove(tmp)
 if sys.argv[1:]==['cartas']: sfx_cartas(); sys.exit()
-sfx(); sfx_corrida(); sfx_cartas()
+if sys.argv[1:]==['ambiente']: sfx_ambiente(); sys.exit()
+sfx(); sfx_corrida(); sfx_cartas(); sfx_ambiente()
 Am=(45,[57,60,64,67]);F=(41,[57,60,65,69]);Cc=(48,[55,60,64,67]);G=(43,[55,59,62,67]);Dm=(38,[57,62,65,69]);Em=(40,[55,59,64,67])
 musica('menu',96,[F,G,Am,Em,F,G,Cc,Cc],[0,None,2,1,3,None,2,4,None,3,2,None,5,3,2,1],False)
 SOLO=[[(0,76,3),(3,74,3),(6,72,2),(8,69,6)],[(0,69,2),(2,72,2),(4,74,4),(8,76,8)],[(0,77,3),(3,76,3),(6,74,2),(8,72,6)],[(0,74,3),(3,71,3),(6,67,2),(8,74,8)],

@@ -127,3 +127,15 @@ func final() -> void:
 		if h._box_no: h._toque_pit()
 		await get_tree().process_frame
 	await esp(.8); await foto("final_resultado"); print("pos ", h.sim.eu.colocacao, " liga ", Jogo.d.liga); await esp(4.0); await foto("final_cerimonia")
+func sede() -> void:
+	Jogo.d.liga = 12; Jogo.d.sede = ["arranque", "borracha", "cofrao"]; m.mostrar("sede"); await esp(1.6); await foto("s_pouco")
+	Jogo.d.liga = 60; for r in Dados.SEDE: for i in 5: if not Dados.SEDE[r].nos[i][0] in Jogo.d.sede: Jogo.d.sede.append(Dados.SEDE[r].nos[i][0])
+	m.fundo.atualizar(); m.tela._m(); await esp(1.4); await foto("s_tudo")
+	m.tela.visible = false; m.fundo.cam.v_offset = 0; await foto("s_zoom")
+func rodada3() -> void:
+	Jogo.dia_teste = "2026-12-26"; Jogo._copa_vira(); Jogo.d.conq = {"corridas": 1, "vitorias": 2, "passar": 1}; Jogo.d.titulo = "passar"; Jogo.d.pistas = {"baia": 7, "serra": 3, "canion": 1}; Jogo.d.recordes = {"serra": 31.24}; Jogo.d.corridas = 84; Jogo.d.vitorias = 21; Jogo.d.podios = 47; Jogo.d.stats = {"passar": 412}
+	for q in ["pistas", "copa"]: m.aba_desafios = q; m.mostrar("desafios"); await esp(.8); await foto("t_" + q)
+	m.popup(Telas.Perfil.new(m)); await esp(.6); await foto("t_perfil"); m.janelas.get_child(0).queue_free(); await esp(.2)
+	m.mostrar("garagem"); await esp(1.0); var p: Dictionary = Jogo.d.inv.filter(func(x): return x.slot == "asa_t")[0]; m.popup(Telas.Ficha.new(m, p, false)); await esp(.5); await foto("t_ficha"); m.janelas.get_child(0).queue_free(); m.tela.provar(p); await esp(1.6); await foto("t_prova")
+	m.mostrar("inicio"); await esp(1.2); m.preparar(); await esp(.7); await foto("t_roleta"); await esp(2.8); await foto("t_preparar"); m.janelas.get_child(0).queue_free(); await esp(.2)
+	m.preparar(Jogo.copa_info().id); await esp(3.6); await foto("t_prepcopa")

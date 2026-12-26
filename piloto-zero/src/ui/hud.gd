@@ -622,6 +622,14 @@ func _resultado() -> void:
 		tx += "  ·  %dº" % r.copa.lugar
 		if not r.copa.novos.is_empty(): tx = "TROFÉU %s DA COPA!" % r.copa.novos[-1].nome.to_upper()
 		var sc := UI.selo(tx, Jogo.copa_info().cor, 25, UI.TXT); sc.size_flags_horizontal = SIZE_SHRINK_CENTER; vb.add_child(sc)
+	var md := sim.melhor_decisao()
+	if not md.is_empty():
+		var pd := UI.painel(UI.est(UI.CIANO, UI.CIANO, 12, UI.TINTA, 3), 12, 4); vb.add_child(pd); var hd := UI.hb(8); pd.add_child(hd); hd.add_child(UI.icone("estrela", 30, UI.TINTA))
+		var ld := UI.rot("Melhor decisão: " + md.txt, 23, UI.INK, UI.F_FOR); ld.size_flags_horizontal = SIZE_EXPAND_FILL; ld.clip_text = true; hd.add_child(ld); hd.add_child(UI.rot("+%d posiç%s" % [md.g, "ões" if md.g > 1 else "ão"], 24, UI.INK, UI.F_NUM))
+	if not r.selos.is_empty():
+		var id: String = sim.pista.info.id; var gs := 0; for i in r.selos: gs += Dados.SELO_GEMAS[i]
+		var ps := UI.painel(UI.est(Color("b06bff"), Color("b06bff"), 12, UI.TINTA, 3), 12, 4); vb.add_child(ps); var hs := UI.hb(8); ps.add_child(hs); for i in r.selos: hs.add_child(Desafios.Selo.new(i, true, 36))
+		var ls := UI.rot("Pista dominada!" if Jogo.d.pistas[id] == 7 else ("Selo novo: " + Dados.selo_nome(id, r.selos[0]) if r.selos.size() == 1 else "%d selos novos desta pista" % r.selos.size()), 23, UI.TXT, UI.F_FOR); ls.size_flags_horizontal = SIZE_EXPAND_FILL; ls.clip_text = true; hs.add_child(ls); hs.add_child(UI.rot("+%d" % gs, 25, UI.TXT, UI.F_NUM)); hs.add_child(UI.icone("gema", 30))
 	# prêmios
 	var vp := UI.vb(0); vb.add_child(vp)
 	vp.add_child(_linha("Prêmio da pista", r.moedas))

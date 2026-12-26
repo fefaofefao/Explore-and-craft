@@ -84,12 +84,13 @@ func _troca_fundo(n: Node3D) -> void:
 func mostrar(n: String) -> void:
 	if _ocupado: return
 	_ocupado = true
-	var grupo := {"inicio": "pista", "loja": "", "passe": "", "pilotos": "", "carreira": "", "desafios": "", "sede": "", "garagem": "oficina"}
+	var grupo := {"inicio": "pista", "loja": "", "passe": "", "pilotos": "", "carreira": "", "desafios": "", "sede": "sede", "garagem": "oficina"}
 	var troca3d: bool = grupo[n] != "" and (fundo == null or fundo.get_meta("g", "") != grupo[n])
 	if troca3d: await _escurece(1.0, .15 if fundo else 0.0); await get_tree().process_frame
 	_limpa()
 	if troca3d:
 		if grupo[n] == "oficina": var o := Oficina.new(); _troca_fundo(o); add_child(o)
+		elif grupo[n] == "sede": var se := Sede3D.new(); se.topo = margem; _troca_fundo(se); add_child(se)
 		else: _fundo_pista()
 		fundo.set_meta("g", grupo[n])
 	nome_tela = n
@@ -104,6 +105,7 @@ func mostrar(n: String) -> void:
 		"sede": tela = Desafios.Sede.new(self)
 	ui.add_child(tela); ui.move_child(tela, 0)
 	Som.calar(); Som.musica("menu")
+	if n == "inicio": Som.ambiente(Dados.pista(ultima_pista).tema, .8)
 	_ocupado = false
 	if veu.color.a > 0: _escurece(0.0, .3)
 	if n == "garagem" and not "oficina" in Jogo.d.visto and not Jogo.sem_salvar:
@@ -117,6 +119,10 @@ func mostrar(n: String) -> void:
 		if not cf.is_empty():
 			var top: bool = cf.pos <= 3
 			popup(Carreira.Dialogo.new([["livia" if not top else Jogo.d.piloto, "FIM DA " + cf.nome.to_upper(), ("Você fechou a Copa em %dº! Pódio de fim de semana. " if top else "Você fechou a Copa em %dº. ") % cf.pos + "Prêmio: %d gemas." % cf.g]])); Som.toca("vitoria" if top else "moeda", -4)
+	if n == "inicio" and Jogo.d.corridas > 0 and "inicio" in Jogo.d.visto and not "n160" in Jogo.d.visto and not Jogo.sem_salvar:
+		Jogo.d.visto.append("n160"); Jogo.salvar()
+		popup(Carreira.Dialogo.new([["livia", "LÍVIA", "Novidade! Cada pista tem 3 selos. Junte os três e você passa a dominá-la. Estão em Desafios, na aba Pistas."],
+			["pai", "SEU PAI", "E a sede agora se vê de verdade, com obra e tudo. Ah, toque no seu rosto lá em cima para escolher nome e título."]]))
 	if n == "inicio" and not "inicio" in Jogo.d.visto and not Jogo.sem_salvar: _abertura()
 
 ## Explicação curta na primeira visita de cada tela.
@@ -128,7 +134,7 @@ const TUTOR := {
 }
 ## Primeira vez: o pai apresenta o carro e a carreira.
 func _abertura() -> void:
-	Jogo.d.visto.append("inicio"); Jogo.salvar()
+	Jogo.d.visto.append_array(["inicio", "n160"]); Jogo.salvar()
 	if Jogo.d.corridas > 0:
 		popup(Carreira.Dialogo.new([["pai", "SEU PAI", "Pintei tudo de novo enquanto você corria! Agora tem pilotos para contratar e equipes de olho em você."], ["livia", "LÍVIA", "E olha a tela Carreira: dá para ver cada degrau, cada prêmio e cada chefe até o topo."]])); return
 	popup(Carreira.Dialogo.new([["pai", "SEU PAI", "Esse carro era meu. Hoje ele é seu. Eu cuido do motor, você cuida do resto."],
@@ -161,6 +167,11 @@ func _process(dt: float) -> void:
 func tela_mudou() -> void:
 	if tela is Telas.Garagem or tela is Carreira.Pilotos: tela.mudou()
 	elif nome_tela == "inicio": mostrar("inicio")
+
+## Redesenha a tela atual sem transição (nome ou título mudou).
+func refaz_topo() -> void:
+	if tela is Desafios or tela is Desafios.Sede: tela._m()
+	else: mostrar.call_deferred(nome_tela)
 
 func popup(j: Control) -> void: janelas.add_child(j)
 

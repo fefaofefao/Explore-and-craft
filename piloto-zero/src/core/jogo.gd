@@ -24,7 +24,7 @@ func novo() -> Dictionary:
 		"pilotos": {"zero": {"e": 1, "c": 0}}, "piloto": "zero", "garantia": 0, "fichas": 1,
 		"equipe": "pai", "contrato": {"r": 0, "ok": 0, "aum": 0}, "proposta": false,
 		"dia": {"k": "", "m": [], "bau": false}, "presente": {"n": 0, "k": ""}, "stats": {}, "conq": {}, "copa": {"k": "", "p": 0, "t": 0}, "copa_fim": {},
-		"sede": [], "proj_extra": 0, "rel": {}, "qual_auto": true, "q_nivel": 2, "q_teto": 3, "q_versao": "", "fps": 0,
+		"sede": [], "proj_extra": 0, "titulo": "", "pistas": {}, "rel": {}, "qual_auto": true, "q_nivel": 2, "q_teto": 3, "q_versao": "", "fps": 0,
 		"final": false, "visto": [], "videos": 0, "videos_dia": "", "rota_vista": 0,
 	}
 
@@ -52,6 +52,8 @@ func carregar() -> void:
 	if not d.pilotos.has(d.piloto): d.piloto = "zero"
 	for k in d.rel: for q in d.rel[k]: d.rel[k][q] = int(d.rel[k][q])
 	for k in d.stats: d.stats[k] = int(d.stats[k])
+	for k in d.pistas: d.pistas[k] = int(d.pistas[k])
+	if d.titulo != "" and not Dados.CONQUISTAS.has(d.titulo): d.titulo = ""
 	for k in d.conq: d.conq[k] = int(d.conq[k])
 	for q in [d.copa, d.presente]: for k in q: q[k] = _tipo(0 if k != "k" else "", q[k])
 	for q in [d.copa.get("r", {}), d.copa_fim]: for k in q: q[k] = _tipo(0 if k != "nome" else "", q[k])
@@ -320,7 +322,7 @@ func fundir_sobras() -> Array:
 func dados_piloto() -> Dictionary:
 	var pt := pintura()
 	var p: Dictionary = Dados.PILOTOS[d.piloto]
-	return {"nome": d.nome, "cor": pt.c1, "cor2": pt.c2, "attr": atributos(), "talentos": talentos(), "marcas": marcas(), "sede": d.sede, "rel": d.rel, "nemesis": d.nemesis,
+	return {"nome": d.nome, "cor": pt.c1, "cor2": pt.c2, "attr": atributos(), "talentos": talentos(), "marcas": marcas(), "sede": d.sede, "rel": d.rel, "dominadas": d.pistas.keys().filter(func(k): return d.pistas[k] == 7), "nemesis": d.nemesis,
 		"hab": p.hab, "hv": p.v[d.pilotos[d.piloto].e - 1], "chefe": Dados.LIGA_INFO[Dados.liga_idx(d.liga)].chefe if d.final else ""}
 
 func pintura() -> Dictionary:
@@ -393,6 +395,7 @@ func concluir_corrida(c: Corrida) -> Dictionary:
 	if c.melhor_volta > 0 and (not d.recordes.has(id) or c.melhor_volta < d.recordes[id]):
 		recorde = d.recordes.has(id)
 		d.recordes[id] = c.melhor_volta
+	var selos := _selar(c)
 	var copa := _copa_corrida(pos, c.carros) if c.copa != "" else {}
 	var mem := _lembrar(c)
 	var xp: int = [40, 34, 30, 25, 22, 20, 18, 16][pos - 1]
@@ -400,9 +403,40 @@ func concluir_corrida(c: Corrida) -> Dictionary:
 	var total := moedas + bonus + extra_nem + c.moedas_extra + salario + bonus_eq + int(mem.conta)
 	ganhar(total, gemas)
 	salvar()
-	return {"pos": pos, "moedas": moedas, "bonus": bonus, "nem": extra_nem, "nem_nome": c.nemesis, "aposta": c.moedas_extra, "conta": mem.conta, "rivais": mem.ev, "gemas": gemas, "pts": pts,
+	return {"pos": pos, "moedas": moedas, "bonus": bonus, "nem": extra_nem, "nem_nome": c.nemesis, "aposta": c.moedas_extra, "conta": mem.conta, "rivais": mem.ev, "selos": selos, "gemas": gemas, "pts": pts,
 		"antes": antes, "subiu": subiu, "degraus": degraus, "salario": salario, "bonus_eq": bonus_eq, "meta_ok": meta_ok, "total": total,
 		"era_final": era_final, "final_ok": final_ok, "abriu_final": d.final and not ja_final, "copa": copa, "chefe": c.chefe, "xp": xp, "recorde": recorde, "volta": c.melhor_volta, "ultra": c.ultrapassagens}
+
+## Selos novos desta corrida, na pista em que ela aconteceu.
+func _selar(c: Corrida) -> Array:
+	var id: String = c.pista.info.id; var pos := c.eu.colocacao; var tem: int = d.pistas.get(id, 0); var novos := []
+	var esp := false
+	match id:
+		"baia": esp = c.ultrapassagens >= 8
+		"serra": esp = pos == 1 and c.acerto == "alta"
+		"canion": esp = pos <= 3 and c.paradas == 0
+		"neon": esp = c.fusoes_feitas >= 2
+		"neve": esp = pos <= 3 and c.largada_boa
+		"selva": esp = pos <= 3 and c.choveu
+	for i in 3:
+		if [pos <= 3, pos == 1, esp][i] and not tem & (1 << i): tem |= 1 << i; novos.append(i); d.gemas += Dados.SELO_GEMAS[i]
+	if not novos.is_empty(): d.pistas[id] = tem
+	return novos
+
+func selos_total() -> int:
+	var n := 0
+	for k in d.pistas: for i in 3: if d.pistas[k] & (1 << i): n += 1
+	return n
+
+# ---------- nome e título ----------
+func titulo_nome() -> String: return Dados.CONQUISTAS[d.titulo].nome if d.titulo != "" else ""
+func titulos() -> Array: return Dados.CONQUISTAS.keys().filter(func(k): return int(d.conq.get(k, 0)) > 0)
+## Devolve "" se deu certo; senão, o motivo.
+func batizar(n: String) -> String:
+	n = n.strip_edges().left(14)
+	if n.length() < 2: return "Use pelo menos 2 letras"
+	for r in Dados.RIVAIS: if r.nome.to_lower() == n.to_lower(): return "Esse nome já é de um rival"
+	d.nome = n; mudou.emit(); salvar(); return ""
 
 ## Sobe um degrau da carreira e entrega o prêmio.
 func _sobe() -> Dictionary:
