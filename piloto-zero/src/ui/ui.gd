@@ -1,14 +1,23 @@
 class_name UI
 ## Peças de interface: cores, fontes, rótulos, botões, painéis.
-const LIMA := Color("d8ff3e")
-const OURO := Color("ffc93c")
-const CIANO := Color("45d9ff")
-const CORAL := Color("ff4f5e")
-const VERDE := Color("35e08a")
-const TXT := Color("f4f6ff")
-const TXT2 := Color("a5afd0")
-const TINTA := Color("0b1020")
+## Identidade "quadrinho de corrida": papel, tinta grossa, cor chapada, sombra dura.
+const TINTA := Color("1a0f2e")
+const PAPEL := Color("fff6e6")
+const PAPEL2 := Color("f3e2c6")
+const LIMA := Color("c8ff2e")
+const OURO := Color("ffc21a")
+const CIANO := Color("17d4c2")
+const CORAL := Color("ff4b4b")
+const VERDE := Color("2ecf6b")
+const ROXO := Color("6b3bff")
+const AZUL := Color("2f7bff")
+const ROSA := Color("ff4b8b")
+const TXT := Color("fff6e6")      # texto sobre tinta ou sobre a corrida
+const TXT2 := Color("cbbfe0")
+const INK := TINTA                # texto sobre papel
+const INK2 := Color("75658f")
 const F_TIT := preload("res://assets/fonts/titulo.woff2")
+const F_GRA := preload("res://assets/fonts/grande.woff2")
 const F_NUM := preload("res://assets/fonts/num.woff2")
 const F_TXT := preload("res://assets/fonts/texto.woff2")
 const F_FOR := preload("res://assets/fonts/forte.woff2")
@@ -24,7 +33,7 @@ static func rot(txt: String, tam := 28, cor := TXT, fonte: Font = F_TXT, alin :=
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
 
-static func sombra(l: Label, t := 5, c := Color(0, 0, 0, 0.55)) -> Label:
+static func sombra(l: Label, t := 5, c := TINTA) -> Label:
 	l.add_theme_constant_override("outline_size", t)
 	l.add_theme_color_override("font_outline_color", c)
 	return l
@@ -42,19 +51,72 @@ static func icone(n: String, tam := 40.0, cor := Color.WHITE) -> TextureRect:
 	t.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	return t
 
-static func est(a: Color, b: Color, raio := 18.0, borda := Color(1, 1, 1, 0.14), larg := 2.0) -> Estilo:
+static func est(a: Color, b: Color, raio := 18.0, borda := TINTA, larg := 4.0) -> Estilo:
 	var e := Estilo.new()
 	e.a = a; e.b = b; e.raio = raio; e.borda = borda; e.larg = larg
 	return e
 
+## Cartão de papel com sombra dura.
+static func papel(cor := PAPEL, raio := 20.0, sombra := 7.0, pontos := true) -> Estilo:
+	var e := est(cor, cor, raio, TINTA, 5.0)
+	e.sombra = Vector2(sombra * .7, sombra)
+	if pontos: e.reticula = Color(cor.darkened(.10), 1)
+	return e
+
 static func painel(e: StyleBox = null, mh := 24.0, mv := 20.0) -> PanelContainer:
 	var p := PanelContainer.new()
-	if e == null:
-		e = est(Color("1b2442f2"), Color("0d1326f5"), 22.0)
-		e.chanfro = 30.0
+	if e == null: e = papel()
 	if e is Estilo: e.margens(mh, mv)
 	p.add_theme_stylebox_override("panel", e)
 	return p
+
+## Etiqueta inclinada, usada em títulos e selos.
+static func selo(t: String, cor := LIMA, tam := 26, ct := TINTA, fonte: Font = null) -> PanelContainer:
+	var e := est(cor, cor, 7, TINTA, 4); e.incl = 12
+	var p := painel(e, 18, 3); p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(rot(t, tam, ct, fonte if fonte else F_FOR, 1))
+	return p
+
+static func foto(id: String, tam := 96.0) -> TextureRect:
+	var t := TextureRect.new(); t.texture = load("res://assets/retratos/%s.png" % id)
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.custom_minimum_size = Vector2(tam, tam); t.mouse_filter = Control.MOUSE_FILTER_IGNORE; t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER; t.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	return t
+static func emblema(n: String, tam := 96.0) -> TextureRect:
+	var t := foto("zero", tam); t.texture = tex_emblema(n); return t
+static func tex_emblema(n: String) -> Texture2D: return load("res://assets/emblemas/%s.png" % n)
+static func liga(n: int, tam := 96.0) -> TextureRect: return emblema("liga_%d" % mini(n, 25), tam)
+
+## Retrato dentro de um quadro colorido.
+static func quadro(id: String, cor: Color, tam := 96.0, raio := 16.0) -> Control:
+	var c := Panel.new(); c.custom_minimum_size = Vector2(tam, tam); c.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW; c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var larg := clampf(tam * .04, 2.5, 6.0)
+	var e := est(cor, cor, raio, TINTA, larg); e.reticula = Color(cor.darkened(.16), 1) if tam > 70 else Color(0, 0, 0, 0)
+	c.add_theme_stylebox_override("panel", e)
+	var f := foto(id, 0); f.set_anchors_preset(Control.PRESET_FULL_RECT); f.offset_top = tam * .05; f.offset_left = larg; f.offset_right = -larg; f.offset_bottom = -larg; c.add_child(f)
+	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER; c.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	return c
+
+static func estrelas(n: int, tam := 24.0) -> HBoxContainer:
+	var h := hb(1, 1); h.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	for i in 5: h.add_child(Estrela.new(i < n, tam))
+	return h
+class Estrela extends Control:
+	var on := true
+	func _init(o: bool, t: float) -> void: on = o; custom_minimum_size = Vector2(t, t); mouse_filter = MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		for k in 2:
+			var p := PackedVector2Array(); var r := size.x * (.56 if k == 0 else .40)
+			for i in 10: p.append(size * .5 + Vector2.from_angle(-PI / 2 + i * PI / 5) * (r if i % 2 == 0 else r * .52))
+			draw_colored_polygon(p, TINTA if k == 0 else (OURO if on else Color("b9a9c9"))); p.append(p[0]); draw_polyline(p, TINTA if k == 0 else (OURO if on else Color("b9a9c9")), 1.0, true)
+
+## Fundo animado das telas: raios e retícula.
+static func fundo(a: Color, b: Color, centro := Vector2(.5, .3)) -> ColorRect:
+	var c := ColorRect.new(); c.set_anchors_preset(Control.PRESET_FULL_RECT); c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var m := ShaderMaterial.new(); m.shader = preload("res://assets/shaders/fundo.gdshader")
+	m.set_shader_parameter("a", a); m.set_shader_parameter("b", b); m.set_shader_parameter("centro", centro); c.material = m
+	return c
 
 static func vb(sep := 12) -> VBoxContainer:
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", sep); v.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -73,26 +135,24 @@ static func expande(c: Control) -> Control:
 	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return c
 
-const TIPOS := {
-	"lima": ["e9ff7a", "b4e01c", "f6ffc4", "10160a"], "ouro": ["ffe27a", "f0a51c", "fff2c0", "231500"],
-	"azul": ["2f4a86", "1b2b55", "6f97ea", "f4f6ff"], "escuro": ["202a49", "141b33", "52608f", "f4f6ff"],
-	"coral": ["ff7a78", "e02f48", "ffc0b8", "ffffff"], "verde": ["5af0a4", "18b06a", "c6ffe0", "04200f"], "roxo": ["a06bff", "6a33e0", "d9c4ff", "ffffff"],
+const TIPOS := { # cor, lábio, texto
+	"lima": ["c8ff2e", "7fb800", "1a0f2e"], "ouro": ["ffc21a", "d18400", "1a0f2e"], "azul": ["2f7bff", "1b4ec4", "ffffff"],
+	"escuro": ["fff6e6", "d9c5a5", "1a0f2e"], "tinta": ["3a2760", "1f1238", "fff6e6"], "coral": ["ff4b4b", "c01f3a", "ffffff"],
+	"verde": ["2ecf6b", "168a45", "0a2414"], "roxo": ["6b3bff", "4319c4", "ffffff"], "ciano": ["17d4c2", "0a9488", "0a2424"], "rosa": ["ff4b8b", "c0205c", "ffffff"],
 }
 
 ## Botão completo: texto, ícone opcional, valor opcional (moeda/gema).
 static func botao(txt: String, tipo := "escuro", acao := Callable(), icon := "", tam := 30, alt := 84.0) -> Button:
 	var b := Button.new()
 	var c: Array = TIPOS[tipo]
-	var claro := tipo in ["lima", "ouro", "verde", "coral"]
 	for k in ["normal", "hover", "pressed", "disabled", "focus"]:
 		var e: StyleBox
 		if k == "focus": e = StyleBoxEmpty.new()
 		else:
-			var f := est(Color(c[0]), Color(c[1]), 14.0, Color(c[2]), 2.0)
-			f.chanfro = 18.0 if alt > 60 else 12.0
-			f.topo = 0.10 if claro else 0.04
-			if k == "pressed": f.a = f.b; f.topo = 0.0
-			if k == "disabled": f.a = Color("262d42"); f.b = Color("1b2133"); f.borda = Color("39425c"); f.topo = 0.0
+			var f := est(Color(c[0]), Color(c[1]), 18.0 if alt > 70 else 14.0, TINTA, 5.0 if alt > 70 else 4.0)
+			f.labio = clampf(alt * .10, 5.0, 12.0); f.topo = .45
+			if k == "pressed": f.a = f.a.darkened(.10); f.topo = 0.0
+			if k == "disabled": f.a = Color("cdbfd6"); f.b = Color("a596b3"); f.topo = 0.0
 			f.margens(18, 6)
 			e = f
 		b.add_theme_stylebox_override(k, e)
@@ -100,12 +160,12 @@ static func botao(txt: String, tipo := "escuro", acao := Callable(), icon := "",
 	var h := hb(10, 1)
 	h.name = "H"
 	h.set_anchors_preset(Control.PRESET_FULL_RECT)
-	h.offset_left = 14; h.offset_right = -14
+	h.offset_left = 14; h.offset_right = -14; h.offset_bottom = -clampf(alt * .10, 5.0, 12.0)
 	b.add_child(h)
-	var ct := Color(c[3])
+	var ct := Color(c[2])
 	if icon != "": h.add_child(icone(icon, tam * 1.25, Color.WHITE if icon in ["moeda", "gema"] or icon.begins_with("c_") else ct))
 	if txt != "":
-		var l := rot(txt, tam, ct, F_TIT if tam >= 34 else F_FOR, 1)
+		var l := rot(txt, tam, ct, F_GRA if tam >= 34 else F_FOR, 1)
 		l.name = "L"
 		h.add_child(l)
 	_largura(b, h)

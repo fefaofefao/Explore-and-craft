@@ -3,6 +3,7 @@ extends Node3D
 ## Monoposto construído por código. A frente aponta para -Z.
 
 static var _corpos := {}
+static var _traco: ShaderMaterial
 static var _roda_f: ArrayMesh
 static var _roda_t: ArrayMesh
 var mat: ShaderMaterial
@@ -25,6 +26,8 @@ func _init() -> void:
 	mat.shader = preload("res://assets/shaders/carro.gdshader")
 	mat_roda = ShaderMaterial.new()
 	mat_roda.shader = preload("res://assets/shaders/roda.gdshader")
+	if _traco == null: _traco = ShaderMaterial.new(); _traco.shader = preload("res://assets/shaders/contorno.gdshader")
+	mat.next_pass = _traco; mat_roda.next_pass = _traco
 	caixa = Node3D.new()
 	add_child(caixa)
 	corpo = MeshInstance3D.new()
@@ -64,7 +67,7 @@ func cores(c1: Color, c2: Color, c3: Color, padrao := 1) -> void:
 
 ## Aplica pintura e peças do jogador (a cor do grau aparece em cada parte).
 func do_jogador() -> void:
-	var p := Dados.pintura(Jogo.d.pintura)
+	var p := Jogo.pintura()
 	cores(p.c1, p.c2, p.c3, p.padrao)
 	var e: Dictionary = Jogo.d.equip
 	var g := func(s): return e[s].g if e.has(s) else 0

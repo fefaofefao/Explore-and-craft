@@ -71,11 +71,11 @@ func _ceu() -> void:
 	env.tonemap_white = 2.2
 	env.fog_enabled = true
 	env.fog_light_color = _cor("hor").lerp(_cor("meio"), 0.35)
-	env.fog_density = float(t.neb)
+	env.fog_density = float(t.neb) * 0.8
 	env.fog_sky_affect = 0.0
 	env.fog_aerial_perspective = 0.0
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.12
+	env.adjustment_saturation = 1.18
 	env.adjustment_contrast = 1.10
 	env.glow_enabled = Jogo.d.qualidade > 0
 	env.glow_intensity = 0.35
@@ -104,7 +104,7 @@ func clima(ch: float) -> void:
 	env.fog_density = float(t.neb) * lerpf(1.0, 3.2, ch)
 	env.fog_light_color = _cor("hor").lerp(_cor("meio"), 0.35).lerp(Color("7d8a9c") * (0.35 if _noite() > 0 else 1.0), ch)
 	env.fog_sky_affect = ch * 0.72
-	env.adjustment_saturation = lerpf(1.15, 0.95, ch)
+	env.adjustment_saturation = lerpf(1.18, 0.98, ch)
 	env.ambient_light_energy = float(t.amb) * lerpf(1.0, 0.86, ch)
 
 # ---------- faixas ao longo da pista ----------
@@ -222,7 +222,7 @@ func _boxes() -> void:
 var _mvc: StandardMaterial3D
 func _vc() -> StandardMaterial3D:
 	if _mvc == null:
-		_mvc = StandardMaterial3D.new()
+		_mvc = StandardMaterial3D.new(); _mvc.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON; _mvc.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 		_mvc.vertex_color_use_as_albedo = true
 		_mvc.vertex_color_is_srgb = true
 		_mvc.roughness = 0.75

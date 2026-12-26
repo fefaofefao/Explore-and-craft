@@ -8,7 +8,7 @@ class Barra extends Control:
 		set(x): 
 			if cor != x: cor = x; queue_redraw()
 	var gomos := 0
-	var fundo := Color(1, 1, 1, 0.13)
+	var fundo := Color("d9c5a5")
 	func _init(alt := 14.0) -> void:
 		custom_minimum_size.y = alt; mouse_filter = MOUSE_FILTER_IGNORE; size_flags_horizontal = SIZE_EXPAND_FILL; size_flags_vertical = SIZE_SHRINK_CENTER
 	func _draw() -> void:
@@ -19,9 +19,17 @@ class Barra extends Control:
 				var x := i * w; var on := (i + 0.5) / gomos < v
 				draw_colored_polygon(PackedVector2Array([Vector2(x + k, 0), Vector2(x + k + w - 4, 0), Vector2(x + w - 4, h), Vector2(x, h)]), cor if on else fundo)
 			return
-		draw_colored_polygon(PackedVector2Array([Vector2(k, 0), Vector2(size.x, 0), Vector2(size.x - k, h), Vector2(0, h)]), fundo)
-		var x := (size.x - k) * clampf(v, 0, 1)
-		if x > 1: draw_colored_polygon(PackedVector2Array([Vector2(k, 0), Vector2(x + k, 0), Vector2(x, h), Vector2(0, h)]), cor)
+		# barra de quadrinho: contorno de tinta quando há altura para isso
+		var o := 3.5 if h >= 14.0 else 0.0
+		if o > 0: _pil(Rect2(0, 0, size.x, h), UI.TINTA)
+		_pil(Rect2(o, o, size.x - o * 2, h - o * 2), fundo)
+		var x := (size.x - o * 2) * clampf(v, 0, 1)
+		if x > h * .6: _pil(Rect2(o, o, x, h - o * 2), cor); if h >= 20: draw_line(Vector2(o + 9, o + 4.5), Vector2(maxf(o + 9, o + x - 9), o + 4.5), Color(1, 1, 1, .6), 3.0, true)
+	func _pil(r: Rect2, c: Color) -> void:
+		var k := r.size.y * .5; var p := PackedVector2Array()
+		for i in 9: p.append(Vector2(r.end.x - k, r.position.y + k) + Vector2.from_angle(-PI / 2 + PI * i / 8) * k)
+		for i in 9: p.append(Vector2(r.position.x + k, r.position.y + k) + Vector2.from_angle(PI / 2 + PI * i / 8) * k)
+		draw_colored_polygon(p, c); p.append(p[0]); draw_polyline(p, c, 1.0, true)
 
 class Mapa extends Control:
 	var pts := PackedVector2Array()
@@ -50,7 +58,7 @@ class Mapa extends Control:
 		var o := PackedVector2Array()
 		for i in range(0, p.n, 3): o.append(pt(p.pos[i]))
 		o.append(o[0]); 
-		draw_polyline(o, Color(0.03, 0.05, 0.12, 0.75), larg * 2.0, true)
+		draw_polyline(o, UI.TINTA, larg * 2.2, true)
 		draw_polyline(o, Color.WHITE, larg, true)
 		for s in p.portoes:
 			var q := pt(p.ponto(s)); var d := p.direita(s); var n := Vector2(d.x, d.z) * larg * 1.3
@@ -59,37 +67,8 @@ class Mapa extends Control:
 		draw_line(q0 - n0 * larg * 1.4, q0 + n0 * larg * 1.4, UI.CORAL, larg * 0.8, true)
 		for c in carros:
 			var q := pt(c[0])
-			draw_circle(q, c[2] + 2.5, Color(0.03, 0.05, 0.12), true, -1, true)
+			draw_circle(q, c[2] + 2.5, UI.TINTA, true, -1, true)
 			draw_circle(q, c[2], c[1], true, -1, true)
-
-class Emblema extends Control:
-	var n := 0
-	func _init(liga := 0, tam := 120.0) -> void:
-		n = liga; custom_minimum_size = Vector2(tam, tam); mouse_filter = MOUSE_FILTER_IGNORE
-	func _hex(r: float) -> PackedVector2Array:
-		var o := PackedVector2Array()
-		for k in 6: o.append(size * 0.5 + Vector2.from_angle(-PI / 2 + k * PI / 3) * r)
-		return o
-	func _grad(p: PackedVector2Array, a: Color, b: Color) -> void:
-		var c := PackedColorArray()
-		for q in p: c.append(a.lerp(b, q.y / size.y))
-		draw_polygon(p, c)
-	func _draw() -> void:
-		var c: Color = Dados.LIGA_COR[Dados.liga_idx(n)]
-		var r := size.y * 0.5
-		_grad(_hex(r), c.lightened(0.45), c.darkened(0.45))
-		_grad(_hex(r * 0.86), c.darkened(0.15), c.darkened(0.62))
-		_grad(_hex(r * 0.74), c.darkened(0.55), c.darkened(0.25))
-		var q := 5 if n >= 25 else n % 5 + 1
-		var ce := size * 0.5
-		var passo := r * 0.21
-		for k in q:
-			var y := ce.y + (q - 1) * passo * 0.5 - k * passo - r * 0.03
-			var w := r * 0.36; var e := r * 0.085
-			var pl := PackedVector2Array([Vector2(ce.x - w, y + w * 0.38), Vector2(ce.x, y - w * 0.12), Vector2(ce.x + w, y + w * 0.38), Vector2(ce.x + w, y + w * 0.38 + e * 1.5), Vector2(ce.x, y - w * 0.12 + e * 1.5), Vector2(ce.x - w, y + w * 0.38 + e * 1.5)])
-			draw_colored_polygon(PackedVector2Array([pl[0], pl[1], pl[4], pl[5]]), c.lightened(0.55))
-			draw_colored_polygon(PackedVector2Array([pl[1], pl[2], pl[3], pl[4]]), c.lightened(0.25))
-		var h := _hex(r - 1); h.append(h[0]); draw_polyline(h, Color(1, 1, 1, 0.35), 2.0, true)
 
 ## Miniatura da pista: céu, montanhas e traçado.
 class Cartao extends Control:
@@ -123,3 +102,4 @@ class Cartao extends Control:
 			draw_colored_polygon(pl, Color(t.monte).darkened(0.12 + cam * 0.28))
 		draw_polygon(PackedVector2Array([Vector2(0, hor), Vector2(w, hor), Vector2(w, h), Vector2(0, h)]), PackedColorArray([Color(t.gb), Color(t.gb), Color(t.ga).darkened(0.55), Color(t.ga).darkened(0.55)]))
 		draw_polygon(PackedVector2Array([Vector2(w * 0.46, hor), Vector2(w * 0.54, hor), Vector2(w * 0.95, h), Vector2(w * 0.05, h)]), PackedColorArray([Color(t.asf), Color(t.asf), Color(t.asf).darkened(0.5), Color(t.asf).darkened(0.5)]))
+		draw_rect(Rect2(Vector2(2, 2), size - Vector2(4, 4)), UI.TINTA, false, 5.0)

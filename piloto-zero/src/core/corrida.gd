@@ -99,6 +99,7 @@ var ordem: Array[Carro] = []
 var oferta: Array[Dictionary] = []     # cartas esperando a escolha do jogador
 var manchas: Array[Dictionary] = []    # óleo na pista
 var _mid := 0
+var _base := 10.0                      # nível médio dos rivais desta liga
 var cruzou := PackedFloat32Array()     # hora em que o líder passou em cada amostra
 var chuva := 0.0                       # 0 seco .. 1 molhado
 var chuva_ini := -1.0
@@ -112,6 +113,7 @@ var talentos := {}
 var usa_radio := true
 var radio := {}                        # chamada ativa
 var _radio_cd := 9.0
+var _troco := 0.0                      # impulso guardado do Dante
 var _radio_feitos := {}
 var aposta := {}
 var ultrapassagens := 0
@@ -123,6 +125,9 @@ var box_perfeito := 0
 var moedas_extra := 0
 var auto := false
 var nemesis := ""
+var chefe := ""                        # rival da Final da liga
+var hab := ""                          # habilidade do piloto e sua força
+var hv := 0.0
 var ef := ""
 
 func _init(def_pista: Pista, meu: Dictionary, liga: int, semente := 0, n_voltas := 3) -> void:
@@ -137,6 +142,9 @@ func _init(def_pista: Pista, meu: Dictionary, liga: int, semente := 0, n_voltas 
 	talentos = meu.get("talentos", {})
 	rebobinas = 1 + int(talentos.get("rebobina", 0))
 	trocas = 1 + int(talentos.get("troca", 0))
+	chefe = meu.get("chefe", ""); hab = meu.get("hab", ""); hv = float(meu.get("hv", 0))
+	if hab == "tempo": rebobinas += 1
+	if hab == "sabia": trocas += int(hv)
 	var nomes := Dados.RIVAIS.duplicate()
 	for i in range(nomes.size() - 1, 0, -1):
 		var j := rng.randi_range(0, i)
@@ -144,8 +152,12 @@ func _init(def_pista: Pista, meu: Dictionary, liga: int, semente := 0, n_voltas 
 	for i in nomes.size():
 		if nomes[i].nome == nemesis:
 			var t = nomes[0]; nomes[0] = nomes[i]; nomes[i] = t
+	for i in nomes.size():
+		if nomes[i].nome == chefe and i > 0:
+			var t = nomes[1]; nomes[1] = nomes[i]; nomes[i] = t
 	var minha_vaga := rng.randi_range(4, 7)
 	var base := Dados.forca_rivais(liga)
+	_base = base
 	var k := 0
 	for vaga in 8:
 		var c := Carro.new()
@@ -167,6 +179,7 @@ func _init(def_pista: Pista, meu: Dictionary, liga: int, semente := 0, n_voltas 
 			var f := maxf(0.0, base * rng.randf_range(0.78, 1.16) + rng.randf_range(-1.5, 1.5))
 			if c.nome == nemesis:
 				f = base * 1.18 + 1.0
+			if c.nome == chefe: f = base * 1.25 + 1.0
 			var a := {}
 			for sl in Dados.SLOTS:
 				a[sl] = f * rng.randf_range(0.8, 1.2)
@@ -188,6 +201,15 @@ func _init(def_pista: Pista, meu: Dictionary, liga: int, semente := 0, n_voltas 
 		if chuva_ini < 0.0:
 			chuva_ini = 0.0
 			chuva = 0.8
+	match hab: # habilidades que valem desde a largada
+		"borracha": eu.m_gasto *= 1.0 - hv / 100.0
+		"vacuo": eu.m_vacuo *= 1.0 + hv / 100.0
+		"curvas": eu.m_curva *= 1.0 + hv / 100.0
+		"cobra": dar_carta(eu, {"id": "foguete", "rar": int(hv)})
+		"duas":
+			var ids := Dados.CARTAS.keys(); ids.erase("anfibio")
+			for i in 2: dar_carta(eu, {"id": ids.pop_at(rng.randi_range(0, ids.size() - 1)), "rar": int(hv)})
+	eventos.clear()
 	for c in carros:
 		if not c.jogador:
 			if chuva > 0.5:
@@ -197,8 +219,14 @@ func _init(def_pista: Pista, meu: Dictionary, liga: int, semente := 0, n_voltas 
 
 func _atributos(c: Carro, a: Dictionary) -> void:
 	c.nota = 0.0
+	# O que vale é a peça comparada com o nível da liga: assim cada melhoria pesa
+	# igual no Bronze e no Diamante, e peças e rank andam juntos.
+	var r := {}
 	for sl in Dados.SLOTS:
-		c.nota += float(a.get(sl, 0.0)) / 5.0
+		var v := float(a.get(sl, 0.0))
+		c.nota += v / 5.0
+		r[sl] = clampf(30.0 + _base * 0.25 + 42.0 * log((v + 1.0) / (_base + 1.0)), 0.0, 90.0)
+	a = r
 	c.m_top = 1.0 + float(a.get("motor", 0)) * 0.0021
 	c.m_acel = 1.0 + float(a.get("asa_t", 0)) * 0.0075
 	c.m_curva = 1.0 + float(a.get("asa_d", 0)) * 0.0024
@@ -216,6 +244,7 @@ func largar(qualidade: float) -> void:
 		var q := qualidade if c.jogador else rng.randf_range(0.1, 0.75)
 		if c.jogador and talentos.has("largada"):
 			q *= 1.4
+		if c.jogador and hab == "largada" and q > 0.0: q *= 1.0 + hv / 100.0
 		if q < 0.0:
 			c.lento_t = 0.8
 			c.lento_f = 0.5
@@ -264,6 +293,9 @@ func _mover(c: Carro, dt: float) -> void:
 	var L := pista.L
 	c.boost_t = maxf(0.0, c.boost_t - dt)
 	c.lento_t = maxf(0.0, c.lento_t - dt)
+	if c.jogador and _troco > 0.0:
+		_troco -= dt
+		if _troco <= 0.0: _impulso(c, 1.5, 0.12)
 	c.escudo_t = maxf(0.0, c.escudo_t - dt)
 	c.bloqueio_t = maxf(0.0, c.bloqueio_t - dt)
 	c.roda_t = maxf(0.0, c.roda_t - dt)
@@ -282,6 +314,7 @@ func _mover(c: Carro, dt: float) -> void:
 			gasto *= 0.5
 		if c.jogador and talentos.has("bateria"):
 			gasto *= 0.75
+		if c.jogador and hab == "bateria": gasto *= 1.0 - hv / 100.0
 		c.bateria -= gasto * dt
 		if c.bateria <= 0.0:
 			c.bateria = 0.0
@@ -333,7 +366,7 @@ func _mover(c: Carro, dt: float) -> void:
 	# pneus e clima
 	var comp: Dictionary = Dados.COMPOSTOS[c.composto]
 	mc *= float(comp.grip) * (1.0 - 0.20 * clampf((0.5 - c.pneu) / 0.5, 0.0, 1.0))
-	var anf := c.val("anfibio")
+	var anf := c.val("anfibio") + (hv / 100.0 if c.jogador and hab == "chuva" else 0.0)
 	if c.composto == "chuva":
 		mc *= 1.0 + 0.055 * chuva - 0.02 * (1.0 - chuva)
 		top *= 1.0 - 0.02 * (1.0 - chuva)
@@ -348,7 +381,7 @@ func _mover(c: Carro, dt: float) -> void:
 	# equilíbrio leve: quem está muito longe do pelotão é puxado de volta
 	if not c.jogador and eu.fim < 0.0:
 		var dif := (c.s - eu.s) / 100.0
-		top *= 1.0 - clampf(dif * 0.018, -0.03, 0.035)
+		top *= 1.0 - clampf(dif * 0.018, -0.018, 0.035)
 	if c.boost_t > 0.0:
 		top *= 1.0 + c.boost_f
 		acel *= 2.2
@@ -498,7 +531,7 @@ func sortear_cartas(c: Carro) -> Array[Dictionary]:
 	var saida: Array[Dictionary] = []
 	var sorte := 0.0
 	if c.jogador:
-		sorte = 0.06 * int(talentos.get("sorte", 0))
+		sorte = 0.06 * int(talentos.get("sorte", 0)) + (0.05 if hab == "sabia" else 0.0)
 		if c.colocacao >= 6: sorte += 0.05
 	# a partir da 3ª carta, uma vaga tende a completar uma fusão
 	if c.cartas.size() >= 2 and rng.randf() < 0.45:
@@ -570,6 +603,10 @@ func melhor_oferta() -> int:
 		if p > mp: mp = p; m = i
 	return m
 
+## O automático acerta só parte das escolhas: quem decide leva vantagem.
+func oferta_auto() -> int:
+	return melhor_oferta() if rng.randf() < 0.45 else rng.randi_range(0, oferta.size() - 1)
+
 # ---------- habilidades ativas ----------
 func recarga_total(c: Carro, id: String) -> float:
 	return float(Dados.CARTAS[id].cd) * (1.0 - 0.08 * (c.cartas[id].lv - 1)) * (0.7 if ef == "ativas" else 1.0)
@@ -618,9 +655,12 @@ func tocar_ativa(id: String) -> bool:
 	usar(eu, id, true)
 	return true
 
+func bonus_toque() -> float:
+	return 1.4 + (hv / 100.0 if hab == "toque" else 0.0)
+
 func usar(c: Carro, id: String, manual: bool) -> void:
 	c.recarga[id] = recarga_total(c, id)
-	var p := c.val(id) * (1.4 if manual else 1.0)
+	var p := c.val(id) * (bonus_toque() if manual else 1.0)
 	ev("usou", {"c": c, "id": id, "manual": manual})
 	match id:
 		"nitro": _impulso(c, 2.0, p)
@@ -655,6 +695,7 @@ func golpe(de: Carro, em: Carro, id: String, forca: float, dur: float) -> void:
 			em.escudo_t = 0.0
 		return
 	if em.jogador and talentos.has("blindagem"): dur *= 0.65
+	if em.jogador and hab == "casca": dur *= 1.0 - hv / 100.0; _troco = dur + 0.1
 	em.lento_t = maxf(em.lento_t, dur)
 	em.lento_f = clampf(forca, 0.0, 0.7)
 	if id in ["foguete", "oleo"]:
@@ -783,6 +824,7 @@ func _ultrapassou(c: Carro, o: Carro) -> void:
 	if c.box_fase > 0 or o.box_fase > 0 or c.fim >= 0.0: return
 	if c.val("embalo") > 0.0:
 		_impulso(c, 2.5, c.val("embalo"))
+	if c.jogador and hab == "embalo": _impulso(c, 2.5, hv / 100.0)
 	if c.tem("cacador"):
 		for id in c.recarga: c.recarga[id] -= 5.0
 	if c.jogador:
@@ -823,7 +865,7 @@ func rebobinar() -> Array[Dictionary]:
 	for i in range(maxi(0, lider + 1), cruzou.size()): cruzou[i] = -1.0
 	# vantagem de quem volta sabendo o que vem
 	eu.bateria = minf(1.0, eu.bateria + 0.3)
-	_impulso(eu, 1.5, 0.10)
+	_impulso(eu, 1.5 if hab != "tempo" else 2.5, 0.10 if hab != "tempo" else hv / 100.0)
 	eu.lento_t = 0.0
 	eu.roda_t = 0.0
 	return filme

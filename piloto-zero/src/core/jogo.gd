@@ -16,11 +16,14 @@ func novo() -> Dictionary:
 		"equip": {}, "inv": [], "dep": [], "vagas": 20, "uid": 1,
 		"sort_nv": 1, "sort_xp": 0,
 		"liga": 0, "pontos": 0, "corridas": 0, "vitorias": 0, "podios": 0,
-		"pintura": "zero", "pinturas": ["zero"],
+		"pintura": "equipe", "pinturas": ["equipe", "zero"],
 		"passe_xp": 0, "passe_pego": [],
 		"missoes": [], "nemesis": "", "rixa": {}, "ultimo": 0.0,
 		"som": true, "musica": true, "vibra": true, "vel2": false, "auto": false, "qualidade": 1,
 		"tutorial": false, "composto": "duro", "cofre_t": Time.get_unix_time_from_system(), "recordes": {},
+		"pilotos": {"zero": {"e": 1, "c": 0}}, "piloto": "zero", "garantia": 0, "fichas": 1,
+		"equipe": "pai", "contrato": {"r": 0, "ok": 0, "aum": 0}, "proposta": false,
+		"final": false, "visto": [], "videos": 0, "videos_dia": "", "rota_vista": 0,
 	}
 
 func carregar() -> void:
@@ -35,6 +38,12 @@ func carregar() -> void:
 	for lista in [d.inv, d.dep, d.equip.values()]:
 		for p in lista:
 			p.g = int(p.g); p.uid = int(p.uid); p.v = int(p.v)
+	# salvos da versão 1.0: ganham a pintura da equipe e os campos novos
+	if not "equipe" in d.pinturas: d.pinturas.push_front("equipe")
+	for k in d.pilotos: d.pilotos[k].e = int(d.pilotos[k].e); d.pilotos[k].c = int(d.pilotos[k].c)
+	for k in d.contrato: d.contrato[k] = int(d.contrato[k])
+	if not Dados.EQUIPES.has(d.equipe): d.equipe = "pai"
+	if not d.pilotos.has(d.piloto): d.piloto = "zero"
 	if d.equip.is_empty():
 		for s in Dados.SLOTS:
 			if s != "asa_d":
@@ -98,11 +107,16 @@ func nova_peca(g: int, slot := "") -> Dictionary:
 		p.tal = Dados.TALENTOS.keys().pick_random()
 	return p
 
+## Notas do carro já com o ritmo do piloto escolhido.
 func atributos() -> Dictionary:
 	var a := {}
 	for s in Dados.SLOTS:
-		a[s] = d.equip[s].v if d.equip.has(s) else 0
+		a[s] = (d.equip[s].v if d.equip.has(s) else 0) * bonus_piloto()
 	return a
+
+func bonus_piloto() -> float:
+	var e: int = d.pilotos[d.piloto].e; var p: Dictionary = Dados.PILOTOS[d.piloto]
+	return 1.0 + (Dados.pil_ritmo(d.piloto, e) + (p.v[e - 1] if p.hab == "equilibrio" else 0.0)) / 100.0
 
 func nota() -> float:
 	var t := 0.0
@@ -119,6 +133,8 @@ func talentos() -> Dictionary:
 	for s in d.equip:
 		var k: String = d.equip[s].tal
 		if k != "": t[k] = int(t.get(k, 0)) + 1
+	var pk: String = Dados.EQUIPES[d.equipe].perk
+	if pk != "": t[pk] = int(t.get(pk, 0)) + 1
 	return t
 
 func inv_cheio() -> bool:
@@ -133,11 +149,14 @@ func mais_vagas() -> bool:
 	salvar()
 	return true
 
+func sort_nivel() -> int:
+	return mini(d.sort_nv, Dados.sorteio_max(d.liga))
+
 func sortear(qtd := 1) -> Array:
 	var saida := []
 	for i in qtd:
 		if inv_cheio() or not pagar("moedas", Dados.CUSTO_SORTEIO): break
-		var pr := Dados.probabilidades(d.sort_nv)
+		var pr := Dados.probabilidades(sort_nivel(), Dados.peca_teto(d.liga))
 		var r := randf() * 100.0
 		var g := 1
 		for k in pr.size():
@@ -146,7 +165,7 @@ func sortear(qtd := 1) -> Array:
 		var p := nova_peca(g)
 		d.inv.append(p)
 		saida.append(p)
-		d.sort_xp += 1
+		if d.sort_nv < Dados.sorteio_max(d.liga): d.sort_xp += 1
 		if d.sort_xp >= Dados.sorteios_para_nivel(d.sort_nv):
 			d.sort_xp = 0
 			d.sort_nv += 1
@@ -203,7 +222,7 @@ func guardar(p: Dictionary) -> bool:
 func fundir_tudo() -> Array:
 	var feitas := []
 	var g := 1
-	while g < Dados.GRAU_MAX:
+	while g < Dados.fusao_teto(d.liga):
 		var iguais = d.inv.filter(func(p): return p.g == g)
 		if iguais.size() < 3:
 			g += 1
@@ -226,13 +245,19 @@ func pode_fundir() -> bool:
 	var c := {}
 	for p in d.inv:
 		c[p.g] = int(c.get(p.g, 0)) + 1
-		if c[p.g] >= 3 and p.g < Dados.GRAU_MAX: return true
+		if c[p.g] >= 3 and p.g < Dados.fusao_teto(d.liga): return true
 	return false
 
 # ---------- corrida ----------
 func dados_piloto() -> Dictionary:
-	var pt := Dados.pintura(d.pintura)
-	return {"nome": d.nome, "cor": pt.c1, "cor2": pt.c2, "attr": atributos(), "talentos": talentos(), "nemesis": d.nemesis}
+	var pt := pintura()
+	var p: Dictionary = Dados.PILOTOS[d.piloto]
+	return {"nome": d.nome, "cor": pt.c1, "cor2": pt.c2, "attr": atributos(), "talentos": talentos(), "nemesis": d.nemesis,
+		"hab": p.hab, "hv": p.v[d.pilotos[d.piloto].e - 1], "chefe": Dados.LIGA_INFO[Dados.liga_idx(d.liga)].chefe if d.final else ""}
+
+func pintura() -> Dictionary:
+	if d.pintura != "equipe": return Dados.pintura(d.pintura)
+	return Dados.pintura_equipe(d.equipe)
 
 func concluir_corrida(c: Corrida) -> Dictionary:
 	var pos := c.eu.colocacao
@@ -246,7 +271,6 @@ func concluir_corrida(c: Corrida) -> Dictionary:
 			if o.nome == c.nemesis and o.colocacao > pos: venceu_nem = true
 	var extra_nem: int = 40 + d.liga * 4 if venceu_nem else 0
 	var gemas := 5 if pos == 1 else (2 if pos <= 3 else 0)
-	var pts: int = Dados.PONTOS_POS[pos - 1]
 	d.corridas += 1
 	if pos == 1: d.vitorias += 1
 	if pos <= 3: d.podios += 1; progresso("podios")
@@ -256,14 +280,34 @@ func concluir_corrida(c: Corrida) -> Dictionary:
 	progresso("radio", c.radios_resp)
 	progresso("box", c.box_perfeito)
 	if venceu_nem: progresso("nemesis")
-	d.pontos += pts
-	var subiu := false
-	while d.pontos >= Dados.PONTOS_DIV:
-		d.pontos -= Dados.PONTOS_DIV
-		d.liga += 1
-		subiu = true
-		gemas += 25 if d.liga % 5 == 0 and d.liga <= 25 else 8
-	d.pontos = maxi(0, d.pontos)
+	# contrato com a equipe
+	var eq: Dictionary = Dados.EQUIPES[d.equipe]
+	var salario := salario_atual(); var meta_ok: bool = eq.meta > 0 and pos <= eq.meta
+	var bonus_eq: int = eq.bonus if meta_ok else 0
+	if d.equipe != "pai":
+		d.contrato.r -= 1
+		if meta_ok: d.contrato.ok += 1
+		if d.contrato.r <= 0: d.proposta = true
+	# carreira
+	var era_final: bool = d.final; var final_ok := false
+	var pts: int = Dados.PONTOS_POS[pos - 1]
+	var degraus := []
+	if era_final:
+		for o in c.carros:
+			if o.nome == c.chefe and o.colocacao > pos: final_ok = true
+		if pos == 1: final_ok = true
+		pts = 0
+		if final_ok: d.final = false; d.pontos = 0; degraus.append(_sobe())
+		else: d.final = false; d.pontos = 30; pts = -10
+	else:
+		if d.liga < 5: pts = maxi(0, pts)     # no Bronze ninguém cai
+		d.pontos = maxi(0, d.pontos + pts)
+		while d.pontos >= Dados.PONTOS_DIV:
+			if Dados.tem_final(d.liga): d.pontos = Dados.PONTOS_DIV; d.final = true; break
+			d.pontos -= Dados.PONTOS_DIV
+			degraus.append(_sobe())
+	var subiu := not degraus.is_empty()
+	if d.liga >= 2 and d.equipe == "pai" and not "proposta" in d.visto: d.proposta = true
 	# rixa: quem chega logo à frente vira candidato a Nêmesis
 	if pos > 1:
 		var o := c.ordem[pos - 2]
@@ -280,10 +324,97 @@ func concluir_corrida(c: Corrida) -> Dictionary:
 		d.recordes[id] = c.melhor_volta
 	var xp: int = [40, 34, 30, 25, 22, 20, 18, 16][pos - 1]
 	d.passe_xp += xp
-	ganhar(moedas + bonus + extra_nem + c.moedas_extra, gemas)
+	var total := moedas + bonus + extra_nem + c.moedas_extra + salario + bonus_eq
+	ganhar(total, gemas)
 	salvar()
 	return {"pos": pos, "moedas": moedas, "bonus": bonus, "nem": extra_nem, "nem_nome": c.nemesis, "aposta": c.moedas_extra, "gemas": gemas, "pts": pts,
-		"antes": antes, "subiu": subiu, "xp": xp, "recorde": recorde, "volta": c.melhor_volta, "ultra": c.ultrapassagens}
+		"antes": antes, "subiu": subiu, "degraus": degraus, "salario": salario, "bonus_eq": bonus_eq, "meta_ok": meta_ok, "total": total,
+		"era_final": era_final, "final_ok": final_ok, "abriu_final": d.final and not era_final, "chefe": c.chefe, "xp": xp, "recorde": recorde, "volta": c.melhor_volta, "ultra": c.ultrapassagens}
+
+## Sobe um degrau da carreira e entrega o prêmio.
+func _sobe() -> Dictionary:
+	d.liga += 1
+	var p := Dados.premio_liga(d.liga)
+	d.moedas += p.moedas; d.gemas += p.gemas; d.fichas += p.ficha
+	p["n"] = d.liga
+	if p.peca > 0:
+		var x := nova_peca(p.peca)
+		d.inv.append(x); p["item"] = x; _arrumar()
+	d.pilotos.zero.c += 1
+	return p
+
+# ---------- equipe ----------
+func salario_atual() -> int:
+	return roundi(Dados.EQUIPES[d.equipe].sal * (1.0 + 0.15 * d.contrato.aum))
+
+## Equipes que oferecem contrato agora: as da sua liga, e a atual se gostou de você.
+func propostas() -> Array:
+	var li := 0
+	for k in Dados.EQUIPES:
+		var l: int = Dados.EQUIPES[k].liga
+		if l <= d.liga: li = maxi(li, l)
+	var o := Dados.EQUIPES.keys().filter(func(k): return Dados.EQUIPES[k].liga == li and k != "pai" and k != d.equipe)
+	if d.equipe != "pai": o.push_front(d.equipe)
+	return o
+func renovacao_aumento() -> int:
+	return mini(4, d.contrato.aum + (1 if d.contrato.ok >= 5 else 0))
+func assinar(id: String) -> void:
+	var aum := renovacao_aumento() if id == d.equipe else 0
+	d.equipe = id; d.contrato = {"r": Dados.CONTRATO, "ok": 0, "aum": aum}
+	d.proposta = false
+	if not "proposta" in d.visto: d.visto.append("proposta")
+	d.pintura = "equipe"
+	mudou.emit(); salvar()
+
+# ---------- pilotos ----------
+func sortear_pilotos(n: int, com_ficha := false) -> Array:
+	var o := []
+	if com_ficha:
+		if d.fichas < n: return o
+		d.fichas -= n
+	elif not pagar("moedas", Dados.PIL_CUSTO * n - (Dados.PIL_CUSTO if n >= 10 else 0)): return o
+	for i in n:
+		d.garantia += 1
+		var r := randf() * 100.0; var rar := 0
+		for k in 4:
+			r -= Dados.PIL_CHANCE[k]
+			if r <= 0.0: rar = k; break
+		if d.garantia >= Dados.PIL_GARANTIA: rar = maxi(rar, 2)
+		if rar >= 2: d.garantia = 0
+		var ids := Dados.PILOTOS.keys().filter(func(k): return k != "zero" and Dados.PILOTOS[k].rar == rar)
+		var id: String = ids.pick_random()
+		var novo_p: bool = not d.pilotos.has(id); var troco := 0
+		if novo_p: d.pilotos[id] = {"e": 1, "c": 0}
+		elif d.pilotos[id].e >= 5: troco = [100, 200, 500, 1500][rar]; d.moedas += troco
+		else: d.pilotos[id].c += 1
+		o.append({"id": id, "novo": novo_p, "troco": troco})
+	mudou.emit(); salvar()
+	return o
+func pode_estrela(id: String) -> bool:
+	if not d.pilotos.has(id) or d.pilotos[id].e >= 5: return false
+	return d.pilotos[id].c >= Dados.ESTRELA_COPIAS[d.pilotos[id].e - 1]
+func dar_estrela(id: String) -> bool:
+	if not pode_estrela(id): return false
+	var e: int = d.pilotos[id].e
+	if not pagar("moedas", Dados.ESTRELA_MOEDAS[e - 1]): return false
+	d.pilotos[id].c -= Dados.ESTRELA_COPIAS[e - 1]; d.pilotos[id].e += 1
+	mudou.emit(); salvar()
+	return true
+func escolher_piloto(id: String) -> void:
+	if d.pilotos.has(id): d.piloto = id; mudou.emit(); salvar()
+
+# ---------- vídeos premiados ----------
+## Aqui entra o AdMob no futuro. No modo teste o prêmio sai na hora, sem vídeo.
+const VIDEOS_DIA := 12
+func video_disponivel() -> bool:
+	var hoje := Time.get_date_string_from_system()
+	if d.videos_dia != hoje: d.videos_dia = hoje; d.videos = 0
+	return Dados.MODO_TESTE and d.videos < VIDEOS_DIA
+func ver_video(premio: Callable) -> void:
+	if not video_disponivel(): return
+	d.videos += 1
+	premio.call()
+	salvar()
 
 # ---------- passe e missões ----------
 func _nova_missao() -> void:
@@ -318,7 +449,7 @@ func pegar_passe(nv: int) -> Dictionary:
 	var pr := Dados.premio_passe(nv)
 	if pr.tipo == "peca":
 		if inv_cheio(): return {"erro": "Inventário cheio"}
-		var p := nova_peca(pr.qtd)
+		pr.qtd = mini(pr.qtd, Dados.fusao_teto(d.liga)); var p := nova_peca(pr.qtd)
 		d.inv.append(p)
 		pr["peca"] = p
 		_arrumar()

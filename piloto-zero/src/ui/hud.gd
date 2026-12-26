@@ -44,12 +44,12 @@ func montar(vista: Corrida3D, margem: float) -> void:
 	var et := Control.new(); et.name = "Etiquetas"; et.set_anchors_preset(PRESET_FULL_RECT); et.mouse_filter = MOUSE_FILTER_IGNORE; add_child(et)
 	for c in sim.carros:
 		if c.jogador: continue
-		var e := UI.est(Color(0.04, 0.06, 0.12, 0.78), Color(0.04, 0.06, 0.12, 0.78), 9, c.cor, 0)
+		var e := UI.est(UI.PAPEL, UI.PAPEL, 9, UI.TINTA, 3)
 		var p := UI.painel(e, 12, 3); p.mouse_filter = MOUSE_FILTER_IGNORE
 		var h := UI.hb(7); p.add_child(h)
 		var pt := ColorRect.new(); pt.color = c.cor; pt.custom_minimum_size = Vector2(6, 20); pt.size_flags_vertical = SIZE_SHRINK_CENTER; pt.mouse_filter = MOUSE_FILTER_IGNORE; h.add_child(pt)
 		if c.nome == sim.nemesis: h.add_child(UI.icone("nemesis", 24, UI.CORAL))
-		h.add_child(UI.rot(c.nome, 22, UI.TXT, UI.F_FOR))
+		h.add_child(UI.rot(c.nome, 22, UI.INK, UI.F_FOR))
 		et.add_child(p); etiquetas[c.id] = p; p.visible = false
 	_esquerda(); _direita(); _baixo()
 	aviso_box = UI.vb(8); aviso_box.set_anchors_preset(PRESET_TOP_WIDE); aviso_box.offset_top = topo + 480; aviso_box.alignment = BoxContainer.ALIGNMENT_BEGIN; add_child(aviso_box)
@@ -60,27 +60,27 @@ func montar(vista: Corrida3D, margem: float) -> void:
 func _esquerda() -> void:
 	esq = UI.vb(10); esq.position = Vector2(20, topo + 8); add_child(esq)
 	var h := UI.hb(12); esq.add_child(h)
-	l_pos = UI.sombra(UI.rot("8", 112, UI.TXT, UI.F_TIT), 10); l_pos.custom_minimum_size = Vector2(66, 96); l_pos.add_theme_constant_override("line_spacing", -20); h.add_child(l_pos)
-	var tot := UI.sombra(UI.rot("/8", 46, UI.LIMA, UI.F_TIT), 8); tot.size_flags_vertical = SIZE_SHRINK_END; h.add_child(tot)
+	l_pos = UI.sombra(UI.rot("8", 104, UI.TXT, UI.F_GRA), 24); l_pos.custom_minimum_size = Vector2(76, 96); l_pos.add_theme_constant_override("line_spacing", -20); h.add_child(l_pos)
+	var tot := UI.sombra(UI.rot("/8", 42, UI.LIMA, UI.F_GRA), 16); tot.size_flags_vertical = SIZE_SHRINK_END; h.add_child(tot)
 	var vv := UI.vb(-4); vv.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(vv)
-	l_volta = UI.sombra(UI.rot("VOLTA 1/3", 32, UI.TXT, UI.F_NUM)); vv.add_child(l_volta)
-	l_tempo = UI.sombra(UI.rot("0:00,00", 32, UI.TXT2, UI.F_NUM)); vv.add_child(l_tempo)
-	var e := UI.est(Color("0d1430d0"), Color("0d1430a0"), 12, Color(1, 1, 1, 0.10), 1.5); e.chanfro = 18
+	l_volta = UI.sombra(UI.rot("VOLTA 1/3", 32, UI.TXT, UI.F_NUM), 10); vv.add_child(l_volta)
+	l_tempo = UI.sombra(UI.rot("0:00,00", 32, UI.TXT, UI.F_NUM), 10); vv.add_child(l_tempo)
+	var e := UI.est(Color(UI.TINTA, .86), Color(UI.TINTA, .86), 16, UI.TINTA, 4)
 	var p := UI.painel(e, 6, 6); p.custom_minimum_size.x = 284; p.size_flags_horizontal = SIZE_SHRINK_BEGIN; esq.add_child(p); p.mouse_filter = MOUSE_FILTER_IGNORE
 	var vb := UI.vb(0); p.add_child(vb)
 	for i in 8:
 		var li := PanelContainer.new(); li.mouse_filter = MOUSE_FILTER_IGNORE; vb.add_child(li)
 		var hh := UI.hb(8); li.add_child(hh)
-		var cr := ColorRect.new(); cr.custom_minimum_size = Vector2(6, 26); cr.size_flags_vertical = SIZE_SHRINK_CENTER; cr.mouse_filter = MOUSE_FILTER_IGNORE; hh.add_child(cr)
+		var cr := ColorRect.new(); cr.custom_minimum_size = Vector2(32, 30); cr.size_flags_vertical = SIZE_SHRINK_CENTER; cr.mouse_filter = MOUSE_FILTER_IGNORE; cr.clip_contents = true; hh.add_child(cr); var ft := UI.foto("zero", 34); ft.position = Vector2(-1, -1); ft.size = Vector2(34, 34); cr.add_child(ft)
 		var a := UI.rot(str(i + 1), 24, UI.TXT, UI.F_NUM); a.custom_minimum_size.x = 14; hh.add_child(a)
 		var b := UI.rot("", 23, UI.TXT, UI.F_FOR); b.size_flags_horizontal = SIZE_EXPAND_FILL; b.clip_text = true; hh.add_child(b)
 		var c := UI.rot("", 23, UI.TXT2, UI.F_NUM, 2); hh.add_child(c)
-		linhas.append({"p": li, "cor": cr, "n": a, "nome": b, "gap": c})
+		linhas.append({"p": li, "cor": cr, "n": a, "nome": b, "gap": c, "ft": ft})
 
 func _direita() -> void:
 	dir = UI.vb(8); dir.set_anchors_preset(PRESET_TOP_RIGHT); dir.offset_left = -290; dir.offset_right = -20; dir.offset_top = topo + 10; add_child(dir)
 	mapa = Desenhos.Mapa.new(sim.pista, 6.0); mapa.custom_minimum_size = Vector2(230, 170); mapa.size_flags_horizontal = SIZE_SHRINK_END; dir.add_child(mapa)
-	var l := UI.sombra(UI.rot(sim.pista.info.nome, 26, UI.TXT, UI.F_TIT, 2)); dir.add_child(l)
+	var l := UI.sombra(UI.rot(sim.pista.info.nome, 27, UI.TXT, UI.F_FOR, 2), 9); dir.add_child(l)
 	l_aposta = UI.sombra(UI.rot("", 26, UI.OURO, UI.F_FOR, 2)); l_aposta.visible = false; dir.add_child(l_aposta)
 	feed = UI.vb(6); dir.add_child(feed)
 
@@ -89,10 +89,10 @@ func _baixo() -> void:
 	ativas = UI.hb(12, 1); painel.add_child(ativas)
 	var lin := UI.hb(16); painel.add_child(lin)
 	var vv := UI.vb(-10); vv.custom_minimum_size.x = 150; lin.add_child(vv)
-	l_vel = UI.sombra(UI.rot("0", 78, UI.TXT, UI.F_TIT, 1), 8); vv.add_child(l_vel); vv.add_child(UI.sombra(UI.rot("KM/H", 22, UI.TXT2, UI.F_NUM, 1)))
+	l_vel = UI.sombra(UI.rot("0", 66, UI.TXT, UI.F_GRA, 1), 20); vv.add_child(l_vel); vv.add_child(UI.sombra(UI.rot("KM/H", 23, UI.LIMA, UI.F_FOR, 1), 8))
 	var g := UI.vb(8); g.size_flags_horizontal = SIZE_EXPAND_FILL; g.size_flags_vertical = SIZE_SHRINK_CENTER; lin.add_child(g)
-	var h1 := UI.hb(10); g.add_child(h1); h1.add_child(UI.icone("raio", 32, UI.CIANO)); b_bat = Desenhos.Barra.new(22); b_bat.gomos = 14; b_bat.cor = UI.CIANO; b_bat.fundo = Color(0.05, 0.08, 0.16, 0.6); h1.add_child(b_bat)
-	var h2 := UI.hb(10); g.add_child(h2); i_pneu = UI.icone("pneus", 32); h2.add_child(i_pneu); b_pneu = Desenhos.Barra.new(22); b_pneu.fundo = Color(0.05, 0.08, 0.16, 0.6); h2.add_child(b_pneu); l_pneu = UI.sombra(UI.rot("100%", 24, UI.TXT, UI.F_NUM, 2)); l_pneu.custom_minimum_size.x = 58; h2.add_child(l_pneu)
+	var h1 := UI.hb(10); g.add_child(h1); h1.add_child(UI.icone("raio", 32, UI.CIANO)); b_bat = Desenhos.Barra.new(22); b_bat.gomos = 14; b_bat.cor = UI.CIANO; b_bat.fundo = Color(UI.TINTA, .8); h1.add_child(b_bat)
+	var h2 := UI.hb(10); g.add_child(h2); i_pneu = UI.icone("pneus", 32); h2.add_child(i_pneu); b_pneu = Desenhos.Barra.new(22); b_pneu.fundo = Color(UI.TINTA, .8); h2.add_child(b_pneu); l_pneu = UI.sombra(UI.rot("100%", 24, UI.TXT, UI.F_NUM, 2)); l_pneu.custom_minimum_size.x = 58; h2.add_child(l_pneu)
 	var hm := UI.hb(8); painel.add_child(hm)
 	for i in 3:
 		var b := UI.botao(["Poupar", "Normal", "Ataque"][i], "escuro", _modo.bind(i), ["escudo_s", "pneus", "raio"][i], 28, 82)
@@ -108,15 +108,14 @@ func _baixo() -> void:
 func _liga(b: Button, on: bool, cor: Color) -> void:
 	for k in ["normal", "hover"]:
 		var e: Estilo = b.get_theme_stylebox(k)
-		e.a = cor if on else Color("1c2542e0"); e.b = cor.darkened(0.28) if on else Color("121930e0"); e.borda = cor.lightened(0.5) if on else Color("52608f")
-		e.brilho = Color(cor, 0.5) if on else Color(0, 0, 0, 0)
+		e.a = cor if on else Color("3a2760"); e.b = cor.darkened(0.3) if on else Color("1f1238")
 	for f in b.get_node("H").get_children():
 		if f is Label: f.add_theme_color_override("font_color", UI.TINTA if on and cor.get_luminance() > 0.45 else UI.TXT)
 		else: f.modulate = UI.TINTA if on and cor.get_luminance() > 0.45 else UI.TXT
 	b.queue_redraw()
 
 func _marca_modo() -> void:
-	for i in 3: _liga(b_modos[i], sim.eu.modo == i, [UI.VERDE, UI.TXT, UI.CORAL][i])
+	for i in 3: _liga(b_modos[i], sim.eu.modo == i, [UI.VERDE, UI.PAPEL, UI.CORAL][i])
 func _marca_auto() -> void:
 	_liga(b_auto, sim.auto, UI.LIMA); _liga(b_2x, Jogo.d.vel2, UI.LIMA)
 func _modo(i: int) -> void:
@@ -132,7 +131,7 @@ func _dobro() -> void:
 func avisar(t: String, cor := UI.TXT, icon := "", tam := 34) -> void:
 	while aviso_box.get_child_count() > 2: 
 		var x := aviso_box.get_child(0); aviso_box.remove_child(x); x.queue_free()
-	var e := UI.est(Color("0b1020d8"), Color("0b1020d8"), 12, Color(cor, 0.8), 2); e.chanfro = 14
+	var e := UI.est(UI.TINTA, UI.TINTA, 14, cor, 3)
 	var p := UI.painel(e, 22, 8); p.size_flags_horizontal = SIZE_SHRINK_CENTER; p.mouse_filter = MOUSE_FILTER_IGNORE
 	var h := UI.hb(10); p.add_child(h)
 	if icon != "": h.add_child(UI.icone(icon, tam * 1.25, Color.WHITE if icon.begins_with("c_") else cor))
@@ -143,7 +142,7 @@ func avisar(t: String, cor := UI.TXT, icon := "", tam := 34) -> void:
 func noticia(a: String, ca: Color, icon: String, b: String, cb: Color) -> void:
 	while feed.get_child_count() > 3:
 		var x := feed.get_child(0); feed.remove_child(x); x.queue_free()
-	var p := UI.painel(UI.est(Color("0b102000"), Color("0b1020c0"), 8, Color(0, 0, 0, 0), 0), 8, 2); p.size_flags_horizontal = SIZE_SHRINK_END; p.mouse_filter = MOUSE_FILTER_IGNORE
+	var p := UI.painel(UI.est(Color(UI.TINTA, .82), Color(UI.TINTA, .82), 9, Color(0, 0, 0, 0), 0), 8, 2); p.size_flags_horizontal = SIZE_SHRINK_END; p.mouse_filter = MOUSE_FILTER_IGNORE
 	var h := UI.hb(7); p.add_child(h)
 	h.add_child(UI.rot(a, 21, ca, UI.F_FOR)); h.add_child(UI.icone(icon, 30)); 
 	if b != "": h.add_child(UI.rot(b, 21, cb, UI.F_FOR))
@@ -206,7 +205,7 @@ func _process(dt: float) -> void:
 		"cartas":
 			if sim.auto:
 				_auto_t -= dt
-				if _auto_t <= 0.0: _pegar(sim.melhor_oferta())
+				if _auto_t <= 0.0: _pegar(sim.oferta_auto())
 	_eventos()
 	_radio(dt)
 	_boxe(dt)
@@ -238,9 +237,10 @@ func _pintar(dt: float) -> void:
 		for i in 8:
 			var c := sim.ordem[i]; var li: Dictionary = linhas[i]
 			li.cor.color = c.cor; li.nome.text = c.nome
+			if li.get("q", "") != c.nome: li.q = c.nome; li.ft.texture = load("res://assets/retratos/%s.png" % (Jogo.d.piloto if c.jogador else Dados.rival(c.nome).foto))
 			li.gap.text = "LÍDER" if i == 0 else ("BOX" if c.box_fase > 0 else "+" + UI.dec(sim.diferenca(c)))
 			var est: StyleBox
-			if c.jogador: est = UI.est(Color("e6ff70"), Color("b9e628"), 6, Color(0, 0, 0, 0), 0)
+			if c.jogador: est = UI.est(UI.LIMA, UI.LIMA, 8, Color(0, 0, 0, 0), 0)
 			else: est = UI.est(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 6, Color(0, 0, 0, 0), 0)
 			if li.get("j", null) != c.jogador:
 				(est as Estilo).margens(8, 2); li.p.add_theme_stylebox_override("panel", est); li.j = c.jogador
@@ -290,19 +290,19 @@ func _ver_ativas() -> void:
 			var b := Button.new(); b.custom_minimum_size = Vector2(104, 104)
 			var cor: Color = Dados.RAR_COR[eu.cartas[id].rar]
 			for k in ["normal", "hover", "pressed", "focus", "disabled"]:
-				var e := UI.est(Color("202b52f0"), Color("0f1530f0"), 20, cor, 3); b.add_theme_stylebox_override(k, e)
+				var e := UI.est(UI.PAPEL, UI.PAPEL, 22, UI.TINTA, 5); b.add_theme_stylebox_override(k, e)
 			var ic := UI.icone("c_" + id, 72); ic.position = Vector2(16, 16); ic.size = Vector2(72, 72); b.add_child(ic)
-			var cob := ColorRect.new(); cob.color = Color(0.03, 0.05, 0.12, 0.72); cob.mouse_filter = MOUSE_FILTER_IGNORE; b.add_child(cob)
+			var cob := ColorRect.new(); cob.color = Color(UI.TINTA, .74); cob.mouse_filter = MOUSE_FILTER_IGNORE; b.add_child(cob)
 			var l := UI.sombra(UI.rot("", 34, UI.TXT, UI.F_NUM, 1), 8); l.set_anchors_preset(PRESET_FULL_RECT); b.add_child(l)
 			b.pressed.connect(func(): UI._aperta(b); if not sim.tocar_ativa(id): Som.toca("erro", -10))
 			ativas.add_child(b); UI.pop.call_deferred(b); ativas_ui[id] = {"no": b, "cob": cob, "l": l, "cor": cor}
 		var a: Dictionary = ativas_ui[id]; var r: float = eu.recarga[id]; var pronto := r <= 0.0
 		var f := clampf(r / sim.recarga_total(eu, id), 0.0, 1.0)
-		a.cob.position = Vector2(4, 4); a.cob.size = Vector2(96, 96 * f); a.l.text = "" if pronto else str(ceili(r))
+		a.cob.position = Vector2(8, 8); a.cob.size = Vector2(88, 88 * f); a.l.text = "" if pronto else str(ceili(r))
 		var e: Estilo = a.no.get_theme_stylebox("normal")
 		if a.get("p", null) != pronto:
-			a.p = pronto; e.brilho = Color(a.cor, 0.9) if pronto else Color(0, 0, 0, 0); e.borda = a.cor if pronto else a.cor.darkened(0.4)
-			(a.no.get_theme_stylebox("hover") as Estilo).brilho = e.brilho; a.no.queue_redraw()
+			a.p = pronto; e.brilho = UI.LIMA if pronto else Color(0, 0, 0, 0); e.a = a.cor.lerp(Color.WHITE, .35) if pronto else UI.PAPEL2; e.b = e.a
+			var eh: Estilo = a.no.get_theme_stylebox("hover"); eh.brilho = e.brilho; eh.a = e.a; eh.b = e.b; a.no.queue_redraw()
 			if pronto: UI._aperta(a.no)
 
 func _nome(c: Corrida.Carro) -> String: return "VOCÊ" if c.jogador else c.nome
@@ -326,8 +326,9 @@ func _eventos() -> void:
 					Som.toca(som[e.id], 0.0 if e.c.jogador else -12.0)
 					if e.id == "emp": v.onda(e.c, Color("b15cff"))
 					if e.id == "ima": v.onda(e.c, Color("ff4b5f"), 9)
+					if e.c.jogador: onoma({"nitro": "VRUUUM!", "foguete": "FSSST!", "emp": "ZAP!", "oleo": "SPLOT!", "escudo": "TUM!", "ima": "VUPT!"}[e.id], e.c, {"nitro": UI.CORAL, "emp": UI.ROXO, "escudo": UI.CIANO, "ima": UI.ROSA}.get(e.id, UI.OURO), 46)
 				if e.c.jogador:
-					if e.manual: avisar(Dados.CARTAS[e.id].nome + "  +40%", UI.LIMA, "c_" + e.id, 30)
+					if e.manual: avisar(Dados.CARTAS[e.id].nome + "  +%d%%" % roundi((sim.bonus_toque() - 1.0) * 100), UI.LIMA, "c_" + e.id, 30)
 					if e.id == "nitro": Som.vibra(60); v.tremor = 0.35
 			"golpe":
 				var pl := false
@@ -340,11 +341,14 @@ func _eventos() -> void:
 				if e.id != "ima" and (e.id != "emp" or pl or e.de.jogador): noticia(_nome(e.de), _cn(e.de), "c_" + ("escudo" if e.id == "espelho" else e.id), _nome(e.em), _cn(e.em))
 				if e.id in ["foguete", "oleo"]: 
 					var vol := -2.0 if pl or e.de.jogador else -16.0
-					get_tree().create_timer(.36).timeout.connect(func(): Som.toca("explosao", vol))
+					var ale: bool = e.id == "foguete"; var em: Corrida.Carro = e.em
+					get_tree().create_timer(.36).timeout.connect(func():
+						Som.toca("explosao", vol)
+						if is_instance_valid(self) and _estado == "corrida" and v.is_inside_tree() and (pl or vol > -10.0): onoma("BUM!" if ale else "IIIRC!", em, UI.CORAL if ale else UI.ROXO, 62))
 			"bloqueou":
 				v.onda(e.em, UI.CIANO, 5); Som.toca("escudo", 0.0 if e.em.jogador else -14.0, 1.4)
-				if e.em.jogador: avisar("BLOQUEADO!", UI.CIANO, "c_escudo")
-			"passei": Som.toca("vento", -5, 1.2); noticia("VOCÊ", UI.LIMA, "seta_cima", e.o.nome, UI.TXT)
+				if e.em.jogador: avisar("BLOQUEADO!", UI.CIANO, "c_escudo"); onoma("TÓIM!", e.em, UI.CIANO)
+			"passei": Som.toca("vento", -5, 1.2); onoma("ZUM!", e.o, UI.LIMA.darkened(.1), 44); noticia("VOCÊ", UI.LIMA, "seta_cima", e.o.nome, UI.TXT)
 			"faisca": v.faisca(e.a); Som.toca("batida", -10)
 			"poder": Som.toca("vento", -8, 1.5)
 			"volta":
@@ -379,11 +383,11 @@ func _abrir_cartas() -> void:
 func _desenha_cartas() -> void:
 	if _cartas_no: _cartas_no.queue_free()
 	_cartas_no = Control.new(); _cartas_no.set_anchors_preset(PRESET_FULL_RECT); camada.add_child(_cartas_no)
-	var f := ColorRect.new(); f.color = Color(0.02, 0.03, 0.09, 0.50); f.set_anchors_preset(PRESET_FULL_RECT); _cartas_no.add_child(f)
+	var f := ColorRect.new(); f.color = Color(UI.TINTA, .58); f.set_anchors_preset(PRESET_FULL_RECT); _cartas_no.add_child(f)
 	var vb := UI.vb(16); vb.set_anchors_preset(PRESET_HCENTER_WIDE); vb.anchor_top = 0.36; vb.anchor_bottom = 0.36; vb.offset_left = 18; vb.offset_right = -18; _cartas_no.add_child(vb)
 	var h := UI.hb(10); vb.add_child(h)
-	h.add_child(UI.sombra(UI.rot("ESCOLHA UMA CARTA", 40, UI.TXT, UI.F_TIT))); h.add_child(UI.mola())
-	h.add_child(UI.sombra(UI.rot("%d/%d" % [sim.eu.portao, sim.voltas * sim.pista.portoes.size()], 36, UI.LIMA, UI.F_NUM)))
+	h.add_child(UI.sombra(UI.rot("QUAL VAI SER?", 46, UI.TXT, UI.F_GRA), 18)); h.add_child(UI.mola())
+	h.add_child(UI.sombra(UI.rot("%d/%d" % [sim.eu.portao, sim.voltas * sim.pista.portoes.size()], 34, UI.LIMA, UI.F_GRA), 14))
 	var hc := UI.hb(12); vb.add_child(hc)
 	for i in sim.oferta.size():
 		var c := carta(sim.oferta[i], sim.eu); hc.add_child(c)
@@ -392,7 +396,7 @@ func _desenha_cartas() -> void:
 	# cartas que o jogador já tem
 	var g := UI.hb(6); g.size_flags_horizontal = SIZE_EXPAND_FILL; hh.add_child(g)
 	for id in sim.eu.cartas:
-		var p := UI.painel(UI.est(Color("141c38e0"), Color("0c1226e0"), 10, Dados.RAR_COR[sim.eu.cartas[id].rar], 2), 5, 5); g.add_child(p); p.add_child(UI.icone("c_" + id, 40))
+		var p := UI.painel(UI.est(Dados.RAR_COR[sim.eu.cartas[id].rar], Dados.RAR_COR[sim.eu.cartas[id].rar], 12, UI.TINTA, 3), 5, 5); g.add_child(p); p.add_child(UI.icone("c_" + id, 40))
 	if sim.trocas > 0:
 		var b := UI.botao("Trocar ×%d" % sim.trocas, "azul", func():
 			if _estado == "cartas" and sim.trocar_cartas(): Som.toca("carta"); _desenha_cartas(), "dado", 26, 68)
@@ -403,28 +407,28 @@ static func carta(q: Dictionary, c: Corrida.Carro = null) -> Button:
 	var b := Button.new(); b.custom_minimum_size = Vector2(0, 430); b.size_flags_horizontal = SIZE_EXPAND_FILL; b.size_flags_stretch_ratio = 1.0
 	for k in ["normal", "hover", "pressed", "focus"]:
 		if k == "focus": b.add_theme_stylebox_override(k, StyleBoxEmpty.new()); continue
-		var e := UI.est(cor.darkened(0.55).lerp(Color("1a2344"), 0.45), Color("0a0f22"), 22, cor, 3.5); e.chanfro = 30
-		if q.rar >= 1: e.brilho = Color(cor, 0.25 + q.rar * 0.2); e.brilho_t = 10 + q.rar * 5
-		if k == "pressed": e.a = cor.darkened(0.3)
+		var e := UI.papel(UI.PAPEL if q.rar < 3 else Color("fff0b0"), 22, 8); e.reticula = Color(cor.lerp(UI.PAPEL, .45), 1)
+		if q.rar >= 2: e.brilho = cor; e.brilho_t = 12
+		if k == "pressed": e.a = UI.PAPEL2; e.b = UI.PAPEL2
 		b.add_theme_stylebox_override(k, e)
 	var v := UI.vb(6); v.set_anchors_preset(PRESET_FULL_RECT); v.offset_left = 12; v.offset_right = -12; v.offset_top = 14; v.offset_bottom = -14; b.add_child(v)
-	var fx := UI.est(cor, cor.darkened(0.12), 9, Color(1, 1, 1, .4), 0); fx.chanfro = 12
+	var fx := UI.est(cor, cor, 12, UI.TINTA, 4)
 	var p := UI.painel(fx, 8, 3); p.mouse_filter = MOUSE_FILTER_IGNORE; v.add_child(p)
 	p.add_child(UI.rot("%s · %s" % [Dados.RARIDADE[q.rar], "Ativa" if d.tipo == "A" else "Passiva"], 21, UI.TINTA, UI.F_FOR, 1))
 	v.add_child(UI.esp(2)); v.add_child(UI.icone("c_" + q.id, 104))
-	var n := UI.rot(d.nome, 31, UI.TXT, UI.F_TIT, 1); n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(n)
-	var ds := UI.rot(d.desc, 21, UI.TXT2, UI.F_TXT, 1); ds.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; ds.size_flags_vertical = SIZE_EXPAND_FILL; v.add_child(ds)
+	var n := UI.rot(d.nome, 27, UI.INK, UI.F_GRA, 1); n.add_theme_constant_override("line_spacing", -12); n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(n)
+	var ds := UI.rot(d.desc, 22, UI.INK2, UI.F_TXT, 1); ds.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; ds.size_flags_vertical = SIZE_EXPAND_FILL; v.add_child(ds)
 	var val: float = d.v[q.rar]
-	var tx := UI.rot(d.txt % roundi(val), 24, cor.lightened(0.25), UI.F_FOR, 1); tx.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(tx)
+	var tx := UI.rot(d.txt % roundi(val), 25, UI.INK, UI.F_FOR, 1); tx.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(tx)
 	if q.fusao != "":
-		var ef := UI.est(UI.LIMA, Color("a6d41a"), 9, Color(1, 1, 1, .5), 0); ef.brilho = Color(UI.LIMA, .7)
+		var ef := UI.est(UI.LIMA, UI.LIMA, 9, UI.TINTA, 4)
 		var pf := UI.painel(ef, 6, 3); v.add_child(pf); pf.mouse_filter = MOUSE_FILTER_IGNORE
-		pf.add_child(UI.rot("FUSÃO!", 25, UI.TINTA, UI.F_TIT, 1)); UI.pulsa(pf, 1.05, .35)
+		pf.add_child(UI.rot("FUSÃO!", 24, UI.TINTA, UI.F_GRA, 1)); UI.pulsa(pf, 1.05, .35)
 	else:
 		var hp := UI.hb(6, 1); v.add_child(hp)
 		for k in 3:
 			var on: bool = k < q.lv
-			var r := UI.painel(UI.est(cor if on else Color("1a2240"), cor.darkened(.2) if on else Color("1a2240"), 5, cor.darkened(.3), 1.5), 0, 0); r.custom_minimum_size = Vector2(44, 14); r.mouse_filter = MOUSE_FILTER_IGNORE; hp.add_child(r)
+			var r := UI.painel(UI.est(cor if on else UI.PAPEL2, cor if on else UI.PAPEL2, 6, UI.TINTA, 3), 0, 0); r.custom_minimum_size = Vector2(44, 16); r.mouse_filter = MOUSE_FILTER_IGNORE; hp.add_child(r)
 	return b
 
 func _pegar(i: int) -> void:
@@ -439,11 +443,11 @@ func _pegar(i: int) -> void:
 
 func _mostrar_fusao(f: Dictionary) -> void:
 	Som.toca("fusao"); Som.vibra(120); v.onda(sim.eu, UI.LIMA, 14); _vinheta = 1.0; _tinta = UI.LIMA
-	var e := UI.est(Color("2c3a10f2"), Color("0d1326f5"), 24, UI.LIMA, 4); e.chanfro = 36; e.brilho = Color(UI.LIMA, .6); e.brilho_t = 24
+	var e := UI.papel(UI.LIMA, 26, 10)
 	var p := UI.painel(e, 30, 22); p.set_anchors_preset(PRESET_CENTER); p.grow_horizontal = GROW_DIRECTION_BOTH; p.grow_vertical = GROW_DIRECTION_BOTH; p.anchor_top = .42; p.anchor_bottom = .42; p.mouse_filter = MOUSE_FILTER_IGNORE; camada.add_child(p)
 	var vb := UI.vb(6); p.add_child(vb)
-	var h := UI.hb(12, 1); vb.add_child(h); h.add_child(UI.icone("c_" + f.a, 84)); h.add_child(UI.icone("mais", 40, UI.LIMA)); h.add_child(UI.icone("c_" + f.b, 84))
-	vb.add_child(UI.rot(f.nome, 62, UI.LIMA, UI.F_TIT, 1)); vb.add_child(UI.rot(f.desc, 26, UI.TXT, UI.F_TXT, 1))
+	var h := UI.hb(12, 1); vb.add_child(h); h.add_child(UI.icone("c_" + f.a, 84)); h.add_child(UI.icone("mais", 40, UI.INK)); h.add_child(UI.icone("c_" + f.b, 84))
+	vb.add_child(UI.rot(f.nome, 56, UI.INK, UI.F_GRA, 1)); vb.add_child(UI.rot(f.desc, 28, UI.INK, UI.F_FOR, 1))
 	UI.pop.call_deferred(p, 0.0, 0.3)
 	var tw := p.create_tween(); tw.tween_interval(1.9); tw.tween_property(p, "modulate:a", 0.0, .3); tw.tween_callback(p.queue_free)
 
@@ -451,14 +455,14 @@ func _mostrar_fusao(f: Dictionary) -> void:
 func _abrir_radio() -> void:
 	if _estado != "corrida" or sim.radio.is_empty(): return
 	Som.toca("radio"); _radio_t = 5.5
-	var e := UI.est(Color("17305cf5"), Color("0c1530f8"), 22, UI.CIANO, 3); e.chanfro = 30; e.brilho = Color(UI.CIANO, .35)
+	var e := UI.papel(UI.PAPEL, 24, 8)
 	var p := UI.painel(e, 20, 16); p.set_anchors_preset(PRESET_HCENTER_WIDE); p.anchor_top = .56; p.anchor_bottom = .56; p.offset_left = 24; p.offset_right = -24; p.grow_vertical = GROW_DIRECTION_BEGIN; camada.add_child(p); _radio_no = p
 	var vb := UI.vb(12); p.add_child(vb)
-	var h := UI.hb(16); vb.add_child(h); h.add_child(UI.icone("radio", 64, UI.CIANO))
+	var h := UI.hb(16); vb.add_child(h); h.add_child(UI.quadro("livia", UI.CIANO, 122, 20))
 	var vt := UI.vb(0); vt.size_flags_horizontal = SIZE_EXPAND_FILL; h.add_child(vt)
-	vt.add_child(UI.rot("ENGENHEIRA LÍVIA", 21, UI.CIANO, UI.F_FOR))
-	var l := UI.rot(sim.radio.txt, 29, UI.TXT, UI.F_FOR); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; vt.add_child(l)
-	_radio_barra = Desenhos.Barra.new(8); _radio_barra.cor = UI.CIANO; vb.add_child(_radio_barra)
+	vt.add_child(UI.rot("LÍVIA NO RÁDIO", 21, UI.INK2, UI.F_FOR))
+	var l := UI.rot(sim.radio.txt, 30, UI.INK, UI.F_FOR); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; vt.add_child(l)
+	_radio_barra = Desenhos.Barra.new(14); _radio_barra.cor = UI.CORAL; vb.add_child(_radio_barra)
 	var hb := UI.hb(10); vb.add_child(hb)
 	for i in 2:
 		var b := UI.botao(sim.radio.a if i == 0 else sim.radio.b, "lima" if i == 0 else "azul", _responder.bind(i == 0), "", 25, 88); b.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -483,7 +487,7 @@ func _abrir_box() -> void:
 	if sim.eu.box_pedido != "": sim.pedir_box(""); avisar("Box cancelado", UI.TXT2); return
 	if camada.has_node("Comp"): camada.get_node("Comp").queue_free(); return
 	var p := UI.painel(null, 16, 14); p.name = "Comp"; p.set_anchors_preset(PRESET_BOTTOM_WIDE); p.offset_left = 20; p.offset_right = -20; p.offset_bottom = -330; p.grow_vertical = GROW_DIRECTION_BEGIN; camada.add_child(p)
-	var vb := UI.vb(10); p.add_child(vb); vb.add_child(UI.rot("Parar no fim desta volta com qual pneu?", 26, UI.TXT, UI.F_FOR, 1))
+	var vb := UI.vb(10); p.add_child(vb); vb.add_child(UI.rot("Parar no fim desta volta com qual pneu?", 27, UI.INK, UI.F_FOR, 1))
 	var h := UI.hb(10); vb.add_child(h)
 	for k in Dados.COMPOSTOS:
 		h.add_child(botao_pneu(k, false, func():
@@ -496,22 +500,21 @@ static func botao_pneu(k: String, sel: bool, acao: Callable) -> Button:
 	var c: Dictionary = Dados.COMPOSTOS[k]
 	var b := UI.botao("", "escuro", acao, "", 24, 116); b.size_flags_horizontal = SIZE_EXPAND_FILL
 	for q in ["normal", "hover"]:
-		var e: Estilo = b.get_theme_stylebox(q); e.borda = c.cor if sel else Color("3b466c"); e.larg = 4.0 if sel else 2.0
-		if sel: e.a = Color("33406e"); e.brilho = Color(c.cor, .5)
-	var h: HBoxContainer = b.get_node("H"); h.add_child(UI.icone("pneus", 58, c.cor))
+		var e: Estilo = b.get_theme_stylebox(q); if sel: e.a = UI.LIMA; e.b = Color("7fb800")
+	var h: HBoxContainer = b.get_node("H"); h.add_child(Pneu.new(c.cor))
 	var v := UI.vb(-2); v.size_flags_vertical = SIZE_SHRINK_CENTER; v.size_flags_horizontal = SIZE_EXPAND_FILL; h.add_child(v)
-	v.add_child(UI.rot(c.nome, 27, UI.TXT, UI.F_FOR)); var l := UI.rot(c.desc, 18, UI.TXT2); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(l)
+	v.add_child(UI.rot(c.nome, 27, UI.INK, UI.F_FOR)); var l := UI.rot(c.desc, 18, UI.INK if sel else UI.INK2); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(l)
 	return b
 
 func _abrir_pit() -> void:
 	Som.toca("pistola"); _box_f = 0.0; _box_tocou = false
 	var p := UI.painel(null, 22, 18); p.set_anchors_preset(PRESET_HCENTER_WIDE); p.anchor_top = .52; p.anchor_bottom = .52; p.offset_left = 30; p.offset_right = -30; p.grow_vertical = GROW_DIRECTION_BEGIN; camada.add_child(p); _box_no = p
-	var vb := UI.vb(14); p.add_child(vb); vb.add_child(UI.rot("PARE NO VERDE", 42, UI.LIMA, UI.F_TIT, 1))
+	var vb := UI.vb(14); p.add_child(vb); vb.add_child(UI.rot("PARE NO VERDE", 42, UI.INK, UI.F_GRA, 1))
 	var t := Control.new(); t.custom_minimum_size = Vector2(0, 64); vb.add_child(t)
 	t.draw.connect(func():
 		var w := t.size.x
-		t.draw_rect(Rect2(0, 12, w, 40), Color("0a0f22")); t.draw_rect(Rect2(w * .30, 12, w * .40, 40), Color("c98a18")); t.draw_rect(Rect2(w * .43, 12, w * .14, 40), UI.VERDE)
-		t.draw_rect(Rect2(w * _box_pos() - 6, 0, 12, 64), Color.WHITE))
+		t.draw_rect(Rect2(0, 12, w, 40), UI.TINTA); t.draw_rect(Rect2(w * .30, 12, w * .40, 40), UI.OURO); t.draw_rect(Rect2(w * .43, 12, w * .14, 40), UI.VERDE)
+		t.draw_rect(Rect2(0, 12, w, 40), UI.TINTA, false, 5); t.draw_rect(Rect2(w * _box_pos() - 10, 0, 20, 64), UI.TINTA); t.draw_rect(Rect2(w * _box_pos() - 5, 5, 10, 54), Color.WHITE))
 	_box_mira = t
 	var b := UI.botao("TROCAR!", "lima", _toque_pit, "", 44, 124); vb.add_child(b); UI.pop.call_deferred(p)
 
@@ -550,12 +553,12 @@ func _chegada() -> void:
 	if camada.has_node("Comp"): camada.get_node("Comp").queue_free()
 	var pos := sim.eu.colocacao
 	Som.musica(""); Som.toca("vitoria" if pos <= 3 else "derrota"); Som.toca("torcida", -4)
-	var l := UI.sombra(UI.rot("VITÓRIA!" if pos == 1 else ("PÓDIO!" if pos <= 3 else "%dº LUGAR" % pos), 128, UI.LIMA if pos <= 3 else UI.TXT, UI.F_TIT, 1), 18)
+	var l := UI.sombra(UI.rot("VITÓRIA!" if pos == 1 else ("PÓDIO!" if pos <= 3 else "%dº LUGAR" % pos), 112, UI.LIMA if pos <= 3 else UI.TXT, UI.F_GRA, 1), 34)
 	l.set_anchors_preset(PRESET_HCENTER_WIDE); l.anchor_top = .36; l.anchor_bottom = .36; camada.add_child(l); UI.pop.call_deferred(l, 0.0, .3)
 	var tw := l.create_tween(); tw.tween_interval(2.3); tw.tween_property(l, "modulate:a", 0.0, .25); tw.tween_callback(l.queue_free)
 
 func _linha(txt: String, val: int, icon := "moeda") -> HBoxContainer:
-	var h := UI.hb(8); h.add_child(UI.rot(txt, 27, UI.TXT2)); h.add_child(UI.mola()); h.add_child(UI.rot("+" + UI.num(val), 30, UI.TXT, UI.F_NUM)); h.add_child(UI.icone(icon, 32)); return h
+	var h := UI.hb(8); h.add_child(UI.rot(txt, 26, UI.INK2, UI.F_FOR)); h.add_child(UI.mola()); h.add_child(UI.rot("+" + UI.num(val), 29, UI.INK, UI.F_NUM)); h.add_child(UI.icone(icon, 30)); return h
 
 func _resultado() -> void:
 	sim.encerrar()
@@ -563,46 +566,84 @@ func _resultado() -> void:
 	Jogo.d.tutorial = true
 	esq.visible = false; dir.visible = false
 	_res = Control.new(); _res.set_anchors_preset(PRESET_FULL_RECT); add_child(_res)
-	var p := UI.painel(null, 26, 22); p.set_anchors_preset(PRESET_BOTTOM_WIDE); p.offset_left = 20; p.offset_right = -20; p.offset_bottom = -30; p.grow_vertical = GROW_DIRECTION_BEGIN; _res.add_child(p)
-	var vb := UI.vb(12); p.add_child(vb)
-	var cab := UI.hb(18); vb.add_child(cab)
-	cab.add_child(UI.rot("%dº" % r.pos, 104, UI.LIMA if r.pos <= 3 else UI.TXT, UI.F_TIT))
-	var ct := UI.vb(0); ct.size_flags_horizontal = SIZE_EXPAND_FILL; ct.size_flags_vertical = SIZE_SHRINK_CENTER; cab.add_child(ct)
-	ct.add_child(UI.rot(sim.pista.info.nome, 34, UI.TXT, UI.F_TIT)); ct.add_child(UI.rot("Melhor volta " + UI.tempo(maxf(0, r.volta)).replace(".", ",") + ("  ·  RECORDE!" if r.recorde else ""), 24, UI.OURO if r.recorde else UI.TXT2))
+	var p := UI.painel(null, 22, 16); p.set_anchors_preset(PRESET_BOTTOM_WIDE); p.offset_left = 16; p.offset_right = -24; p.offset_bottom = -26; p.grow_vertical = GROW_DIRECTION_BEGIN; _res.add_child(p)
+	var vb := UI.vb(10); p.add_child(vb)
+	var cab := UI.hb(16); vb.add_child(cab)
+	cab.add_child(UI.quadro(Jogo.d.piloto, UI.LIMA if r.pos <= 3 else UI.PAPEL2, 118, 20))
+	cab.add_child(UI.sombra(UI.rot("%dº" % r.pos, 92, UI.OURO if r.pos <= 3 else UI.TXT, UI.F_GRA), 24))
+	var ct := UI.vb(-2); ct.size_flags_horizontal = SIZE_EXPAND_FILL; ct.size_flags_vertical = SIZE_SHRINK_CENTER; cab.add_child(ct)
+	ct.add_child(UI.rot(sim.pista.info.nome, 28, UI.INK, UI.F_FOR)); ct.add_child(UI.rot("Melhor volta " + UI.tempo(maxf(0, r.volta)).replace(".", ","), 23, UI.INK2, UI.F_FOR))
+	if r.recorde: var sr := UI.selo("RECORDE!", UI.CORAL, 22, UI.TXT); sr.size_flags_horizontal = SIZE_SHRINK_BEGIN; ct.add_child(sr)
+	if r.era_final:
+		var ok: bool = r.final_ok; vb.add_child(UI.selo("FINAL VENCIDA! %s ficou para trás" % r.chefe if ok else "%s levou a final. Volte com 40 pontos!" % r.chefe, UI.LIMA if ok else UI.CORAL, 25, UI.INK if ok else UI.TXT))
 	# classificação compacta
-	var g := GridContainer.new(); g.columns = 2; g.add_theme_constant_override("h_separation", 10); g.add_theme_constant_override("v_separation", 5); vb.add_child(g)
+	var g := GridContainer.new(); g.columns = 2; g.add_theme_constant_override("h_separation", 8); g.add_theme_constant_override("v_separation", 4); vb.add_child(g)
 	for k in 8:
-		var c: Corrida.Carro = sim.ordem[k / 2 + (4 if k % 2 else 0)]
-		var e := UI.est(UI.LIMA if c.jogador else Color("222c50"), Color("b4e01c") if c.jogador else Color("1a2242"), 8, Color(0, 0, 0, 0), 0)
-		var q := UI.painel(e, 12, 4); q.size_flags_horizontal = SIZE_EXPAND_FILL; g.add_child(q); var h := UI.hb(8); q.add_child(h); var cc := UI.TINTA if c.jogador else UI.TXT
-		h.add_child(UI.rot(str(c.colocacao), 24, cc, UI.F_NUM)); var ln := UI.rot(c.nome, 23, UI.CORAL if c.nome == r.nem_nome and not c.jogador else cc, UI.F_FOR); ln.size_flags_horizontal = SIZE_EXPAND_FILL; ln.clip_text = true; h.add_child(ln)
-		h.add_child(UI.rot(UI.tempo(c.fim).replace(".", ",") if k == 0 else "+" + UI.dec(sim.diferenca(c)), 22, cc if c.jogador else UI.TXT2, UI.F_NUM))
+		var c: Corrida.Carro = sim.ordem[k / 2 + (4 if k % 2 else 0)]; var ruim: bool = c.nome in [r.nem_nome, r.chefe] and not c.jogador
+		var fc := UI.LIMA if c.jogador else (Color("ffb3ae") if ruim else UI.PAPEL2)
+		var q := UI.painel(UI.est(fc, fc, 9, Color(0, 0, 0, 0), 0), 6, 2); q.size_flags_horizontal = SIZE_EXPAND_FILL; g.add_child(q); var h := UI.hb(8); q.add_child(h)
+		h.add_child(UI.rot(str(c.colocacao), 24, UI.INK, UI.F_NUM)); h.add_child(UI.quadro(Jogo.d.piloto if c.jogador else Dados.rival(c.nome).foto, c.cor, 34, 7)); var ln := UI.rot(c.nome, 22, UI.INK, UI.F_FOR); ln.size_flags_horizontal = SIZE_EXPAND_FILL; ln.clip_text = true; h.add_child(ln)
+		h.add_child(UI.rot(UI.tempo(c.fim).replace(".", ",") if k == 0 else "+" + UI.dec(sim.diferenca(c)), 21, UI.INK2 if not c.jogador else UI.INK, UI.F_NUM))
 	# prêmios
-	vb.add_child(_linha("Posição", r.moedas))
-	if r.bonus > 0: vb.add_child(_linha("%d ultrapassagens" % r.ultra, r.bonus))
-	if r.nem > 0: vb.add_child(_linha("Venceu o Nêmesis %s" % r.nem_nome, r.nem))
-	if r.aposta > 0: vb.add_child(_linha("Aposta do patrocinador", r.aposta))
-	if r.gemas > 0: vb.add_child(_linha("Gemas", r.gemas, "gema"))
-	# liga
-	var hl := UI.hb(16); vb.add_child(hl)
-	var em := Desenhos.Emblema.new(r.antes.liga, 92); hl.add_child(em)
-	var vl := UI.vb(6); vl.size_flags_horizontal = SIZE_EXPAND_FILL; vl.size_flags_vertical = SIZE_SHRINK_CENTER; hl.add_child(vl)
-	var h2 := UI.hb(8); vl.add_child(h2); var ll := UI.rot(Dados.liga_nome(r.antes.liga), 32, UI.TXT, UI.F_TIT); h2.add_child(ll); h2.add_child(UI.mola())
-	h2.add_child(UI.rot("%+d pts" % r.pts, 28, UI.VERDE if r.pts > 0 else UI.CORAL, UI.F_NUM))
-	var ba := Desenhos.Barra.new(18); ba.v = r.antes.pontos / 40.0; ba.cor = UI.OURO; vl.add_child(ba)
+	var vp := UI.vb(0); vb.add_child(vp)
+	vp.add_child(_linha("Prêmio da pista", r.moedas))
+	if r.salario > 0: vp.add_child(_linha("Salário %s" % Dados.EQUIPES[Jogo.d.equipe].nome, r.salario))
+	if r.bonus_eq > 0: vp.add_child(_linha("Meta da equipe batida!", r.bonus_eq))
+	if r.bonus > 0: vp.add_child(_linha("%d ultrapassagens" % r.ultra, r.bonus))
+	if r.nem > 0: vp.add_child(_linha("Venceu o Nêmesis %s" % r.nem_nome, r.nem))
+	if r.aposta > 0: vp.add_child(_linha("Aposta do patrocinador", r.aposta))
+	if r.gemas > 0: vp.add_child(_linha("Gemas", r.gemas, "gema"))
+	var ht := UI.painel(UI.est(UI.OURO, UI.OURO, 14, UI.TINTA, 4), 14, 4); vb.add_child(ht); var hh := UI.hb(8); ht.add_child(hh)
+	hh.add_child(UI.rot("TOTAL", 28, UI.INK, UI.F_FOR)); hh.add_child(UI.mola()); var lt := UI.rot(UI.num(r.total), 38, UI.INK, UI.F_GRA); hh.add_child(lt); hh.add_child(UI.icone("moeda", 40))
+	if Jogo.video_disponivel():
+		var bd := UI.botao("Dobrar", "rosa", Callable(), "video", 26, 60); hh.add_child(bd)
+		bd.pressed.connect(func():
+			if bd.disabled: return
+			bd.disabled = true
+			Jogo.ver_video(func(): Jogo.ganhar(r.total))
+			bd.visible = false; Som.toca("moeda"); lt.create_tween().tween_method(func(x): lt.text = UI.num(int(x)), float(r.total), r.total * 2.0, .6); UI.pop(lt, 0, 1.5))
+	# carreira
+	var hl := UI.hb(14); vb.add_child(hl)
+	hl.add_child(UI.liga(r.antes.liga, 96))
+	var vl := UI.vb(4); vl.size_flags_horizontal = SIZE_EXPAND_FILL; vl.size_flags_vertical = SIZE_SHRINK_CENTER; hl.add_child(vl)
+	var h2 := UI.hb(8); vl.add_child(h2); h2.add_child(UI.rot(Dados.liga_nome(r.antes.liga), 30, UI.INK, UI.F_GRA)); h2.add_child(UI.mola())
+	if not r.era_final or not r.final_ok: h2.add_child(UI.rot("%+d pontos" % r.pts, 28, Color("168a45") if r.pts > 0 else (UI.INK2 if r.pts == 0 else Color("d02a3a")), UI.F_FOR))
+	var ba := Desenhos.Barra.new(24); ba.v = r.antes.pontos / 40.0; ba.cor = UI.LIMA; vl.add_child(ba)
+	var tx := "Faltam %d pontos para %s" % [40 - Jogo.d.pontos, Dados.liga_nome(Jogo.d.liga + 1)]
+	if r.abriu_final: tx = "Final liberada: vença %s para subir!" % Dados.LIGA_INFO[Dados.liga_idx(Jogo.d.liga)].chefe
+	elif r.subiu: tx = "Subiu para %s!" % Dados.liga_nome(Jogo.d.liga)
+	vl.add_child(UI.rot(tx, 23, UI.INK2, UI.F_FOR))
 	var tw := create_tween(); tw.tween_interval(.5)
+	tw.tween_property(ba, "v", 1.0 if r.subiu or r.abriu_final else Jogo.d.pontos / 40.0, .7)
 	if r.subiu:
-		tw.tween_property(ba, "v", 1.0, .6); tw.tween_callback(func():
-			em.n = Jogo.d.liga; em.queue_redraw(); ll.text = Dados.liga_nome(Jogo.d.liga); ba.v = 0.0; UI.pop(em, 0, 1.8); Som.toca("subiu"); Som.vibra(200); v.confete())
-	tw.tween_property(ba, "v", Jogo.d.pontos / 40.0, .6)
-	var hb := UI.hb(10); vb.add_child(hb)
-	var b1 := UI.botao("Garagem", "azul", func(): sair.emit("garagem"), "chave", 28, 96); b1.size_flags_horizontal = SIZE_EXPAND_FILL; hb.add_child(b1)
-	var b2 := UI.botao("PRÓXIMA CORRIDA", "lima", func(): sair.emit("corrida"), "", 34, 96); b2.size_flags_horizontal = SIZE_EXPAND_FILL; b2.size_flags_stretch_ratio = 1.7; hb.add_child(b2)
-	var b3 := UI.botao("Voltar ao início", "escuro", func(): sair.emit("inicio"), "", 24, 60); vb.add_child(b3)
+		v.confete(); tw.tween_interval(.25); tw.tween_callback(func(): add_child(Carreira.Promocao.new(r.degraus)))
+	# quem manda no ritmo é você: a próxima corrida só começa no toque
+	var hb := UI.hb(8); vb.add_child(hb)
+	for q in [["Início", "escuro", "inicio", "voltar"], ["Garagem", "azul", "garagem", "chave"]]:
+		var b := UI.botao(q[0], q[1], func(): sair.emit(q[2]), "", 27, 94); b.size_flags_horizontal = SIZE_EXPAND_FILL; hb.add_child(b)
+	var b2 := UI.botao("PRÓXIMA", "coral" if Jogo.d.final else "lima", func(): sair.emit("corrida"), "bandeira", 36, 94); b2.size_flags_horizontal = SIZE_EXPAND_FILL; b2.size_flags_stretch_ratio = 2.0; hb.add_child(b2)
 	UI.pop.call_deferred(p); Som.toca("moeda", -4)
-	if Jogo.d.auto and not Jogo.sem_salvar:
-		var ta := create_tween(); 
-		for s in range(6, 0, -1):
-			ta.tween_callback(func(): UI.texto(b2, "PRÓXIMA EM %d" % s)); ta.tween_interval(1.0)
-		ta.tween_callback(func(): if Jogo.d.auto: sair.emit("corrida"))
-		b1.pressed.connect(ta.kill); b2.pressed.connect(ta.kill); b3.pressed.connect(ta.kill)
+
+## Roda desenhada com a cor do composto.
+class Pneu extends Control:
+	var cor: Color
+	func _init(c: Color) -> void: cor = c; custom_minimum_size = Vector2(58, 58); mouse_filter = MOUSE_FILTER_IGNORE; size_flags_vertical = SIZE_SHRINK_CENTER
+	func _draw() -> void:
+		var c := size * .5; draw_circle(c, 28, UI.TINTA, true, -1, true); draw_circle(c, 21, cor, true, -1, true); draw_circle(c, 15, UI.TINTA, true, -1, true); draw_circle(c, 9, UI.PAPEL2, true, -1, true)
+
+## Onomatopeia de quadrinho presa a um carro.
+func onoma(t: String, c: Corrida.Carro, cor := UI.OURO, tam := 54) -> void:
+	var w: Vector3 = v.carros[c.id].global_position + Vector3.UP * 1.2
+	if v.cam.is_position_behind(w): return
+	var q := v.cam.unproject_position(w)
+	if q.y < 0 or q.y > size.y: return
+	if not c.jogador: tam = int(tam * clampf(1.2 - absf(c.s - sim.eu.s) / 90.0, .45, 1.0))
+	var n := Control.new(); n.mouse_filter = MOUSE_FILTER_IGNORE; add_child(n); move_child(n, 2); n.position = Vector2(clampf(q.x + randf_range(-60, 60), 110, 610), clampf(q.y - tam * 1.6, 420, size.y - 420)); n.rotation = randf_range(-.18, .18)
+	n.draw.connect(func():
+		var lx := UI.F_GRA.get_string_size(t, 0, -1, tam).x * .5 + tam * .5
+		for k in 2:
+			var p := PackedVector2Array(); var g := 1.0 - k * .1
+			for i in 22: p.append(Vector2.from_angle(i * TAU / 22) * Vector2(lx * 1.25, tam * 1.15) * g * (1.0 if i % 2 == 0 else .72))
+			n.draw_colored_polygon(p, UI.TINTA if k == 0 else cor))
+	var l := UI.sombra(UI.rot(t, tam, UI.TXT, UI.F_GRA, 1), 16); l.size = Vector2(400, tam * 1.5); l.position = Vector2(-200, -tam * .78); n.add_child(l)
+	n.scale = Vector2(.2, .2); var tw := n.create_tween(); tw.tween_property(n, "scale", Vector2.ONE, .16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT); tw.tween_interval(.42); tw.tween_property(n, "modulate:a", 0.0, .15); tw.tween_callback(n.queue_free)

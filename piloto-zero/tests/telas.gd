@@ -15,7 +15,7 @@ func _ready() -> void:
 	Jogo.sem_salvar = true; Jogo.d = Jogo.novo(); Jogo.d.missoes = [{"id": "corridas", "p": 3}, {"id": "podios", "p": 1}, {"id": "passar", "p": 6}]
 	for s in Dados.SLOTS: Jogo.d.equip[s] = Jogo.nova_peca([2, 5, 4, 3, 6][Dados.SLOTS.find(s)], s)
 	for i in 11: Jogo.d.inv.append(Jogo.nova_peca(1 + i % 8))
-	Jogo._arrumar(); Jogo.d.moedas = 4520; Jogo.d.gemas = 230; Jogo.d.liga = 3; Jogo.d.pontos = 22; Jogo.d.passe_xp = 560; Jogo.d.passe_pego = [1, 2]; Jogo.d.nemesis = "Kira Sato"
+	Jogo._arrumar(); Jogo.d.moedas = 4520; Jogo.d.gemas = 230; Jogo.d.liga = 3; Jogo.d.pontos = 22; Jogo.d.passe_xp = 560; Jogo.d.passe_pego = [1, 2]; Jogo.d.nemesis = "Kira Sato"; Jogo.d.equipe = "posto"; Jogo.d.contrato = {"r": 5, "ok": 2, "aum": 0}; Jogo.d.pilotos = {"zero": {"e": 2, "c": 3}, "lola": {"e": 1, "c": 2}, "nara": {"e": 3, "c": 0}, "beto": {"e": 1, "c": 1}}; Jogo.d.piloto = "lola"
 	m = load("res://src/main.tscn").instantiate(); m.ultima_pista = a[2] if a.size() > 2 else "baia"
 	add_child(m); await esp(1.0)
 	await call(a[1]); get_tree().quit()
@@ -24,6 +24,11 @@ func menus() -> void:
 	m.tela._sortear(5); await esp(1); await foto("revelar"); m.janelas.get_child(0).fechar(); m.popup(Telas.Chances.new(m)); await esp(.6); await foto("chances"); m.janelas.get_child(-1).fechar()
 	m.popup(Telas.Ficha.new(m, Jogo.d.inv[0], false)); await esp(.6); await foto("ficha"); m.janelas.get_child(-1).fechar(); m.popup(Telas.Pinturas.new(m)); await esp(.6); await foto("pinturas"); m.janelas.get_child(-1).fechar()
 	m.mostrar("loja"); await esp(.6); await foto("loja"); m.mostrar("passe"); await esp(.6); await foto("passe"); m.popup(Telas.Ajustes.new(m)); await esp(.6); await foto("ajustes")
+func novas() -> void:
+	m.mostrar("pilotos"); await esp(.8); await foto("pilotos"); m.tela._sorteia(1, true); await esp(.9); await foto("contratado"); m.janelas.get_child(-1).queue_free()
+	m.mostrar("carreira"); await esp(4.5); await foto("carreira"); m.popup(Carreira.Promocao.new([Jogo._sobe(), Jogo._sobe()])); await esp(2.6); await foto("subiu"); m.janelas.get_child(-1)._prox(); await esp(2.6); await foto("nova_liga"); m.janelas.get_child(-1).queue_free()
+	Jogo.d.proposta = true; m.mostrar("inicio"); await esp(1.0); m.popup(Carreira.Propostas.new(m)); await esp(.7); await foto("propostas"); m.janelas.get_child(-1).queue_free()
+	m._abertura(); await esp(1.6); await foto("dialogo")
 func corrida() -> void:
 	var a := OS.get_cmdline_user_args()
 	m.forcar_pista = m.ultima_pista; m.preparar(); await esp(1.0); await foto("roleta"); await esp(2.4); await foto("preparar")

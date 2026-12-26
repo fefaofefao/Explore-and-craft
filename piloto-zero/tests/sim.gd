@@ -36,7 +36,7 @@ func correr(p: Pista, forca: float, liga: int, estilo: int, semente: int) -> Cor
 		guarda += 1
 		c.passo(1.0 / 60.0)
 		if not c.oferta.is_empty():
-			c.escolher(c.melhor_oferta() if estilo != 1 else randi() % 3)
+			c.escolher([c.oferta_auto(), randi() % 3, c.melhor_oferta()][estilo])
 		if estilo == 2:
 			if guarda % 30 == 0:
 				if c.eu.bateria > 0.5: c.eu.modo = 2

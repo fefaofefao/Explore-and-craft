@@ -1,5 +1,4 @@
 shader_type spatial;
-render_mode diffuse_burley, specular_schlick_ggx;
 // Um único material por carro: o canal vermelho do vértice diz qual é a parte.
 uniform vec3 c1 : source_color = vec3(0.9, 0.1, 0.08);
 uniform vec3 c2 : source_color = vec3(1.0);
@@ -52,7 +51,16 @@ void fragment() {
 	else if (parte == 8) { a = vec3(0.62, 0.66, 0.74); r = 0.3; m = 0.8; }   // metal
 	else if (parte == 9) { a = vec3(0.35, 0.02, 0.02); e = vec3(1.0, 0.06, 0.04) * (0.25 + freio * 3.0); }
 	else if (parte == 10) { a = c3; r = 0.25; }
-	ALBEDO = a; ROUGHNESS = r; METALLIC = m; SPECULAR = 0.6;
+	ALBEDO = a; ROUGHNESS = r; METALLIC = 0.0; SPECULAR = 0.12;
 	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.5);
 	EMISSION = e + brilho.rgb * brilho.a * (0.15 + f * 1.6);
+}
+// Luz em dois tons, com um brilho recortado: traço de quadrinho.
+void light() {
+	float n = dot(NORMAL, LIGHT) * ATTENUATION;
+	float t = mix(0.34, 1.0, smoothstep(0.10, 0.16, n)) + 0.18 * smoothstep(0.80, 0.84, n);
+	if (!LIGHT_IS_DIRECTIONAL) t = smoothstep(0.15, 0.25, n) * 0.6;
+	DIFFUSE_LIGHT += LIGHT_COLOR * t / PI;
+	vec3 h = normalize(LIGHT + VIEW);
+	SPECULAR_LIGHT += LIGHT_COLOR * step(0.985 - ROUGHNESS * 0.03, dot(NORMAL, h)) * ATTENUATION * (1.0 - ROUGHNESS) * 0.35;
 }

@@ -38,14 +38,14 @@ func sorteios_para_nivel(nv: int) -> int:
 	return 8 + nv * 5
 
 ## Probabilidade (%) de cada grau (índice 0 = grau 1) conforme o nível de sorteio.
-func probabilidades(nv: int) -> Array[float]:
+func probabilidades(nv: int, teto := 8) -> Array[float]:
 	var centro := 0.6 + nv * 0.42
 	var p: Array[float] = []
 	var soma := 0.0
 	for g in range(1, 9):
 		var dist := g - centro
 		var peso := exp(-dist * dist / (1.1 if dist > 0 else 1.9))
-		if g > 2 + nv / 2 + 1:
+		if g > 2 + nv / 2 + 1 or g > teto:
 			peso = 0.0
 		p.append(peso)
 		soma += peso
@@ -102,10 +102,18 @@ const COMPOSTOS := {
 
 # ---------- LIGAS ----------
 const LIGAS := ["Bronze", "Prata", "Ouro", "Platina", "Diamante", "Mestre"]
-const LIGA_COR := [Color("d98a4e"), Color("c3cfe2"), Color("ffc93c"), Color("4fe0c8"), Color("6fb1ff"), Color("ff5c8a")]
+const LIGA_COR := [Color("e8843c"), Color("8fa3c4"), Color("ffc21a"), Color("17d4c2"), Color("4b8dff"), Color("ff4b8b")]
+const LIGA_INFO := [
+	{"titulo": "Piloto de Bairro", "lugar": "Kartódromo da Vila", "chefe": "Bigode", "fala": "Aqui na Vila quem manda é o bigode. Vai encarar?"},
+	{"titulo": "Promessa da Região", "lugar": "Autódromo Municipal", "chefe": "Zé Relâmpago", "fala": "Você piscou? Então já me perdeu de vista!"},
+	{"titulo": "Nome na Camisa", "lugar": "Circuito Nacional", "chefe": "Kira Sato", "fala": "Vi todas as suas corridas. Achei… fofo."},
+	{"titulo": "Titular Absoluto", "lugar": "Copa Continental", "chefe": "Dom Ferraz", "fala": "Eu não corro atrás. Eu corro na frente."},
+	{"titulo": "Estrela do Grid", "lugar": "Campeonato Mundial", "chefe": "O Conde", "fala": "Encantado. Prepare-se para perder com elegância."},
+	{"titulo": "Lenda Viva", "lugar": "Salão das Lendas", "chefe": "", "fala": ""},
+]
 const DIV := ["V", "IV", "III", "II", "I"]
 const PONTOS_DIV := 40
-const PONTOS_POS := [20, 14, 10, 7, 3, 0, -3, -6]
+const PONTOS_POS := [20, 14, 10, 6, 2, -2, -6, -10]
 const MOEDAS_POS := [140, 105, 80, 65, 50, 40, 32, 25]
 
 func liga_nome(n: int) -> String:
@@ -116,26 +124,54 @@ func liga_nome(n: int) -> String:
 func liga_idx(n: int) -> int:
 	return mini(n / 5, 5)
 
-## Força média dos rivais (na mesma escala da nota do carro).
+## O último degrau de cada liga (divisão I) só é vencido na Final, contra o chefe.
+func tem_final(n: int) -> bool:
+	return n < 25 and n % 5 == 4
+
+## Força média dos rivais (na mesma escala da nota do carro), por degrau.
+## Anda junto com o teto de peças da liga: ver peca_teto() e tests/economia.
+const FORCA := [4.0, 9.0, 15.0, 22.0, 30.0, 39.0]
 func forca_rivais(n: int) -> float:
-	return 3.0 + n * 1.55 + pow(n, 1.55) * 0.12
+	var t := n / 5
+	if t >= 5: return minf(68.0, FORCA[5] + (n - 25) * 1.5)
+	return lerpf(FORCA[t], FORCA[t + 1], (n % 5) / 5.0)
+
+## Maior grau que o sorteio entrega nesta liga; a fusão chega a um grau acima.
+func peca_teto(n: int) -> int:
+	return mini(3 + liga_idx(n), 8)
+func fusao_teto(n: int) -> int:
+	return GRAU_MAX if n >= 25 else peca_teto(n) + 1
+## O nível de sorteio também para no limite da liga.
+func sorteio_max(n: int) -> int:
+	return 3 + n
+
+## Prêmio ao chegar em cada degrau da carreira.
+func premio_liga(n: int) -> Dictionary:
+	var p := {"moedas": 100 + n * 25, "gemas": 8, "ficha": 0, "peca": 0}
+	if n % 5 == 0: p.gemas = 30; p.ficha = 1; p.peca = peca_teto(n)
+	elif n % 5 == 2: p.ficha = 1
+	elif n % 5 == 3: p.peca = peca_teto(n)
+	return p
 
 # ---------- PISTAS ----------
 ## pts: traçado visto de cima (metros). A largada é o primeiro ponto, rumo ao segundo.
 const PISTAS := [
-	{"id": "baia", "nome": "Baía Aurora", "tema": "costa", "bonus": "Vácuo mais forte", "efeito": "vacuo", "chuva": 0.35, "seed": 3, "relevo": 3.0,
+	{"id": "baia", "liga": 0, "nome": "Baía Aurora", "tema": "costa", "bonus": "Vácuo mais forte", "efeito": "vacuo", "chuva": 0.35, "seed": 3, "relevo": 3.0,
 		"pts": [[0,0],[80,0],[165,0],[235,18],[262,75],[225,120],[165,128],[150,170],[195,215],[175,268],[105,275],[62,225],[20,190],[-45,205],[-100,250],[-165,232],[-180,170],[-140,120],[-165,75],[-225,60],[-228,12],[-170,0],[-80,0]]},
-	{"id": "serra", "nome": "Serra Nublada", "tema": "serra", "bonus": "Curvas valem mais", "efeito": "curvas", "chuva": 0.5, "seed": 8, "relevo": 9.0,
+	{"id": "serra", "liga": 0, "nome": "Serra Nublada", "tema": "serra", "bonus": "Curvas valem mais", "efeito": "curvas", "chuva": 0.5, "seed": 8, "relevo": 9.0,
 		"pts": [[0,0],[85,0],[170,0],[230,-20],[245,-75],[200,-110],[140,-95],[85,-110],[90,-165],[150,-190],[205,-215],[190,-270],[120,-285],[50,-262],[0,-215],[-40,-160],[-95,-130],[-150,-165],[-205,-160],[-225,-100],[-215,-35],[-165,0],[-80,0]]},
-	{"id": "canion", "nome": "Cânion Rubro", "tema": "canion", "bonus": "Pneus gastam mais", "efeito": "gasto", "chuva": 0.08, "seed": 12, "relevo": 6.0,
+	{"id": "canion", "liga": 0, "nome": "Cânion Rubro", "tema": "canion", "bonus": "Pneus gastam mais", "efeito": "gasto", "chuva": 0.08, "seed": 12, "relevo": 6.0,
 		"pts": [[0,0],[90,0],[185,0],[265,8],[310,60],[290,120],[220,135],[150,120],[95,150],[120,205],[190,235],[180,290],[105,300],[20,275],[-50,235],[-75,175],[-130,150],[-205,165],[-250,120],[-245,45],[-185,3],[-90,0]]},
-	{"id": "neon", "nome": "Neo Paulista", "tema": "neon", "bonus": "Cartas ativas recarregam rápido", "efeito": "ativas", "chuva": 0.45, "seed": 21, "relevo": 1.0,
+	{"id": "neon", "liga": 5, "nome": "Neo Paulista", "tema": "neon", "bonus": "Cartas ativas recarregam rápido", "efeito": "ativas", "chuva": 0.45, "seed": 21, "relevo": 1.0,
 		"pts": [[0,0],[80,0],[160,0],[215,0],[238,28],[238,90],[215,118],[150,120],[125,145],[125,195],[100,222],[30,222],[-20,215],[-45,180],[-45,130],[-75,102],[-140,102],[-170,128],[-172,180],[-200,205],[-245,190],[-255,130],[-252,50],[-225,8],[-165,0],[-80,0]]},
-	{"id": "neve", "nome": "Lago de Gelo", "tema": "neve", "bonus": "Tração reduzida para todos", "efeito": "gelo", "chuva": 0.0, "seed": 33, "relevo": 5.0,
+	{"id": "neve", "liga": 10, "nome": "Lago de Gelo", "tema": "neve", "bonus": "Tração reduzida para todos", "efeito": "gelo", "chuva": 0.0, "seed": 33, "relevo": 5.0,
 		"pts": [[0,0],[85,0],[175,0],[240,-25],[255,-90],[215,-140],[230,-200],[200,-255],[130,-262],[90,-210],[95,-150],[55,-108],[0,-125],[-20,-185],[-65,-235],[-135,-240],[-180,-195],[-165,-135],[-195,-85],[-235,-45],[-215,-5],[-160,0],[-80,0]]},
-	{"id": "selva", "nome": "Trilha Esmeralda", "tema": "selva", "bonus": "Chuva quase certa", "efeito": "nada", "chuva": 0.85, "seed": 41, "relevo": 7.0,
+	{"id": "selva", "liga": 3, "nome": "Trilha Esmeralda", "tema": "selva", "bonus": "Chuva quase certa", "efeito": "nada", "chuva": 0.85, "seed": 41, "relevo": 7.0,
 		"pts": [[0,0],[90,0],[180,0],[250,22],[275,85],[240,140],[175,150],[110,130],[50,110],[5,140],[15,200],[70,235],[60,290],[-10,300],[-75,265],[-95,205],[-145,175],[-210,195],[-262,160],[-265,85],[-230,20],[-165,0],[-80,0]]},
 ]
+
+func pistas_abertas(n: int) -> Array:
+	return PISTAS.filter(func(p): return p.liga <= n)
 
 func pista(id: String) -> Dictionary:
 	for p in PISTAS:
@@ -143,20 +179,75 @@ func pista(id: String) -> Dictionary:
 			return p
 	return PISTAS[0]
 
-# ---------- PILOTOS ----------
+# ---------- PILOTOS CONTRATADOS ----------
+const PIL_RAR := ["Comum", "Raro", "Épico", "Lendário"]
+const PIL_COR := [Color("8fa3c4"), Color("2f9bff"), Color("a04bff"), Color("ffb01f")]
+const PIL_CHANCE := [62.0, 27.0, 9.0, 2.0]
+const PIL_CUSTO := 400
+const PIL_GARANTIA := 10          # a cada 10 sorteios sai um Épico ou melhor
+const ESTRELA_COPIAS := [2, 3, 5, 8]
+const ESTRELA_MOEDAS := [200, 600, 1500, 4000]
+## v = força da habilidade por estrela (1 a 5).
+const PILOTOS := {
+	"zero": {"nome": "Zero", "rar": 0, "hab": "equilibrio", "titulo": "Cabeça fria", "desc": "Todas as notas do carro +%d%%", "v": [2, 4, 6, 9, 12], "bio": "Aprendeu a guiar no colo do pai. Ganha 1 figurinha a cada degrau da carreira."},
+	"tita": {"nome": "Tita Moraes", "rar": 0, "hab": "largada", "titulo": "Pé de chumbo", "desc": "Largada %d%% mais forte", "v": [25, 35, 45, 60, 80], "bio": "Nunca viu um sinal amarelo na vida."},
+	"beto": {"nome": "Beto Graxa", "rar": 0, "hab": "borracha", "titulo": "Mão leve", "desc": "Pneus gastam %d%% menos", "v": [10, 14, 18, 23, 30], "bio": "Conversa com os pneus. Eles respondem."},
+	"duda": {"nome": "Duda Vento", "rar": 0, "hab": "vacuo", "titulo": "Sombra", "desc": "Vácuo %d%% mais forte", "v": [30, 45, 60, 80, 110], "bio": "Vive grudada no carro da frente."},
+	"yuki": {"nome": "Yuki Tanabe", "rar": 1, "hab": "curvas", "titulo": "Compasso", "desc": "Curvas %s%% mais rápidas", "v": [1.6, 2.2, 2.8, 3.6, 4.6], "bio": "Estudou arquitetura. Desenha curvas perfeitas."},
+	"marta": {"nome": "Marta Trovão", "rar": 1, "hab": "bateria", "titulo": "Alta tensão", "desc": "Modo Ataque gasta %d%% menos bateria", "v": [14, 19, 25, 32, 40], "bio": "Já deu choque num volante."},
+	"chico": {"nome": "Chico Chuva", "rar": 1, "hab": "chuva", "titulo": "Peixe na água", "desc": "Aderência na chuva +%d%%", "v": [7, 9, 11, 14, 17], "bio": "Torce para o céu fechar."},
+	"lola": {"nome": "Lola Radical", "rar": 1, "hab": "toque", "titulo": "Dedo no gatilho", "desc": "Carta tocada na hora rende +%d%% além do bônus", "v": [15, 22, 30, 40, 55], "bio": "Só aceita música no volume máximo."},
+	"dante": {"nome": "Dante Ferro", "rar": 2, "hab": "casca", "titulo": "Casca grossa", "desc": "Golpes duram %d%% menos e dão impulso no fim", "v": [25, 32, 40, 48, 60], "bio": "Três capotagens. Zero reclamações."},
+	"nara": {"nome": "Nara Cobra", "rar": 2, "hab": "cobra", "titulo": "Bote certeiro", "desc": "Larga com a carta Foguete (%s)", "v": [0, 1, 1, 2, 3], "bio": "Paciência, paciência… e bote."},
+	"iris": {"nome": "Doutora Íris", "rar": 2, "hab": "sabia", "titulo": "Plano B", "desc": "+%d troca(s) de cartas e mais cartas raras", "v": [1, 1, 2, 2, 3], "bio": "Engenheira aposentada. Aposentada, até parece."},
+	"aurora": {"nome": "Aurora Voss", "rar": 3, "hab": "duas", "titulo": "Mangas cheias", "desc": "Larga com 2 cartas (%s)", "v": [0, 1, 1, 2, 3], "bio": "Ninguém sabe de onde veio. Todos sabem aonde vai."},
+	"otto": {"nome": "Rei Otto", "rar": 3, "hab": "tempo", "titulo": "Eu mando no tempo", "desc": "+1 Rebobinar, que volta com impulso de %d%%", "v": [12, 15, 18, 22, 28], "bio": "A coroa é de plástico. O talento, não."},
+	"fantasma": {"nome": "Fantasma", "rar": 3, "hab": "embalo", "titulo": "Sumiu", "desc": "Cada ultrapassagem dá impulso de %d%%", "v": [7, 9, 11, 13, 16], "bio": "Nunca tirou o capacete. Nem para dormir."},
+}
+## Ritmo: bônus geral na nota do carro. Pequeno de propósito: decisão vale mais que elenco.
+func pil_ritmo(id: String, estrelas: int) -> float:
+	return PILOTOS[id].rar * 1.5 + (estrelas - 1) * 1.5
+func pil_desc(id: String, estrelas: int) -> String:
+	var p: Dictionary = PILOTOS[id]; var v = p.v[estrelas - 1]
+	if p.hab in ["cobra", "duas"]: return p.desc % RARIDADE[v]
+	if p.hab == "curvas": return p.desc % str(v).replace(".", ",")
+	return p.desc % v
+
+# ---------- EQUIPES ----------
+const CONTRATO := 8                # corridas por contrato
+## Cada liga abre duas: uma paga mais fixo, a outra paga mais por resultado.
+const EQUIPES := {
+	"pai": {"nome": "Garagem do Pai", "liga": 0, "sal": 0, "meta": 0, "bonus": 0, "perk": "", "c1": Color("ff4b4b"), "c2": Color("fff6e6"), "c3": Color("c8ff2e"), "sig": "0", "lema": "Salário não tem. Tem almoço e carinho."},
+	"posto": {"nome": "Posto Avenida", "liga": 2, "sal": 20, "meta": 6, "bonus": 15, "perk": "box", "c1": Color("1faa59"), "c2": Color("ffe14d"), "c3": Color("fff6e6"), "sig": "PA", "lema": "Completa e corre!"},
+	"padaria": {"nome": "Padaria Estrela", "liga": 2, "sal": 8, "meta": 3, "bonus": 45, "perk": "largada", "c1": Color("ff8a1f"), "c2": Color("5a2a16"), "c3": Color("ffe9c2"), "sig": "PE", "lema": "Sai quentinho da largada."},
+	"radio": {"nome": "Rádio Maré", "liga": 5, "sal": 35, "meta": 5, "bonus": 20, "perk": "bateria", "c1": Color("17c9b8"), "c2": Color("241640"), "c3": Color("ff4b8b"), "sig": "RM", "lema": "Sintonize na frente."},
+	"turbina": {"nome": "Oficina Turbina", "liga": 5, "sal": 15, "meta": 2, "bonus": 90, "perk": "troca", "c1": Color("6b3bff"), "c2": Color("c8ff2e"), "c3": Color("ffffff"), "sig": "OT", "lema": "Se não fez barulho, não é nosso."},
+	"cafe": {"nome": "Café Serrano", "liga": 10, "sal": 55, "meta": 5, "bonus": 30, "perk": "blindagem", "c1": Color("6b3a1a"), "c2": Color("ffe0b0"), "c3": Color("ff4b4b"), "sig": "CS", "lema": "Forte, encorpado e na pole."},
+	"volt": {"nome": "Volt Energia", "liga": 10, "sal": 25, "meta": 2, "bonus": 130, "perk": "sorte", "c1": Color("ffe14d"), "c2": Color("1a0f2e"), "c3": Color("2f9bff"), "sig": "VE", "lema": "Quem dorme, larga em último."},
+	"carmim": {"nome": "Escuderia Carmim", "liga": 15, "sal": 85, "meta": 4, "bonus": 45, "perk": "box", "c1": Color("c8102e"), "c2": Color("ffc21a"), "c3": Color("1a0f2e"), "sig": "EC", "lema": "Tradição desde ontem."},
+	"kobalt": {"nome": "Kobalt GP", "liga": 15, "sal": 40, "meta": 2, "bonus": 190, "perk": "rebobina", "c1": Color("1f4fff"), "c2": Color("f4f0ff"), "c3": Color("ff8a1f"), "sig": "KG", "lema": "O segundo é o primeiro que perdeu."},
+	"aurum": {"nome": "Casa Aurum", "liga": 20, "sal": 130, "meta": 3, "bonus": 80, "perk": "patrocinio", "c1": Color("1a0f2e"), "c2": Color("ffc21a"), "c3": Color("ffffff"), "sig": "CA", "lema": "Discretos como um troféu."},
+	"nexo": {"nome": "Nexo Zero", "liga": 20, "sal": 60, "meta": 1, "bonus": 380, "perk": "bateria", "c1": Color("f4f0ff"), "c2": Color("ff4b8b"), "c3": Color("17d4c2"), "sig": "NZ", "lema": "Só existe um lugar."},
+}
+
+# ---------- RIVAIS ----------
+func rival(nome: String) -> Dictionary:
+	for r in RIVAIS:
+		if r.nome == nome: return r
+	return {}
 const RIVAIS := [
-	{"nome": "V. Fagundes", "cor": Color("2f6bff"), "cor2": Color("ffffff"), "estilo": "agressivo"},
-	{"nome": "Kira Sato", "cor": Color("ff4fa0"), "cor2": Color("20242f"), "estilo": "tecnico"},
-	{"nome": "Dom Ferraz", "cor": Color("ffb400"), "cor2": Color("1b1e28"), "estilo": "agressivo"},
-	{"nome": "L. Petrov", "cor": Color("e9edf5"), "cor2": Color("e0263a"), "estilo": "frio"},
-	{"nome": "Maré Alta", "cor": Color("18c7c0"), "cor2": Color("0f2036"), "estilo": "tecnico"},
-	{"nome": "Bigode", "cor": Color("6b4a2f"), "cor2": Color("ffd27a"), "estilo": "frio"},
-	{"nome": "N. Okafor", "cor": Color("28a745"), "cor2": Color("f5f5f5"), "estilo": "tecnico"},
-	{"nome": "Zé Relâmpago", "cor": Color("8a3ffc"), "cor2": Color("e6ff3a"), "estilo": "agressivo"},
-	{"nome": "A. Lindqvist", "cor": Color("76c7ff"), "cor2": Color("ffd400"), "estilo": "frio"},
-	{"nome": "Rocha 77", "cor": Color("5c6475"), "cor2": Color("ff6a2b"), "estilo": "agressivo"},
-	{"nome": "Nina Braga", "cor": Color("ff7a3d"), "cor2": Color("203a7a"), "estilo": "tecnico"},
-	{"nome": "O Conde", "cor": Color("15171f"), "cor2": Color("c9a45c"), "estilo": "frio"},
+	{"nome": "V. Fagundes", "foto": "fagundes", "cor": Color("2f6bff"), "cor2": Color("ffffff"), "estilo": "agressivo"},
+	{"nome": "Kira Sato", "foto": "kira", "cor": Color("ff4fa0"), "cor2": Color("20242f"), "estilo": "tecnico"},
+	{"nome": "Dom Ferraz", "foto": "ferraz", "cor": Color("ffb400"), "cor2": Color("1b1e28"), "estilo": "agressivo"},
+	{"nome": "L. Petrov", "foto": "petrov", "cor": Color("e9edf5"), "cor2": Color("e0263a"), "estilo": "frio"},
+	{"nome": "Maré Alta", "foto": "mare", "cor": Color("18c7c0"), "cor2": Color("0f2036"), "estilo": "tecnico"},
+	{"nome": "Bigode", "foto": "bigode", "cor": Color("6b4a2f"), "cor2": Color("ffd27a"), "estilo": "frio"},
+	{"nome": "N. Okafor", "foto": "okafor", "cor": Color("28a745"), "cor2": Color("f5f5f5"), "estilo": "tecnico"},
+	{"nome": "Zé Relâmpago", "foto": "ze", "cor": Color("8a3ffc"), "cor2": Color("e6ff3a"), "estilo": "agressivo"},
+	{"nome": "A. Lindqvist", "foto": "lindqvist", "cor": Color("76c7ff"), "cor2": Color("ffd400"), "estilo": "frio"},
+	{"nome": "Rocha 77", "foto": "rocha", "cor": Color("5c6475"), "cor2": Color("ff6a2b"), "estilo": "agressivo"},
+	{"nome": "Nina Braga", "foto": "nina", "cor": Color("ff7a3d"), "cor2": Color("203a7a"), "estilo": "tecnico"},
+	{"nome": "O Conde", "foto": "conde", "cor": Color("15171f"), "cor2": Color("c9a45c"), "estilo": "frio"},
 ]
 
 # ---------- PINTURAS ----------
@@ -171,6 +262,10 @@ const PINTURAS := [
 	{"id": "aurora", "nome": "Aurora", "c1": Color("5b2bff"), "c2": Color("19f0b5"), "c3": Color("ffe34d"), "padrao": 3, "gemas": 300},
 	{"id": "ouro", "nome": "Campeão", "c1": Color("ffc23a"), "c2": Color("ffffff"), "c3": Color("1a1a22"), "padrao": 5, "gemas": 600},
 ]
+
+func pintura_equipe(eq: String) -> Dictionary:
+	var e: Dictionary = EQUIPES[eq]
+	return {"id": "equipe", "nome": "Da equipe", "c1": e.c1, "c2": e.c2, "c3": e.c3, "padrao": 1, "gemas": 0}
 
 func pintura(id: String) -> Dictionary:
 	for p in PINTURAS:

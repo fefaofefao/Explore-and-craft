@@ -11,26 +11,26 @@ const ANCORA := {"motor": Vector3(0, 1.05, .7), "asa_t": Vector3(.55, 1.05, 2.05
 
 func _ready() -> void:
 	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR; env.background_color = Color("0a1024")
+	env.background_mode = Environment.BG_COLOR; env.background_color = Color("12a99c")
 	var sk := Sky.new(); var sm := ProceduralSkyMaterial.new()
-	sm.sky_top_color = Color("dfe8ff"); sm.sky_horizon_color = Color("2a3f78"); sm.ground_bottom_color = Color("060912"); sm.ground_horizon_color = Color("1b2a55"); sm.sky_curve = .5
+	sm.sky_top_color = Color("dfe8ff"); sm.sky_horizon_color = Color("17d4c2"); sm.ground_bottom_color = Color("0a5a58"); sm.ground_horizon_color = Color("0f8f88"); sm.sky_curve = .5
 	sk.sky_material = sm; env.sky = sk; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color("a9bcf0"); env.ambient_light_energy = .45
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC; env.tonemap_white = 2.2; env.tonemap_exposure = .85; env.adjustment_enabled = true; env.adjustment_contrast = 1.08; env.adjustment_saturation = 1.1; env.glow_enabled = Jogo.d.qualidade > 0; env.glow_intensity = .6; env.glow_hdr_threshold = 1.0
-	env.fog_enabled = true; env.fog_light_color = Color("0a1024"); env.fog_density = .022
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color("ffffff"); env.ambient_light_energy = .42
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC; env.tonemap_white = 2.2; env.tonemap_exposure = .72; env.adjustment_enabled = true; env.adjustment_contrast = 1.08; env.adjustment_saturation = 1.1; env.glow_enabled = false; env.glow_intensity = .6; env.glow_hdr_threshold = 1.0
+	env.fog_enabled = true; env.fog_light_color = Color("12a99c"); env.fog_density = .010
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
-	var l := DirectionalLight3D.new(); l.rotation_degrees = Vector3(-58, 35, 0); l.light_energy = 1.0; l.shadow_enabled = true; l.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; l.directional_shadow_max_distance = 25; add_child(l)
-	var l2 := OmniLight3D.new(); l2.position = Vector3(-5, 2.5, 4); l2.light_color = Color("5fd8ff"); l2.light_energy = 2.2; l2.omni_range = 14; add_child(l2)
-	var l3 := OmniLight3D.new(); l3.position = Vector3(5, 2, -3); l3.light_color = Color("d8ff3e"); l3.light_energy = 1.6; l3.omni_range = 12; add_child(l3)
-	var vc := StandardMaterial3D.new(); vc.vertex_color_use_as_albedo = true; vc.vertex_color_is_srgb = true; vc.roughness = .35; vc.metallic = .3
+	var l := DirectionalLight3D.new(); l.rotation_degrees = Vector3(-58, 35, 0); l.light_energy = .8; l.shadow_enabled = true; l.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; l.directional_shadow_max_distance = 25; add_child(l)
+	var l2 := OmniLight3D.new(); l2.position = Vector3(-5, 2.5, 4); l2.light_color = Color("ff8fc0"); l2.light_energy = .6; l2.omni_range = 14; add_child(l2)
+	var l3 := OmniLight3D.new(); l3.position = Vector3(5, 2, -3); l3.light_color = Color("d8ff3e"); l3.light_energy = .4; l3.omni_range = 12; add_child(l3)
+	var vc := StandardMaterial3D.new(); vc.vertex_color_use_as_albedo = true; vc.vertex_color_is_srgb = true; vc.roughness = 1.0; vc.metallic = 0.0; vc.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON; vc.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	var g := Malha.new()
-	g.pinta(Color("0d1328")); g.caixa(Vector3(0, -.3, 0), Vector3(60, .1, 60))
-	g.pinta(Color("18224a")); g.cone(Vector3(0, -.25, 0), Vector3(0, -.04, 0), 4.3, 4.1, 64, true)
-	g.pinta(Color("111a38")); g.cone(Vector3(0, -.04, 0), Vector3(0, -.01, 0), 3.8, 3.8, 64, true)
+	g.pinta(Color("0a6f6c")); g.caixa(Vector3(0, -.3, 0), Vector3(60, .1, 60))
+	g.pinta(Color("1a0f2e")); g.cone(Vector3(0, -.25, 0), Vector3(0, -.04, 0), 4.3, 4.1, 64, true)
+	g.pinta(Color("e6d6c0")); g.cone(Vector3(0, -.04, 0), Vector3(0, -.01, 0), 3.8, 3.8, 64, true)
 	# paredes com painéis
 	for k in 24:
 		var a := TAU * k / 24.0; var q := Vector3(cos(a), 0, sin(a)) * 13.0
-		g.pinta(Color("1a2448") if k % 2 else Color("151d3c")); g.caixa(q + Vector3.UP * 4, Vector3(3.3, 9, .4), Basis.looking_at(-q.normalized(), Vector3.UP))
+		g.pinta(Color("0f9f94") if k % 2 else Color("0c8c84")); g.caixa(q + Vector3.UP * 4, Vector3(3.3, 9, .4), Basis.looking_at(-q.normalized(), Vector3.UP))
 	# bancadas, pneus empilhados e caixas de ferramenta
 	for k in 8:
 		var a := TAU * (k + .5) / 8.0; var q := Vector3(cos(a), 0, sin(a)) * 10.2; var b := Basis.looking_at(-q.normalized(), Vector3.UP)
@@ -51,10 +51,10 @@ func _ready() -> void:
 		var a := TAU * k / 24.0; var q := Vector3(cos(a), 0, sin(a)) * 12.7
 		if k % 3 == 0: lu.caixa(q + Vector3.UP * 3.4, Vector3(.12, 6.5, .1), Basis.looking_at(-q.normalized(), Vector3.UP))
 		lu.caixa(q + Vector3.UP * 6.9, Vector3(3.2, .10, .1), Basis.looking_at(-q.normalized(), Vector3.UP))
-	var ml := StandardMaterial3D.new(); ml.albedo_color = Color("45d9ff"); ml.emission_enabled = true; ml.emission = Color("35b8ff"); ml.emission_energy_multiplier = 1.8
+	var ml := StandardMaterial3D.new(); ml.albedo_color = Color("c8ff2e"); ml.emission_enabled = true; ml.emission = Color("c8ff2e"); ml.emission_energy_multiplier = .5
 	add_child(lu.no(ml, false))
 	base = Node3D.new(); add_child(base)
-	carro = Carro3D.new(); base.add_child(carro); carro.do_jogador(); carro.mat.set_shader_parameter("realce", .35); carro.pneu(Color("f3f5fa"))
+	carro = Carro3D.new(); base.add_child(carro); carro.do_jogador(); carro.mat.set_shader_parameter("realce", .1); carro.pneu(Color("f3f5fa"))
 	cam = Camera3D.new(); cam.fov = 62; add_child(cam); cam.position = Vector3(0, 4.2, 10.6); cam.look_at(Vector3(0, -2.75, 0)); cam.make_current()
 
 func _process(dt: float) -> void:

@@ -69,6 +69,15 @@ salva('moeda', C(64, 66, 54, '#9a5b00') + C(64, 62, 54, 'url(#a)') + C(64, 62, 4
 salva('gema', P('M34 20H94L120 52L64 116L8 52Z', 'url(#a)') + P('M34 20L46 52H8Z', '#8df3ff') + P('M94 20L82 52H120Z', '#3fbcff') + P('M46 52H82L64 20Z', '#e8fdff') + P('M46 52H82L64 116Z', 'url(#b)') + P('M34 20H64L46 52Z', '#b9f8ff') + P('M64 20H94L82 52Z', '#79dcff'),
       grad('a', '#31c9ff', '#1462e8') + grad('b', '#5fdcff', '#2a86ff'))
 
+salva('piloto', '<path fill-rule="evenodd" fill="#fff" d="M64 12C32 12 14 36 14 66V88C14 106 26 114 44 114H92C106 114 114 104 114 90V66C114 36 96 12 64 12ZM46 52H112V78H58C48 78 42 72 42 64C42 56 44 52 46 52Z"/>')
+salva('rota', T('M30 108C30 84 98 92 98 68C98 46 40 58 40 34', 13) + C(30, 108, 12) + P('M40 4C26 4 18 14 18 25C18 38 40 54 40 54C40 54 62 38 62 25C62 14 54 4 40 4Z'))
+salva('bandeira', T('M24 14V116', 10) + R(28, 18, 84, 62, 4) + ''.join(R(28 + x * 21, 18 + y * 20.6, 21, 20.6, 0, '#1a0f2e') for x in range(4) for y in range(3) if (x + y) % 2))
+salva('video', '<path fill-rule="evenodd" fill="#fff" d="M22 24H106A12 12 0 0 1 118 36V92A12 12 0 0 1 106 104H22A12 12 0 0 1 10 92V36A12 12 0 0 1 22 24ZM52 42V86L88 64Z"/>')
+O_ = 'stroke="#1a0f2e" stroke-width="9" stroke-linejoin="round"'
+salva('moeda', C(64, 64, 55, '#ffc21a', O_) + C(64, 64, 36, '#ffe68a', 'stroke="#d18400" stroke-width="7"') + '<path fill-rule="evenodd" fill="#1a0f2e" transform="rotate(14 64 64)" d="M64 40C52 40 49 50 49 64C49 78 52 88 64 88C76 88 79 78 79 64C79 50 76 40 64 40ZM64 51C67 51 68 56 68 64C68 72 67 77 64 77C61 77 60 72 60 64C60 56 61 51 64 51Z"/>')
+salva('gema', P('M34 18H94L120 52L64 114L8 52Z', '#17d4c2', O_) + P('M40 25H88L80 50H48Z', '#c9fff5') + P('M48 53H80L64 100Z', '#7df0e4') + T('M15 52H113', 5, '#1a0f2e'))
+salva('ficha', '<g transform="rotate(-14 64 64)">' + P('M10 34H118V54A11 11 0 0 0 118 76V96H10V76A11 11 0 0 0 10 54Z', '#ff4b8b', O_) + T('M88 40V92', 5, '#1a0f2e', 'stroke-dasharray="7 11"') + P(pol(50, 66, 22, 5, -90, 10), '#fff6e6') + '</g>')
+
 # --- cartas (coloridas) ---
 esc = 'opacity=".35"'
 salva('c_curvas', T('M20 112C20 58 48 38 108 36', 30, '#2b3350') + T('M20 112C20 58 48 38 108 36', 24, '#4a5578') + T('M4 108C4 44 38 20 108 18', 9, '#fff') + T('M4 108C4 44 38 20 108 18', 9, '#ff4b4b', 'stroke-dasharray="12 16"') + T('M30 104C32 72 52 54 88 52', 9, '#d8ff3e') + P('M82 34L112 52L82 72Z', '#d8ff3e'))

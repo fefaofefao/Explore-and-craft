@@ -50,7 +50,7 @@ func _troca_fundo(n: Node3D) -> void:
 func mostrar(n: String) -> void:
 	if _ocupado: return
 	_ocupado = true
-	var grupo := {"inicio": "pista", "loja": "", "passe": "", "garagem": "oficina"}
+	var grupo := {"inicio": "pista", "loja": "", "passe": "", "pilotos": "", "carreira": "", "garagem": "oficina"}
 	var troca3d: bool = grupo[n] != "" and (fundo == null or fundo.get_meta("g", "") != grupo[n])
 	if troca3d: await _escurece(1.0, .15 if fundo else 0.0); await get_tree().process_frame
 	_limpa()
@@ -64,10 +64,22 @@ func mostrar(n: String) -> void:
 		"garagem": tela = Telas.Garagem.new(self)
 		"loja": tela = Telas.Loja.new(self)
 		"passe": tela = Telas.Passe.new(self)
+		"pilotos": tela = Carreira.Pilotos.new(self)
+		"carreira": tela = Carreira.new(self)
 	ui.add_child(tela); ui.move_child(tela, 0)
 	Som.motor(0, 0); Som.chuva(0); Som.musica("menu")
 	_ocupado = false
 	if veu.color.a > 0: _escurece(0.0, .3)
+	if n == "inicio" and not "inicio" in Jogo.d.visto and not Jogo.sem_salvar: _abertura()
+
+## Primeira vez: o pai apresenta o carro e a carreira.
+func _abertura() -> void:
+	Jogo.d.visto.append("inicio"); Jogo.salvar()
+	if Jogo.d.corridas > 0:
+		popup(Carreira.Dialogo.new([["pai", "SEU PAI", "Pintei tudo de novo enquanto você corria! Agora tem pilotos para contratar e equipes de olho em você."], ["livia", "LÍVIA", "E olha a tela Carreira: dá para ver cada degrau, cada prêmio e cada chefe até o topo."]])); return
+	popup(Carreira.Dialogo.new([["pai", "SEU PAI", "Esse carro era meu. Hoje ele é seu. Eu cuido do motor, você cuida do resto."],
+		["livia", "LÍVIA", "Oi! Sou a Lívia, sua engenheira. O carro anda sozinho. Você decide a estratégia: cartas, pneus, ataque e box."],
+		["pai", "SEU PAI", "Salário eu não posso pagar… mas se você for bem, logo uma equipe de verdade vai ligar. Vamos nessa?"]]))
 
 func _fundo_pista() -> void:
 	var def: Dictionary = Dados.pista(ultima_pista) if ultima_pista != "" else Dados.PISTAS[randi() % 6]
@@ -93,14 +105,14 @@ func _process(dt: float) -> void:
 	if _cam_ini and is_instance_valid(_cam_ini): _gira_camera()
 
 func tela_mudou() -> void:
-	if tela is Telas.Garagem: tela.mudou()
+	if tela is Telas.Garagem or tela is Carreira.Pilotos: tela.mudou()
 	elif nome_tela == "inicio": mostrar("inicio")
 
 func popup(j: Control) -> void: janelas.add_child(j)
 
 func toast(t: String, cor := UI.TXT) -> void:
 	for c in _toasts.get_children(): c.queue_free()
-	var e := UI.est(Color("0b1020f0"), Color("0b1020f0"), 12, cor, 2); e.chanfro = 14; var p := UI.painel(e, 22, 12); p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var e := UI.est(UI.TINTA, UI.TINTA, 14, cor, 3); var p := UI.painel(e, 22, 10); p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(UI.rot(t, 27, cor, UI.F_FOR)); _toasts.add_child(p); UI.pop.call_deferred(p)
 	var tw := p.create_tween(); tw.tween_interval(1.7); tw.tween_property(p, "modulate:a", 0.0, .3); tw.tween_callback(p.queue_free)
 
@@ -114,6 +126,7 @@ func gratis(t: String) -> void:
 
 func preparar() -> void:
 	if janelas.get_child_count() > 0: return
+	if Jogo.d.proposta: popup(Carreira.Propostas.new(self, func(): (func(): popup(Telas.Preparar.new(self))).call_deferred())); return
 	popup(Telas.Preparar.new(self))
 
 func correr(sim: Corrida) -> void:
@@ -138,6 +151,6 @@ func _ir_para(n: String) -> void:
 func _notification(q: int) -> void:
 	if q == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if janelas and janelas.get_child_count() > 0: janelas.get_child(-1).queue_free()
-		elif nome_tela in ["garagem", "loja", "passe"]: mostrar("inicio")
+		elif nome_tela in ["garagem", "loja", "passe", "pilotos", "carreira"]: mostrar("inicio")
 		elif nome_tela == "inicio": Jogo.salvar(); get_tree().quit()
 		elif nome_tela == "corrida": toast("Termine a corrida para sair", UI.TXT2)
