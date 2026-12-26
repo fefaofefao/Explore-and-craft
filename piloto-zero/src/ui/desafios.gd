@@ -223,8 +223,8 @@ class FichaRival extends Telas.Janela:
 ## Gazeta do Grid: a semana do jogador contada como primeira página.
 class Jornal extends Control:
 	const SEPIA := Color("f3e6c8"); const TINTA_J := Color("2a1c33")
-	var m
-	func _init(main) -> void: m = main; set_anchors_preset(PRESET_FULL_RECT)
+	var m; var ed := -1   # ed >= 0: edição antiga, da coleção
+	func _init(main, e := -1) -> void: m = main; ed = e; set_anchors_preset(PRESET_FULL_RECT)
 	## [manchete, linha fina], do fato mais forte para o mais comum
 	static func manchete(j: Dictionary, nome: String) -> Array:
 		var n: String = nome.to_upper(); var lg := Dados.liga_idx(int(j.liga1))
@@ -240,7 +240,7 @@ class Jornal extends Control:
 		for r in ns: for i in 2: var s: int = int(j.riv[r][i]) - int(j.riv[r][1 - i]); if s > b[i]: b[i] = s; a[i] = r
 		return a
 	func _ready() -> void:
-		var j: Dictionary = Jogo.d.jornal; var f := ColorRect.new(); f.color = Color(.10, .06, .18, .86); f.set_anchors_preset(PRESET_FULL_RECT); add_child(f)
+		var j: Dictionary = Jogo.d.jornal if ed < 0 else Jogo.d.gazetas[ed]; var f := ColorRect.new(); f.color = Color(.10, .06, .18, .86); f.set_anchors_preset(PRESET_FULL_RECT); add_child(f)
 		var p := UI.painel(UI.papel(SEPIA, 6, 10), 28, 24); p.set_anchors_preset(PRESET_HCENTER_WIDE); p.anchor_top = .5; p.anchor_bottom = .5; p.offset_left = 26; p.offset_right = -32; p.grow_vertical = GROW_DIRECTION_BOTH; add_child(p); var v := UI.vb(12); p.add_child(v)
 		v.add_child(UI.rot("GAZETA DO GRID", 62, TINTA_J, UI.F_GRA, 1)); _fio(v, 5)
 		var hd := UI.hb(8); v.add_child(hd); hd.add_child(UI.rot("Edição nº %d" % (int(j.k) % 1000), 20, TINTA_J, UI.F_TXT)); hd.add_child(UI.mola()); hd.add_child(UI.rot("Fofoca, graxa e velocidade", 20, TINTA_J, UI.F_TXT)); hd.add_child(UI.mola()); hd.add_child(UI.rot("Grátis", 20, TINTA_J, UI.F_TXT)); _fio(v, 2)
@@ -260,10 +260,15 @@ class Jornal extends Control:
 			var h := UI.hb(10); h.size_flags_horizontal = SIZE_EXPAND_FILL; hr.add_child(h); h.add_child(UI.quadro(Dados.rival(rv[i]).foto, Dados.rival(rv[i]).cor, 92, 10)); var x := UI.vb(-4); x.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(x)
 			x.add_child(UI.rot(["FREGUÊS DA SEMANA", "PEDRA NO SAPATO"][i], 19, Color("168a45") if i == 0 else Color("c02438"), UI.F_FOR)); x.add_child(UI.rot(rv[i], 28, TINTA_J, UI.F_GRA)); var t: Array = j.riv[rv[i]]; x.add_child(UI.rot("%d × %d para %s" % [t[i], t[1 - i], "você" if i == 0 else "o rival"], 21, TINTA_J, UI.F_TXT))
 		var b := UI.botao("LER E GUARDAR   +%d" % Jogo.JORNAL_GEMAS, "lima", func(): Jogo.ler_jornal(); Som.toca("moeda"); queue_free(), "gema", 32, 92); v.add_child(b)
+		if ed >= 0:
+			b.queue_free(); var hb := UI.hb(10); v.add_child(hb); var tr := func(k: int): m.popup(Desafios.Jornal.new(m, k)); queue_free()
+			var ba := UI.botao("Anterior", "escuro", tr.bind(ed + 1), "", 27, 84); ba.disabled = ed + 1 >= Jogo.d.gazetas.size()
+			var bp := UI.botao("Seguinte", "escuro", tr.bind(ed - 1), "", 27, 84); bp.disabled = ed == 0
+			for q in [ba, UI.botao("Fechar", "lima", queue_free, "", 27, 84), bp]: q.size_flags_horizontal = SIZE_EXPAND_FILL; hb.add_child(q); if q.disabled: q.modulate.a = .4
 		Som.toca("jornal"); p.resized.connect(func(): p.pivot_offset = p.size * .5); p.scale = Vector2(.1, .1); p.rotation = -TAU * 1.5
 		var tw := p.create_tween().set_parallel(); tw.tween_property(p, "scale", Vector2.ONE, .6).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD); tw.tween_property(p, "rotation", -.012, .6).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 	func _fio(v: Control, h: float) -> void: var c := ColorRect.new(); c.color = TINTA_J; c.custom_minimum_size.y = h; c.mouse_filter = MOUSE_FILTER_IGNORE; v.add_child(c)
-	func _exit_tree() -> void: if not Jogo.d.jornal.is_empty(): Jogo.ler_jornal()   # fechado pelo botão voltar: também conta como lido
+	func _exit_tree() -> void: if ed < 0 and not Jogo.d.jornal.is_empty(): Jogo.ler_jornal()   # fechado pelo botão voltar: também conta como lido
 ## Medalha de duelo: bronze, prata ou ouro, com fita.
 class Fita extends Control:
 	var i: int; var on: bool

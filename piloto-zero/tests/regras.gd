@@ -54,12 +54,20 @@ func _ready() -> void:
 	ok("lance guardado", c.lance.get("pos", 0) == 4 and c.lance.nome == alvo_o.nome and c.lance.q[0].t < c.lance.t - 1.0 and c.lance.q[-1].t >= c.lance.t + 1.4)
 	c.eu.colocacao = 7; c._gravar_lance(alvo_o); ok("lance pior não troca", c._lance.is_empty()); c.eu.colocacao = 2; c._gravar_lance(alvo_o); for i in 20: c.tempo += .1; c._fotografar()
 	ok("lance melhor troca", c.lance.pos == 2); var fo: Dictionary = c.fotos[0]; fo = fo.duplicate(); fo.tempo = c.lance.t - 1.0; c.restaurar(fo); ok("lance rebobinado some", c.lance.is_empty() and c.trilha.is_empty())
+	# volta recorde: parciais, diferença ao vivo e volta desfeita pelo Rebobinar
+	c = nova("baia"); c.usa_radio = false; c.auto = true; c.largar(.5); var vf := {}
+	while c.eu.s < c.pista.L * 1.6 and c.tempo < 200.0:
+		c.passo(1 / 60.0); if not c.oferta.is_empty(): c.escolher(0)
+		if vf.is_empty() and c.eu.s > c.pista.L * .9: vf = c.fotos[-1]
+	var sobe := true; for i in range(1, 40): if c.parc_melhor[i] <= c.parc_melhor[i - 1]: sobe = false
+	ok("40 parciais em ordem", c.parc_melhor.size() == 40 and sobe and c.parc_melhor[39] < c.melhor_volta); ok("diferença ao vivo na volta 2", c.delta < 60.0 and absf(c.delta - (c.parc[c._pi] - c.parc_melhor[c._pi])) < .001)
+	c.restaurar(vf); ok("volta rebobinada não vale", c.melhor_volta < 0.0 and c.volta_alvo < 0.0 and c.delta == INF)
 	# jornal da semana
 	Jogo.d.semana = {}; Jogo.d.jornal = {}; Jogo.dia_teste = "2026-12-21"; var na: String = Jogo.d.nome; Jogo.d.liga = 2; Jogo.d.pontos = 0
 	termina(nova("baia"), 1); termina(nova("baia"), 2); Jogo.dia_teste = "2026-12-27"; termina(nova("neon"), 6); ok("semana vai de segunda a domingo", Jogo.d.semana.n == 3 and Jogo.d.semana.v == 1 and Jogo.d.semana.p == 2 and Jogo.d.semana.pis == {"baia": 2, "neon": 1} and Jogo.d.semana.moedas > 0 and Jogo.d.jornal.is_empty())
 	Jogo.dia_teste = "2026-12-28"; Jogo.virar_semana(); ok("segunda sai o jornal", Jogo.d.jornal.n == 3 and Jogo.d.semana.n == 0 and Desafios.Jornal.manchete(Jogo.d.jornal, na).size() == 2)
 	var js = JSON.parse_string(JSON.stringify(Jogo.d.jornal)); ok("jornal lido do arquivo", Desafios.Jornal.manchete(js, na) == Desafios.Jornal.manchete(Jogo.d.jornal, na) and Desafios.Jornal.rivais(js) == Desafios.Jornal.rivais(Jogo.d.jornal))
-	var gj: int = Jogo.d.gemas; Jogo.ler_jornal(); Jogo.ler_jornal(); ok("jornal paga uma vez", Jogo.d.gemas == gj + Jogo.JORNAL_GEMAS); termina(nova("baia"), 1); Jogo.dia_teste = "2027-01-04"; Jogo.virar_semana(); ok("menos de 3 corridas: sem jornal", Jogo.d.jornal.is_empty()); Jogo.dia_teste = ""
+	var gj: int = Jogo.d.gemas; Jogo.ler_jornal(); Jogo.ler_jornal(); ok("edição vai para a coleção", Jogo.d.gazetas.size() == 1); ok("jornal paga uma vez", Jogo.d.gemas == gj + Jogo.JORNAL_GEMAS); termina(nova("baia"), 1); Jogo.dia_teste = "2027-01-04"; Jogo.virar_semana(); ok("menos de 3 corridas: sem jornal", Jogo.d.jornal.is_empty()); Jogo.dia_teste = ""
 	# ida e volta pelo arquivo (números viram decimais no JSON)
 	Jogo.d.titulo = "box"; Jogo.d.pistas = {"baia": 7}; var j = JSON.parse_string(JSON.stringify(Jogo.d)); Jogo.d = Jogo.novo(); for k in j: Jogo.d[k] = Jogo._tipo(Jogo.d.get(k), j[k])
 	for k in Jogo.d.pistas: Jogo.d.pistas[k] = int(Jogo.d.pistas[k])

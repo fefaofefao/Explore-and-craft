@@ -125,6 +125,18 @@ var aposta := {}
 var ultrapassagens := 0
 var melhor_volta := -1.0
 var _volta_ini := 0.0
+# diferença ao vivo para a volta recorde: tempo em 40 pontos da pista
+const PARCIAIS := 40
+var volta_alvo := -1.0; var parc_alvo := []
+var parc := []; var parc_melhor := []; var _pi := -1
+var delta := INF          # INF = ainda não há com o que comparar
+func _parcial() -> void:
+	if eu.s <= 0.0 or eu.fim >= 0.0: return
+	if parc.is_empty(): parc.resize(PARCIAIS); parc.fill(0.0)
+	var i := clampi(int(fmod(eu.s, pista.L) / pista.L * PARCIAIS), 0, PARCIAIS - 1)
+	if i == _pi: return
+	_pi = i; parc[i] = snappedf(tempo - _volta_ini, .01)
+	delta = parc[i] - parc_alvo[i] if parc_alvo.size() == PARCIAIS else INF
 var fusoes_feitas := 0
 var radios_resp := 0
 var box_perfeito := 0
@@ -324,6 +336,7 @@ func passo(dt: float) -> void:
 		_fotografar()
 	for i in ordem.size():
 		_mover(ordem[i], dt)
+	_parcial()
 	_contatos()
 	_manchas(dt)
 	if usa_radio and eu.fim < 0.0:
@@ -577,8 +590,9 @@ func _passagens(c: Carro, antes: float) -> void:
 		var v := int(c.s / L)
 		if c.jogador and v > 0:
 			var tv := tempo - _volta_ini
-			if melhor_volta < 0.0 or tv < melhor_volta: melhor_volta = tv
-			ev("volta", {"n": v + 1, "tempo": tv})
+			if melhor_volta < 0.0 or tv < melhor_volta: melhor_volta = tv; parc_melhor = parc.duplicate()
+			ev("volta", {"n": v + 1, "tempo": tv, "dif": tv - volta_alvo if volta_alvo > 0.0 else INF})
+			if volta_alvo < 0.0 or tv < volta_alvo: volta_alvo = tv; parc_alvo = parc.duplicate()
 			_volta_ini = tempo
 			if "muralha" in sede and v < voltas: c.escudo_t = maxf(c.escudo_t, 7.0)
 		if v >= voltas:
@@ -940,7 +954,7 @@ func diferenca(c: Carro) -> float:
 
 # ---------- rebobinar ----------
 func _fotografar() -> void:
-	var f := {"tempo": tempo, "chuva": chuva, "golpes": golpes_dei.duplicate(), "quebrou": quebrou_tregua.duplicate(), "ultra": ultrapassagens, "extra": moedas_extra, "paradas": paradas, "volta_ini": _volta_ini, "c": []}
+	var f := {"tempo": tempo, "chuva": chuva, "golpes": golpes_dei.duplicate(), "quebrou": quebrou_tregua.duplicate(), "ultra": ultrapassagens, "extra": moedas_extra, "paradas": paradas, "volta_ini": _volta_ini, "voltas": [melhor_volta, parc_melhor, volta_alvo, parc_alvo], "c": []}
 	for c in carros: f.c.append(c.foto())
 	fotos.append(f)
 	if fotos.size() > int(REBOBINAR_SEG / PASSO_FOTO): fotos.pop_front()
@@ -987,7 +1001,8 @@ func restaurar(f: Dictionary) -> void:
 	moedas_extra = f.extra; paradas = f.paradas
 	decisoes = decisoes.filter(func(q): return q.t <= tempo)
 	for q in decisoes: if tempo - q.t < 12.0: q.g = null
-	_volta_ini = f.volta_ini
+	_volta_ini = f.volta_ini; _pi = -1; delta = INF
+	melhor_volta = f.voltas[0]; parc_melhor = f.voltas[1]; volta_alvo = f.voltas[2]; parc_alvo = f.voltas[3]
 	trilha.clear(); _lance = {}
 	if not lance.is_empty() and lance.t > tempo: lance = {}   # manobra desfeita pelo Rebobinar
 	for i in carros.size(): carros[i].revelar(f.c[i])

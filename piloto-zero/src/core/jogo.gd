@@ -20,7 +20,7 @@ func novo() -> Dictionary:
 		"passe_xp": 0, "passe_pego": [],
 		"missoes": [], "nemesis": "", "rixa": {}, "ultimo": 0.0,
 		"som": true, "musica": true, "vibra": true, "replay": true, "vel2": false, "auto": false, "qualidade": 1,
-		"tutorial": false, "composto": "duro", "acerto": "meio", "cofre_t": Time.get_unix_time_from_system(), "recordes": {},
+		"tutorial": false, "composto": "duro", "acerto": "meio", "cofre_t": Time.get_unix_time_from_system(), "recordes": {}, "parciais": {}, "gazetas": [],
 		"pilotos": {"zero": {"e": 1, "c": 0}}, "piloto": "zero", "garantia": 0, "fichas": 1,
 		"equipe": "pai", "contrato": {"r": 0, "ok": 0, "aum": 0}, "proposta": false,
 		"dia": {"k": "", "m": [], "bau": false}, "presente": {"n": 0, "k": ""}, "stats": {}, "conq": {}, "copa": {"k": "", "p": 0, "t": 0}, "copa_fim": {},
@@ -400,7 +400,7 @@ func concluir_corrida(c: Corrida) -> Dictionary:
 	var id: String = c.pista.info.id
 	if c.melhor_volta > 0 and (not d.recordes.has(id) or c.melhor_volta < d.recordes[id]):
 		recorde = d.recordes.has(id)
-		d.recordes[id] = c.melhor_volta
+		d.recordes[id] = c.melhor_volta; d.parciais[id] = c.parc_melhor.duplicate()
 	var selos := _selar(c)
 	var copa := _copa_corrida(pos, c.carros) if c.copa != "" else {}
 	var mem := _lembrar(c); var duelo := _duelar(c)
@@ -481,6 +481,7 @@ func _semanal(c: Corrida, pos: int) -> void:
 		var q: Array = s.riv.get(o.nome, [0, 0]); q[0 if o.colocacao > pos else 1] += 1; s.riv[o.nome] = q
 func ler_jornal() -> void:
 	if d.jornal.is_empty(): return
+	d.gazetas.push_front(d.jornal); d.gazetas = d.gazetas.slice(0, 12)   # coleção do perfil
 	d.jornal = {}; ganhar(0, JORNAL_GEMAS); salvar()
 
 # ---------- vitrine ----------

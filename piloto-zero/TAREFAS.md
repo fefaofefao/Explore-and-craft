@@ -37,14 +37,13 @@ Fora do ciclo (só com decisão do dono do jogo): publicação na Play Store, an
 
 ## Feito na 1.8.0
 - Replay da melhor ultrapassagem depois da chegada, com câmera de TV e câmera lenta. Um toque pula; dá para desligar em Ajustes e não aparece no modo 2x.
-- Gazeta do Grid: jornal da semana (segunda a domingo) com manchete, números, freguês, pedra no sapato e volta recorde. Sai com 3 corridas ou mais e dá 10 gemas.
+- Gazeta do Grid: jornal da semana (segunda a domingo) com manchete, números, freguês, pedra no sapato e volta recorde. Sai com 3 corridas ou mais, dá 10 gemas e fica na coleção do perfil (12 edições).
 - Peça da vitrine pode ser provada no carro antes da compra.
-- Recorde da pista aparece antes da corrida e cada volta é comparada com ele.
+- Recorde da pista aparece antes da corrida, a diferença para ele é mostrada ao vivo e cada volta é comparada. Volta desfeita pelo Rebobinar não conta mais como recorde.
 - Vinhetas próprias para duelo, pódio e jornal (`tools/gera_audio.py vinhetas`).
 
 ## Próximas (em ordem)
 1. Conferir no celular: quadros por segundo em Ajustes, volumes que o jogador escolheu e tamanho dos textos.
 2. Tamanho do APK (63 MB): 48 MB são o motor em duas versões, 32 e 64 bits. Tirar a de 32 cortaria uns 25 MB, mas não abre em celulares antigos: decisão do dono do jogo.
-3. Guardar as edições antigas da Gazeta no perfil.
-4. Narrador curto no replay e na última volta.
-5. Carro fantasma da volta recorde.
+3. Narrador curto no replay e na última volta.
+4. Carro fantasma da volta recorde.

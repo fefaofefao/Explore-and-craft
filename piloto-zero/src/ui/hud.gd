@@ -7,7 +7,7 @@ var v: Corrida3D
 var sim: Corrida
 var topo := 0.0
 var tela_fx: ColorRect
-var l_pos: Label; var l_volta: Label; var l_tempo: Label
+var l_pos: Label; var l_volta: Label; var l_tempo: Label; var l_dif: Label
 var linhas := []
 var mapa: Desenhos.Mapa
 var feed: VBoxContainer
@@ -64,7 +64,9 @@ func _esquerda() -> void:
 	var tot := UI.sombra(UI.rot("/8", 42, UI.LIMA, UI.F_GRA), 16); tot.size_flags_vertical = SIZE_SHRINK_END; h.add_child(tot); h.add_child(UI.esp(10))
 	var vv := UI.vb(-4); vv.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(vv)
 	l_volta = UI.sombra(UI.rot("VOLTA 1/3", 32, UI.TXT, UI.F_NUM), 10); vv.add_child(l_volta)
-	l_tempo = UI.sombra(UI.rot("0:00,00", 32, UI.TXT, UI.F_NUM), 10); vv.add_child(l_tempo)
+	l_tempo = UI.sombra(UI.rot("0:00,00", 32, UI.TXT, UI.F_NUM), 10); var ht := UI.hb(10); vv.add_child(ht); ht.add_child(l_tempo); l_tempo.custom_minimum_size.x = 100
+	sim.volta_alvo = Jogo.d.recordes.get(sim.pista.info.id, -1.0); sim.parc_alvo = Jogo.d.parciais.get(sim.pista.info.id, [])
+	l_dif = UI.sombra(UI.rot(" ", 28, UI.TXT, UI.F_NUM), 10); ht.add_child(l_dif)
 	var e := UI.est(Color(UI.TINTA, .86), Color(UI.TINTA, .86), 16, UI.TINTA, 4)
 	var p := UI.painel(e, 6, 6); p.custom_minimum_size.x = 284; p.size_flags_horizontal = SIZE_SHRINK_BEGIN; esq.add_child(p); p.mouse_filter = MOUSE_FILTER_IGNORE
 	var vb := UI.vb(0); p.add_child(vb)
@@ -244,6 +246,8 @@ func _pintar(dt: float) -> void:
 	i_pneu.modulate = Dados.COMPOSTOS[eu.composto].cor
 	l_tempo.text = UI.tempo(maxf(0.0, sim.tempo)).replace(".", ",")
 	if _n % 6 == 0:
+		var tem := sim.delta < INF and _estado != "fim"; l_dif.text = (("−" if sim.delta < 0.0 else "+") + UI.dec(absf(sim.delta), 2)) if tem else " "
+		if tem: l_dif.modulate = Color("5dff9a") if sim.delta < 0.0 else Color("ff8f86")
 		l_pos.text = str(eu.colocacao); l_volta.text = "VOLTA %d/%d" % [clampi(int(maxf(eu.s, 0) / sim.pista.L) + 1, 1, sim.voltas), sim.voltas]
 		for i in 8:
 			var c := sim.ordem[i]; var li: Dictionary = linhas[i]
@@ -364,7 +368,7 @@ func _eventos() -> void:
 			"faisca": v.faisca(e.a); Som.toca("batida", -10)
 			"poder": Som.toca("vento", -8, 1.5)
 			"volta":
-				if e.n <= sim.voltas: _compara(e.n, e.tempo)
+				if e.n <= sim.voltas: _compara(e.n, e.tempo, e.dif)
 				Som.toca("torcida", -6); v.mundo.festa(1.0)
 			"chuva": avisar("Começou a chover!" if e.on else "A pista está secando", UI.CIANO, "chuva" if e.on else "sol")
 			"sem_bateria": avisar("Bateria esgotada", UI.CORAL, "raio"); _marca_modo()
@@ -560,15 +564,10 @@ func _filme_fim() -> void:
 	avisar("Nova chance! +30% de bateria", UI.LIMA)
 
 # ---------- fim ----------
-## Compara a volta com o seu recorde da pista. A primeira visita não tem com o que comparar.
-var _alvo_volta := -1.0
-func _compara(n: int, tv: float) -> void:
-	if _alvo_volta < 0.0: _alvo_volta = Jogo.d.recordes.get(sim.pista.info.id, -1.0)
+func _compara(n: int, tv: float, dif: float) -> void:
 	var fim := n == sim.voltas; var t := ("ÚLTIMA VOLTA!   " if fim else "Volta %d   " % n) + UI.tempo(tv).replace(".", ","); var cor := UI.OURO if fim else UI.TXT
-	if _alvo_volta > 0.0:
-		var dif := tv - _alvo_volta
-		if dif < 0.0: _alvo_volta = tv; Som.toca("perfeito", -5); t += "  recorde!"; cor = UI.LIMA
-		else: t += "  +%s" % UI.dec(dif, 2)
+	if dif < 0.0: Som.toca("perfeito", -5); t += "  recorde!"; cor = UI.LIMA
+	elif dif < INF: t += "  +%s" % UI.dec(dif, 2)
 	avisar(t, cor, "", 32)
 
 ## Melhor ultrapassagem, com câmera de TV. Um toque pula; no modo 2x nem aparece.
