@@ -57,8 +57,13 @@ func formato(g_t: int, g_d: int) -> void:
 	var d := 0 if g_d <= 0 else (1 if g_d < 4 else (2 if g_d < 7 else 3))
 	var k := "%d_%d" % [t, d]
 	if k == _assin: return
-	_assin = k
-	asa_t.mesh = _pecas["asa_t%d" % t]; asa_d.mesh = _pecas["asa_d%d" % d]
+	_assin = k; _nt = t; _nd = d; _malhas()
+
+var _nt := 1; var _nd := 1; var _leve := false
+func _malhas() -> void:
+	var f := "_l" if _leve else ""
+	corpo.mesh = _pecas["corpo" + f]; asa_t.mesh = _pecas["asa_t%d" % _nt + f]; asa_d.mesh = _pecas["asa_d%d" % _nd + f]
+	for i in 4: rodas[i].mesh = _pecas[("roda_f" if i < 2 else "roda_t") + f]
 
 func _no(n: String) -> MeshInstance3D:
 	var q := MeshInstance3D.new(); q.mesh = _pecas[n]; q.material_override = mat; caixa.add_child(q); return q
@@ -88,15 +93,19 @@ func do_jogador() -> void:
 
 ## Carros dos rivais: menos detalhe conforme a distância e sem traço quando longe.
 static var traco_max := 38.0
+static var leve_max := 15.0   # além disso o rival usa a malha leve
 var _tr := true
 func leve(dist: float) -> void:
+	var lv: bool = dist > leve_max + (-1.5 if _leve else 1.5)
+	if lv != _leve: _leve = lv; _malhas()
 	var on := dist < traco_max
 	if on == _tr: return
 	_tr = on; mat.next_pass = _traco if on else null; mat_roda.next_pass = _traco if on else null
 func rival() -> void:
 	for q in [corpo, asa_d, asa_t] + rodas: q.lod_bias = [.12, .22, .4, .4][Mundo.detalhe]
-	if Mundo.detalhe == 0: for q in [asa_d, asa_t]: q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for r in rodas: r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# a sombra dos rivais sai de uma malha só, simples e um pouco menor para não manchar o próprio carro
+	for q in [corpo, asa_d, asa_t] + rodas: q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var so := MeshInstance3D.new(); so.mesh = _pecas["sombra"]; so.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; so.scale = Vector3.ONE * .95; so.position.y = .01; caixa.add_child(so)
 
 ## À noite o carro ganha luz própria para não sumir no asfalto.
 func noite(on: bool) -> void:

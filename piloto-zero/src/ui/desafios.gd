@@ -103,6 +103,15 @@ func _copa(v: VBoxContainer) -> void:
 		for z in [["moedas", "moeda"], ["gemas", "gema"], ["fichas", "ficha"], ["projeto", "sede"]]:
 			if t[z[0]] > 0: hq.add_child(UI.icone(z[1], 48, Color.WHITE if z[1] != "sede" else UI.AZUL)); hq.add_child(UI.rot("+%s" % UI.num(int(t[z[0]] * (1.0 + 0.10 * Jogo.d.liga)) if z[0] == "moedas" else t[z[0]]), 28, UI.INK, UI.F_NUM))
 		if tem: hq.add_child(UI.icone("check", 50, UI.VERDE))
+	v.add_child(_selo("Classificação da Copa"))
+	var ptb := UI.painel(UI.papel(UI.PAPEL, 18, 6, false), 10, 10); v.add_child(ptb); var vt := UI.vb(3); ptb.add_child(vt)
+	vt.add_child(UI.rot("Fecha na segunda: 1º 60, 2º 35, 3º 20 gemas (mínimo de 3 corridas)", 20, UI.INK2, UI.F_FOR, 1))
+	var i2 := 0
+	for q in Jogo.copa_tabela():
+		i2 += 1; var fc: Color = UI.LIMA if q.eu else (Color("ffe9b0") if i2 <= 3 else UI.PAPEL2)
+		var li := UI.painel(UI.est(fc, fc, 9, Color(0, 0, 0, 0), 0), 10, 3); vt.add_child(li); var hl := UI.hb(10); li.add_child(hl)
+		var np := UI.rot(str(i2), 25, UI.INK, UI.F_NUM, 1); np.custom_minimum_size.x = 34; hl.add_child(np); hl.add_child(UI.quadro(Jogo.d.piloto if q.eu else Dados.rival(q.nome).foto, UI.LIMA if q.eu else Dados.rival(q.nome).cor, 42, 9))
+		var nn := UI.rot(q.nome, 25, UI.INK, UI.F_FOR); nn.size_flags_horizontal = SIZE_EXPAND_FILL; nn.clip_text = true; hl.add_child(nn); hl.add_child(UI.rot("%d pts" % q.p, 25, UI.INK, UI.F_NUM))
 
 # ---------- conquistas ----------
 func _metas(v: VBoxContainer) -> void:
@@ -145,6 +154,7 @@ func _rivais(v: VBoxContainer) -> void:
 		var hs := UI.hb(8); x.add_child(hs); hs.add_child(Rosto.new(h)); hs.add_child(UI.rot(Dados.humor_nome(h), 24, Dados.humor_cor(h), UI.F_FOR))
 		if h <= -1 or h >= 1:
 			var f := UI.rot("“%s”" % Dados.FALAS[r.nome][0 if h < 0 else 1], 21, UI.INK2, UI.F_TXT); f.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; x.add_child(f)
+		if int(q.get("c", 0)) == 1: x.add_child(UI.rot("Termine na frente: +%d moedas" % Jogo.premio_conta(), 21, Color("d02a3a"), UI.F_FOR))
 		var vs := UI.vb(-6); vs.size_flags_vertical = SIZE_SHRINK_CENTER; vs.custom_minimum_size.x = 120; hb.add_child(vs); vs.add_child(UI.rot("%d × %d" % [q.v, q.d], 36, Color("168a45") if q.v > q.d else (UI.INK if q.v == q.d else Color("d02a3a")), UI.F_NUM, 1)); vs.add_child(UI.rot("você × rival", 18, UI.INK2, UI.F_TXT, 1))
 func _n(r: Dictionary) -> int:
 	var q = Jogo.d.rel.get(r.nome); return (1000 if r.nome == Jogo.d.nemesis else 0) + (absi(q.h) * 100 + q.v + q.d if q else -1)

@@ -590,7 +590,7 @@ class Preparar extends Control:
 		for c in sim.carros: # quem está furioso ou respeita você manda recado antes da largada
 			var hu: int = sim.humor.get(c.nome, 0)
 			if c.jogador or absi(hu) < 2 or sim.chefe != "": continue
-			corpo.add_child(Carreira.balao(Dados.rival(c.nome).foto, c.nome.to_upper() + ("  ·  vai mirar em você" if hu < 0 else "  ·  respeita você"), Dados.FALAS[c.nome][0 if hu < 0 else 1], Dados.humor_cor(hu), 84)); break
+			corpo.add_child(Carreira.balao(Dados.rival(c.nome).foto, c.nome.to_upper() + ("  ·  vença e ganhe %d" % Jogo.premio_conta() if hu < 0 else "  ·  respeita você"), Dados.FALAS[c.nome][0 if hu < 0 else 1], Dados.humor_cor(hu), 84)); break
 		var dd: Dictionary = Dados.DIAS[sim.dia]
 		if dd.desc != "": var sd := UI.selo("%s: %s" % [dd.nome, dd.desc.to_lower()], UI.OURO, 22); sd.size_flags_horizontal = SIZE_SHRINK_CENTER; corpo.add_child(sd)
 		var ha := UI.hb(10); corpo.add_child(ha); _acertos(ha)

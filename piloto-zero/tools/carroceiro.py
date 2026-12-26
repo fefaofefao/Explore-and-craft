@@ -230,8 +230,19 @@ if __name__=='__main__':
     bpy.ops.wm.read_factory_settings(use_empty=True); O={'corpo':malha(corpo(),'corpo')}
     for i in range(4): O[f'asa_d{i}']=malha(asa_d(i),f'asa_d{i}'); O[f'asa_t{i}']=malha(asa_t(i),f'asa_t{i}')
     O['roda_f']=malha(roda(.34,True),'roda_f'); O['roda_t']=malha(roda(.43,False),'roda_t')
+    def leve(o,nome,q): # cópia com menos triângulos, para rivais e para a sombra
+        n=o.copy(); n.data=o.data.copy(); n.name=nome; bpy.context.scene.collection.objects.link(n); bpy.ops.object.select_all(action='DESELECT'); bpy.context.view_layer.objects.active=n; n.select_set(True)
+        d=n.modifiers.new('d','DECIMATE'); d.ratio=q; bpy.ops.object.modifier_apply(modifier='d'); return n
+    L={n+'_l':leve(o,n+'_l',.20 if n=='corpo' else (.22 if 'roda' in n else .30)) for n,o in O.items()}
+    ps=[leve(O['corpo'],'s0',.055),leve(O['asa_d2'],'s1',.14),leve(O['asa_t2'],'s2',.14)]
+    for l in(-1,1):
+        for n,x,z in(('roda_f',XF,E_F),('roda_t',XT,E_T)): r=leve(O[n],'s',.05); r.location=(l*x,-z,R); ps.append(r)
+    bpy.ops.object.select_all(action='DESELECT')
+    for r in ps: r.select_set(True)
+    bpy.context.view_layer.objects.active=ps[0]; bpy.ops.object.join(); ps[0].name='sombra'
     rd=[(O['roda_f'],(l*XF,-E_F,R)) for l in(-1,1)]+[(O['roda_t'],(l*XT,-E_T,R)) for l in(-1,1)]
     A=[(o,arvore([(O['corpo'],(0,0,0))]+([(o,(0,0,0))] if n!='corpo' else [(O['asa_d2'],(0,0,0)),(O['asa_t2'],(0,0,0))])+rd) if 'asa' in n or n=='corpo' else arvore([(o,(0,0,0))])) for n,o in O.items()]
+    A+=[(L[n+'_l'],a) for (o,a),n in zip(list(A),list(O))]+[(ps[0],A[0][1])]; O.update(L); O['sombra']=ps[0]
     for o,a in A: grava(o,a,1.,'roda' not in o.name)
     m=bpy.data.materials.new('m'); tot=0
     for n,o in O.items(): o.data.materials.append(m); o.data.calc_loop_triangles(); print(n,len(o.data.vertices),'v',len(o.data.loop_triangles),'tri')

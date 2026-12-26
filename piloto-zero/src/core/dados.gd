@@ -340,6 +340,7 @@ const COPAS := [
 	{"id": "noite", "nome": "Copa da Madrugada", "desc": "Sempre em Neo Paulista, de noite", "cor": Color("6b3bff"), "icone": "estrela"},
 ]
 const COPA_PONTOS := [10, 8, 6, 5, 4, 3, 2, 1]
+const COPA_PREMIO := [60, 35, 20, 10, 10]   # gemas pela classificação final; do 6º em diante, 5
 const COPA_TROFEUS := [
 	{"nome": "Bronze", "p": 12, "cor": Color("e8843c"), "moedas": 200, "gemas": 0, "fichas": 0, "projeto": 0},
 	{"nome": "Prata", "p": 28, "cor": Color("b9c2dc"), "moedas": 0, "gemas": 40, "fichas": 0, "projeto": 0},

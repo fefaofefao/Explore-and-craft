@@ -68,6 +68,35 @@ def sfx_corrida():
     wav('multidao',x,.55)
     n=int(SR*.09); u=np.arange(n)/SR; wav('marcha',(filt(g.standard_normal(n),[300,2600],'band')*1.6+np.sin(2*np.pi*150*u))*np.exp(-u*45),.6)
 
+def sfx_cartas():
+    """assinatura curta de cada carta: um gesto que lembra o que ela faz + duas notas na tonalidade da música"""
+    g=np.random.default_rng(33)
+    def nota(m,d,g_=1.,k=6.,forma=0): t=t_(d); f=440*2**((m-69)/12); y=np.sin(2*np.pi*f*t)+(.35*np.sign(np.sin(2*np.pi*f*t)) if forma else .3*np.sin(4*np.pi*f*t)); return y*np.minimum(1,t/.004)*np.exp(-t*k)*g_
+    def soma(*p): # (som, início)
+        n=max(int(SR*a)+len(y) for y,a in p); x=np.zeros(n)
+        for y,a in p: i=int(SR*a); x[i:i+len(y)]+=y
+        e=int(SR*.02); x[-e:]*=np.linspace(1,0,e); return x
+    def rd(d,lo,hi,k=6.,a=.01): t=t_(d); return filt(g.standard_normal(len(t)),[lo,hi],'band')*np.minimum(1,t/a)*np.exp(-k*t)
+    def varre(a,b,d,k=4.): t=t_(d); return sweep(a,b,d)*np.minimum(1,t/.01)*np.exp(-k*t)
+    P={
+     'curvas':(rd(.45,900,4000,5,.12),0,varre(500,900,.2),0,varre(900,600,.25),.18,nota(76,.4),.12),
+     'motor':(np.tanh(3*varre(70,210,.45,2)),0,nota(69,.4,.7,6,1),.18,nota(76,.4,.7,6,1),.28),
+     'acel':(varre(180,1300,.32,2),0,rd(.35,1500,7000,7),.05,nota(81,.35),.24),
+     'vacuo':(rd(.6,250,1600,3,.25)*1.6,0,nota(64,.5,.8),.1,nota(71,.5,.8),.22),
+     'embalo':(nota(69,.2,1,9),0,nota(72,.2,1,9),.09,nota(76,.2,1,9),.18,nota(81,.4),.27),
+     'borracha':(varre(160,90,.18,9)*1.5,0,varre(200,110,.18,9)*1.4,.13,nota(57,.45,.9),.24,nota(64,.4,.7),.24),
+     'regen':(varre(300,1200,.5,1)*(.5+.5*np.sign(np.sin(2*np.pi*14*t_(.5))))*.7,0,nota(79,.4),.38),
+     'azarao':(nota(57,.25,1,7),0,nota(60,.25,1,7),.12,nota(69,.5,1.2,5,1),.26),
+     'fuga':(rd(.4,2000,8000,6,.1),0,nota(76,.25),.04,nota(83,.5),.16),
+     'anfibio':(varre(400,1100,.10,12),0,varre(500,1400,.10,12),.11,varre(350,900,.12,10),.22,nota(74,.4,.8),.26),
+     'nitro':(rd(.6,300,5000,4,.06)*1.8,0,varre(100,420,.5,2),0,nota(81,.35,.8,6,1),.22),
+     'foguete':(rd(.5,700,6000,5,.02)*1.4,0,varre(900,2400,.4,4)*.6,0,nota(69,.35,.9,7,1),.2),
+     'emp':(np.sin(2*np.pi*300*t_(.45)+8*np.sin(2*np.pi*55*t_(.45)))*np.exp(-6*t_(.45)),0,nota(63,.4,.8,6,1),.14),
+     'oleo':(varre(420,120,.16,8),0,varre(300,80,.22,7),.14,nota(58,.4,.9),.24),
+     'escudo':(nota(76,.6,1,4),0,nota(83,.6,.8,4),.02,nota(88,.6,.6,4),.04,rd(.1,3000,9000,30,.001),0),
+     'ima':(np.sin(2*np.pi*(120+500*t_(.5)**2)*t_(.5))*(1+.8*np.sin(2*np.pi*30*t_(.5)))*np.exp(-2.5*t_(.5))*.7,0,nota(66,.4,.9),.26)}
+    for n,p in P.items(): wav('carta_'+n,soma(*[(p[i]/np.abs(p[i]).max()*(.9 if i==0 else .6),p[i+1]) for i in range(0,len(p),2)]),.62)
+
 def musica(nome, bpm, prog, arp, forte, voltas=2, solo=None):
     b=60/bpm; comp=len(prog)*4*b*voltas; N=int(SR*comp); L=np.zeros(N+SR*2); R=np.zeros(N+SR*2); Dr=np.zeros(N+SR*2); Bx=np.zeros(N+SR*2)
     def poe(buf,y,t0,g=1): a=int(SR*t0); buf[a:a+len(y)]+=y*g
@@ -119,7 +148,8 @@ def musica(nome, bpm, prog, arp, forte, voltas=2, solo=None):
     x=np.tanh(np.stack([L[:N],R[:N]],1)*1.1); x=x/np.abs(x).max()*.85
     tmp=f'{OUT}/{nome}.tmp.wav'; wavfile.write(tmp,SR,(x*32767).astype(np.int16))
     subprocess.run(['ffmpeg','-y','-loglevel','error','-i',tmp,'-c:a','libvorbis','-q:a','3',f'{OUT}/{nome}.ogg'],check=True); os.remove(tmp)
-sfx(); sfx_corrida()
+if sys.argv[1:]==['cartas']: sfx_cartas(); sys.exit()
+sfx(); sfx_corrida(); sfx_cartas()
 Am=(45,[57,60,64,67]);F=(41,[57,60,65,69]);Cc=(48,[55,60,64,67]);G=(43,[55,59,62,67]);Dm=(38,[57,62,65,69]);Em=(40,[55,59,64,67])
 musica('menu',96,[F,G,Am,Em,F,G,Cc,Cc],[0,None,2,1,3,None,2,4,None,3,2,None,5,3,2,1],False)
 SOLO=[[(0,76,3),(3,74,3),(6,72,2),(8,69,6)],[(0,69,2),(2,72,2),(4,74,4),(8,76,8)],[(0,77,3),(3,76,3),(6,74,2),(8,72,6)],[(0,74,3),(3,71,3),(6,67,2),(8,74,8)],

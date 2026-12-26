@@ -37,6 +37,23 @@ func desafios() -> void:
 	for q in ["copa", "metas", "rivais"]: m.tela.aba = q; m.tela._m(); await esp(.5); await foto("d_" + q)
 	m.mostrar("sede"); await esp(.8); await foto("d_sede"); m.tela.sel = ["negocio", 4]; m.tela._m(); await esp(.3); await foto("d_sede2")
 	m.preparar(Jogo.copa_info().id); await esp(3.6); await foto("d_preparar"); m.janelas.get_child(0)._ir(); await esp(1.5); m.tela.falar("Kira Sato", Dados.FALAS["Kira Sato"][2]); await esp(.4); await foto("d_fala")
+func rodada2() -> void:
+	Jogo.dia_teste = "2026-12-26"; Jogo._copa_vira(); Jogo.d.piloto = "lola"
+	for i in 4: Jogo.d.copa.p += [10, 6, 8, 5][i]; Jogo.d.copa.n = i + 1; for r in Dados.RIVAIS: Jogo.d.copa.r[r.nome] = int(Jogo.d.copa.r.get(r.nome, 0)) + Dados.COPA_PONTOS.pick_random()
+	m.aba_desafios = "copa"; m.mostrar("desafios"); await esp(.8); m.tela._sc.scroll_vertical = 900; await foto("r_copa")
+	Jogo.dia_teste = "2026-12-28"; m.mostrar("inicio"); await esp(1.4); await foto("r_fimcopa"); print("copa paga ", Jogo.d.copa, " ", Jogo.d.copa_fim); for j in m.janelas.get_children(): j.queue_free()
+	Jogo.d.rel = {"Kira Sato": {"v": 1, "d": 3, "h": -2, "c": 1}}; m.forcar_pista = "baia"; await esp(.3); m.preparar(); await esp(3.6); await foto("r_preparar"); m.janelas.get_child(0)._ir(); await esp(2)
+	var h = m.tela; h.sim.largar(.9); h.v.perseguir(); h.painel.visible = false; h._limpa_largada() if h.has_method("_limpa_largada") else null
+	for q in [h.sim.eu] + h.sim.carros.filter(func(c): return not c.jogador): q.s = h.sim.pista.L * h.sim.voltas - 40.0 - 9.0 * h.sim.carros.find(q)
+	h.sim.eu.s = h.sim.pista.L * h.sim.voltas - 38.0; h.sim.eu.v = 60.0
+	for i in 60:
+		await get_tree().process_frame
+		if h._estado == "cartas": h._pegar(0)
+	for i in 900:
+		await get_tree().process_frame
+		if h._estado == "cartas": h._pegar(0)
+		if h._pod: break
+	await esp(1.9); await foto("r_podio"); await esp(3.4); await foto("r_resultado"); h._rivais_falam([["Kira Sato", "conta"], ["Bigode", "amigo"]]); await esp(1.4); await foto("r_rival")
 func novas() -> void:
 	m.mostrar("pilotos"); await esp(.8); await foto("pilotos"); m.tela._sorteia(1, true); await esp(.9); await foto("contratado"); m.janelas.get_child(-1).queue_free()
 	m.mostrar("carreira"); await esp(4.5); await foto("carreira"); m.popup(Carreira.Promocao.new([Jogo._sobe(), Jogo._sobe()])); await esp(2.6); await foto("subiu"); m.janelas.get_child(-1)._prox(); await esp(2.6); await foto("nova_liga"); m.janelas.get_child(-1).queue_free()

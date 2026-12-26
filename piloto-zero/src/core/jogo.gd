@@ -23,7 +23,7 @@ func novo() -> Dictionary:
 		"tutorial": false, "composto": "duro", "acerto": "meio", "cofre_t": Time.get_unix_time_from_system(), "recordes": {},
 		"pilotos": {"zero": {"e": 1, "c": 0}}, "piloto": "zero", "garantia": 0, "fichas": 1,
 		"equipe": "pai", "contrato": {"r": 0, "ok": 0, "aum": 0}, "proposta": false,
-		"dia": {"k": "", "m": [], "bau": false}, "presente": {"n": 0, "k": ""}, "stats": {}, "conq": {}, "copa": {"k": "", "p": 0, "t": 0},
+		"dia": {"k": "", "m": [], "bau": false}, "presente": {"n": 0, "k": ""}, "stats": {}, "conq": {}, "copa": {"k": "", "p": 0, "t": 0}, "copa_fim": {},
 		"sede": [], "proj_extra": 0, "rel": {}, "qual_auto": true, "q_nivel": 2, "q_teto": 3, "q_versao": "", "fps": 0,
 		"final": false, "visto": [], "videos": 0, "videos_dia": "", "rota_vista": 0,
 	}
@@ -54,6 +54,7 @@ func carregar() -> void:
 	for k in d.stats: d.stats[k] = int(d.stats[k])
 	for k in d.conq: d.conq[k] = int(d.conq[k])
 	for q in [d.copa, d.presente]: for k in q: q[k] = _tipo(0 if k != "k" else "", q[k])
+	for q in [d.copa.get("r", {}), d.copa_fim]: for k in q: q[k] = _tipo(0 if k != "nome" else "", q[k])
 	for k in ["corridas", "vitorias", "podios"]: d.stats[k] = maxi(int(d.stats.get(k, 0)), d[k])   # salvos antigos já contam para as conquistas
 	if d.equip.is_empty():
 		for s in Dados.SLOTS:
@@ -392,14 +393,14 @@ func concluir_corrida(c: Corrida) -> Dictionary:
 	if c.melhor_volta > 0 and (not d.recordes.has(id) or c.melhor_volta < d.recordes[id]):
 		recorde = d.recordes.has(id)
 		d.recordes[id] = c.melhor_volta
-	var copa := _copa_corrida(pos) if c.copa != "" else {}
-	_lembrar(c)
+	var copa := _copa_corrida(pos, c.carros) if c.copa != "" else {}
+	var mem := _lembrar(c)
 	var xp: int = [40, 34, 30, 25, 22, 20, 18, 16][pos - 1]
 	d.passe_xp += xp
-	var total := moedas + bonus + extra_nem + c.moedas_extra + salario + bonus_eq
+	var total := moedas + bonus + extra_nem + c.moedas_extra + salario + bonus_eq + int(mem.conta)
 	ganhar(total, gemas)
 	salvar()
-	return {"pos": pos, "moedas": moedas, "bonus": bonus, "nem": extra_nem, "nem_nome": c.nemesis, "aposta": c.moedas_extra, "gemas": gemas, "pts": pts,
+	return {"pos": pos, "moedas": moedas, "bonus": bonus, "nem": extra_nem, "nem_nome": c.nemesis, "aposta": c.moedas_extra, "conta": mem.conta, "rivais": mem.ev, "gemas": gemas, "pts": pts,
 		"antes": antes, "subiu": subiu, "degraus": degraus, "salario": salario, "bonus_eq": bonus_eq, "meta_ok": meta_ok, "total": total,
 		"era_final": era_final, "final_ok": final_ok, "abriu_final": d.final and not ja_final, "copa": copa, "chefe": c.chefe, "xp": xp, "recorde": recorde, "volta": c.melhor_volta, "ultra": c.ultrapassagens}
 
@@ -602,15 +603,36 @@ func copa_falta() -> int:   # dias até sexta; 0 quando está aberta
 	return 0 if s in [5, 6, 0] else 5 - s
 func _copa_vira() -> void:
 	var k := str((_dias() - 1) / 7)
-	if d.copa.k != k: d.copa = {"k": k, "p": 0, "t": 0}
-func _copa_corrida(pos: int) -> Dictionary:
+	if d.copa.k == k: return
+	_copa_fecha()
+	d.copa = {"k": k, "p": 0, "t": 0, "n": 0, "r": {}}
+## Fecha a classificação (na segunda, ou quando a semana vira) e guarda o prêmio.
+func _copa_fecha() -> void:
+	if int(d.copa.get("n", 0)) < 3 or int(d.copa.get("pago", 0)) == 1: return
+	var ps := copa_tabela().find_custom(func(q): return q.eu) + 1; d.copa.pago = 1
+	d.copa_fim = {"nome": Dados.COPAS[int(d.copa.k) % Dados.COPAS.size()].nome, "pos": ps, "g": Dados.COPA_PREMIO[ps - 1] if ps <= Dados.COPA_PREMIO.size() else 5}
+func copa_tabela() -> Array:
+	var l := [{"nome": d.nome, "p": int(d.copa.p), "eu": true}]
+	for r in Dados.RIVAIS: l.append({"nome": r.nome, "p": int(d.copa.get("r", {}).get(r.nome, 0)), "eu": false})
+	l.sort_custom(func(a, b): return a.p > b.p if a.p != b.p else (a.eu if a.eu != b.eu else a.nome < b.nome)); return l
+## Prêmio da Copa que terminou: entrega uma vez e devolve os dados para o aviso.
+func copa_resultado() -> Dictionary:
 	_copa_vira()
+	if not copa_aberta(): _copa_fecha()
+	var f: Dictionary = d.copa_fim
+	if f.is_empty(): return {}
+	d.copa_fim = {}; ganhar(0, int(f.g)); salvar(); return f
+func _copa_corrida(pos: int, carros := []) -> Dictionary:
+	_copa_vira()
+	d.copa.n = int(d.copa.get("n", 0)) + 1; var tab: Dictionary = d.copa.get("r", {}); d.copa.r = tab; var feitos := {}
+	for o in carros: if not o.jogador: feitos[o.nome] = Dados.COPA_PONTOS[o.colocacao - 1]
+	for r in Dados.RIVAIS: tab[r.nome] = int(tab.get(r.nome, 0)) + int(feitos.get(r.nome, Dados.COPA_PONTOS.pick_random()))   # quem não estava nesta corrida pontuou em outra
 	var g: int = Dados.COPA_PONTOS[pos - 1]; d.copa.p += g; var novos := []
 	while d.copa.t < Dados.COPA_TROFEUS.size() and d.copa.p >= Dados.COPA_TROFEUS[d.copa.t].p:
 		var t: Dictionary = Dados.COPA_TROFEUS[d.copa.t]; d.copa.t += 1; novos.append(t)
 		d.moedas += int(t.moedas * (1.0 + 0.10 * d.liga)); d.gemas += t.gemas; d.fichas += t.fichas; d.proj_extra += t.projeto
 		progresso("copas")
-	return {"p": g, "novos": novos}
+	return {"p": g, "novos": novos, "lugar": copa_tabela().find_custom(func(q): return q.eu) + 1}
 
 # ---------- conquistas ----------
 func conq_valor(id: String) -> int:
@@ -667,12 +689,16 @@ func sede_avisa() -> bool:
 func rel(nome: String) -> Dictionary:
 	if not d.rel.has(nome): d.rel[nome] = {"v": 0, "d": 0, "h": 0}
 	return d.rel[nome]
-func _lembrar(c: Corrida) -> void:
+## Devolve {conta: moedas por vencer quem jurou vingança, ev: [[rival, "furia"|"conta"|"amigo"], ...]}
+func premio_conta() -> int: return Dados.premio_diaria(d.liga)
+func _lembrar(c: Corrida) -> Dictionary:
+	var sai := {"conta": 0, "ev": []}
 	# só guardam mágoa os dois que mais apanharam (2 golpes ou mais), um passo por corrida
 	var alvos := c.golpes_dei.keys().filter(func(n): return int(c.golpes_dei[n]) >= 2); alvos.sort_custom(func(x, y): return int(c.golpes_dei[x]) > int(c.golpes_dei[y])); alvos = alvos.slice(0, 2)
 	for o in c.carros:
 		if o.jogador or not Dados.FALAS.has(o.nome): continue
 		var r := rel(o.nome); var ganhei: bool = o.colocacao > c.eu.colocacao; var g := int(c.golpes_dei.get(o.nome, 0))
+		var antes := int(r.h)
 		if ganhei: r.v += 1
 		else: r.d += 1
 		if c.quebrou_tregua.has(o.nome): r.h -= 2
@@ -681,3 +707,8 @@ func _lembrar(c: Corrida) -> void:
 		elif ganhei and c.eu.colocacao <= 3 and randf() < .5: r.h += 1      # vitória limpa rende respeito
 		elif r.h != 0 and randf() < .35: r.h -= signi(r.h)                    # com o tempo, esfria
 		r.h = clampi(r.h, -3, 3)
+		if int(r.get("c", 0)) == 1 and ganhei:       # conta acertada: paga e acalma
+			r.c = 0; r.h = -1; sai.conta += premio_conta(); sai.ev.append([o.nome, "conta"])
+		elif r.h <= -2 and antes > -2: r.c = 1; sai.ev.append([o.nome, "furia"])
+		elif r.h >= 2 and int(r.get("a", 0)) == 0: r.a = 1; d.fichas += 1; sai.ev.append([o.nome, "amigo"])
+	return sai

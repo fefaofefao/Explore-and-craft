@@ -33,6 +33,10 @@ func _ready() -> void:
 			for w in 4: await get_tree().process_frame
 			get_viewport().get_texture().get_image().save_png("%s/b_%s_%d.png" % [arg[0], def.id, k]); k += 1
 			RenderingServer.render_loop_enabled = false
+		cam.position = p.ponto(28.0, -6.0) + Vector3.UP * 3.0; cam.look_at(p.ponto(42.0, -21.0) + Vector3.UP * 3.2); m.festa(1.0)
+		RenderingServer.render_loop_enabled = true
+		for w in 6: await get_tree().process_frame
+		get_viewport().get_texture().get_image().save_png("%s/g_%s.png" % [arg[0], def.id]); RenderingServer.render_loop_enabled = false
 		m.queue_free()
 		await get_tree().process_frame
 	get_tree().quit()

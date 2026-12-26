@@ -39,7 +39,7 @@ func qualidade() -> void:
 	get_viewport().scaling_3d_scale = [0.55, 0.68, 0.85, 1.0][q]
 	get_viewport().msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][q]
 	RenderingServer.directional_shadow_atlas_set_size(1024 if q < 2 else 2048, true)
-	Mundo.detalhe = q; Carro3D.traco_max = [16.0, 26.0, 38.0, 38.0][q]
+	Mundo.detalhe = q; Carro3D.traco_max = [16.0, 26.0, 38.0, 38.0][q]; Carro3D.leve_max = [8.0, 11.0, 15.0, 24.0][q]
 	var mu: Mundo = fundo if fundo is Mundo else (fundo.mundo if fundo is Corrida3D else null)
 	if mu: mu.qualidade()
 
@@ -110,8 +110,22 @@ func mostrar(n: String) -> void:
 		Jogo.d.visto.append("oficina"); Jogo.salvar()
 		popup(Carreira.Dialogo.new([["livia", "LÍVIA", "Oficina nova! Agora 2 peças do mesmo tipo e grau já se fundem, e a que está no carro também vale."],
 			["livia", "LÍVIA", "Em cada fusão você escolhe um de 3 projetos. E de olho na marca: 2 ou 4 peças iguais ligam um bônus de conjunto."]]))
+	if TUTOR.has(n) and not n in Jogo.d.visto and not Jogo.sem_salvar:
+		Jogo.d.visto.append(n); Jogo.salvar(); popup(Carreira.Dialogo.new(TUTOR[n]))
+	if n == "inicio":
+		var cf := Jogo.copa_resultado()
+		if not cf.is_empty():
+			var top: bool = cf.pos <= 3
+			popup(Carreira.Dialogo.new([["livia" if not top else Jogo.d.piloto, "FIM DA " + cf.nome.to_upper(), ("Você fechou a Copa em %dº! Pódio de fim de semana. " if top else "Você fechou a Copa em %dº. ") % cf.pos + "Prêmio: %d gemas." % cf.g]])); Som.toca("vitoria" if top else "moeda", -4)
 	if n == "inicio" and not "inicio" in Jogo.d.visto and not Jogo.sem_salvar: _abertura()
 
+## Explicação curta na primeira visita de cada tela.
+const TUTOR := {
+	"desafios": [["livia", "LÍVIA", "Aqui ficam os motivos para voltar: um presente por dia e três tarefas. Faça as três e o baú abre."],
+		["livia", "LÍVIA", "De sexta a domingo tem Copa, com regra diferente e sem risco para a sua carreira. E veja em Rivais quem está de olho em você!"]],
+	"sede": [["pai", "SEU PAI", "Cada degrau da carreira rende 1 ponto de obra. Dá para investir na pista, no box ou nos negócios."],
+		["pai", "SEU PAI", "Não dá para ter tudo cedo: escolha um caminho. Se mudar de ideia, dá para refazer com gemas."]],
+}
 ## Primeira vez: o pai apresenta o carro e a carreira.
 func _abertura() -> void:
 	Jogo.d.visto.append("inicio"); Jogo.salvar()

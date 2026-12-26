@@ -225,7 +225,9 @@ func _process(dt: float) -> void:
 	if _estado == "fim":
 		_t += dt
 		if _t > 1.2 and v.modo_cam != "podio": v.podio(); v.confete() if sim.eu.colocacao <= 3 else null
-		if _t > 2.6 and _res == null: _resultado()
+		if _t > 2.6 and _res == null and _pod == null:
+			if sim.eu.colocacao <= 3: _podio()
+			else: _resultado()
 	_pintar(dt)
 
 func _pintar(dt: float) -> void:
@@ -362,7 +364,7 @@ func _eventos() -> void:
 			"poder": Som.toca("vento", -8, 1.5)
 			"volta":
 				if e.n <= sim.voltas: avisar(("ÚLTIMA VOLTA!" if e.n == sim.voltas else "Volta %d" % e.n) + "   " + UI.tempo(e.tempo).replace(".", ","), UI.OURO if e.n == sim.voltas else UI.TXT)
-				Som.toca("torcida", -6); v.mundo.mat_torcida.set_shader_parameter("festa", 1.0)
+				Som.toca("torcida", -6); v.mundo.festa(1.0)
 			"chuva": avisar("Começou a chover!" if e.on else "A pista está secando", UI.CIANO, "chuva" if e.on else "sol")
 			"sem_bateria": avisar("Bateria esgotada", UI.CORAL, "raio"); _marca_modo()
 			"sem_alvo": avisar("Ninguém ao alcance", UI.TXT2)
@@ -442,7 +444,7 @@ static func carta(q: Dictionary, c: Corrida.Carro = null) -> Button:
 
 func _pegar(i: int) -> void:
 	if _estado != "cartas" or i >= sim.oferta.size(): return
-	Som.toca("peca", -4, 1.0 + sim.oferta[i].rar * 0.1); Som.vibra(25)
+	Som.toca("carta_" + sim.oferta[i].id, -3 + sim.oferta[i].rar * .6, 1.0 + sim.oferta[i].rar * 0.04); Som.vibra(25)
 	sim.escolher(i)
 	_estado = "corrida"; v.pausado = false; v.modo_cam = "perseguir"
 	var n := _cartas_no; _cartas_no = null
@@ -451,7 +453,8 @@ func _pegar(i: int) -> void:
 	var tw := n.create_tween(); tw.tween_property(n, "modulate:a", 0.0, .16); tw.tween_callback(n.queue_free)
 
 func _mostrar_fusao(f: Dictionary) -> void:
-	Som.toca("fusao"); Som.vibra(120); v.onda(sim.eu, UI.LIMA, 14); _vinheta = 1.0; _tinta = UI.LIMA
+	Som.toca("fusao"); Som.toca("carta_" + f.a, 0, .75); Som.vibra(120); v.onda(sim.eu, UI.LIMA, 14)
+	create_tween().tween_callback(func(): Som.toca("carta_" + f.b, 0, 1.12)).set_delay(.22); _vinheta = 1.0; _tinta = UI.LIMA
 	var e := UI.papel(UI.LIMA, 26, 10)
 	var p := UI.painel(e, 30, 22); p.set_anchors_preset(PRESET_CENTER); p.grow_horizontal = GROW_DIRECTION_BOTH; p.grow_vertical = GROW_DIRECTION_BOTH; p.anchor_top = .42; p.anchor_bottom = .42; p.mouse_filter = MOUSE_FILTER_IGNORE; camada.add_child(p)
 	var vb := UI.vb(6); p.add_child(vb)
@@ -561,13 +564,34 @@ func _chegada() -> void:
 	painel.visible = false
 	if camada.has_node("Comp"): camada.get_node("Comp").queue_free()
 	var pos := sim.eu.colocacao
-	Som.musica(""); Som.toca("vitoria" if pos <= 3 else "derrota"); Som.toca("torcida", -4)
+	Som.musica(""); Som.toca("vitoria" if pos <= 3 else "derrota"); Som.toca("torcida", -4); v.mundo.festa(1.4 if pos <= 3 else .8)
 	var l := UI.sombra(UI.rot("VITÓRIA!" if pos == 1 else ("PÓDIO!" if pos <= 3 else "%dº LUGAR" % pos), 112, UI.LIMA if pos <= 3 else UI.TXT, UI.F_GRA, 1), 34)
 	l.set_anchors_preset(PRESET_HCENTER_WIDE); l.anchor_top = .36; l.anchor_bottom = .36; camada.add_child(l); UI.pop.call_deferred(l, 0.0, .3)
 	var tw := l.create_tween(); tw.tween_interval(2.3); tw.tween_property(l, "modulate:a", 0.0, .25); tw.tween_callback(l.queue_free)
 
 func _linha(txt: String, val: int, icon := "moeda") -> HBoxContainer:
 	var h := UI.hb(8); h.add_child(UI.rot(txt, 26, UI.INK2, UI.F_FOR)); h.add_child(UI.mola()); h.add_child(UI.rot("+" + UI.num(val), 29, UI.INK, UI.F_NUM)); h.add_child(UI.icone(icon, 30)); return h
+
+## Pódio: os degraus sobem do 3º para o 1º. Passa sozinho ou com um toque.
+var _pod: Control
+func _podio() -> void:
+	sim.encerrar()
+	_pod = Control.new(); _pod.set_anchors_preset(PRESET_FULL_RECT); _pod.mouse_filter = MOUSE_FILTER_STOP; add_child(_pod); esq.visible = false; dir.visible = false
+	_pod.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed: _sai_podio())
+	var alt := size.y
+	for k in 3: # k = colocação - 1
+		var c: Corrida.Carro = sim.ordem[k]; var x: float = [246.0, 20.0, 472.0][k]; var h: float = [400.0, 300.0, 220.0][k]; var cor: Color = [Color("ffc21a"), Color("c3cde6"), Color("e8843c")][k]
+		var g := Control.new(); g.position = Vector2(x, alt); g.size = Vector2(228, h); g.mouse_filter = MOUSE_FILTER_IGNORE; _pod.add_child(g)
+		var b := UI.painel(UI.papel(cor, 18, 8), 8, 14); b.set_anchors_preset(PRESET_FULL_RECT); b.offset_bottom = 40; b.mouse_filter = MOUSE_FILTER_IGNORE; g.add_child(b); var vb := UI.vb(-6); b.add_child(vb)
+		vb.add_child(UI.sombra(UI.rot("%dº" % c.colocacao, 104 if k == 0 else 84, UI.TXT, UI.F_GRA, 1), 24)); var n := UI.rot(c.nome, 27, UI.INK, UI.F_FOR, 1); n.clip_text = true; vb.add_child(n)
+		var f := UI.quadro(Jogo.d.piloto if c.jogador else Dados.rival(c.nome).foto, UI.LIMA if c.jogador else c.cor, 176 if k == 0 else 152, 26); var lf := 176.0 if k == 0 else 152.0; f.position = Vector2(114 - lf * .5, -lf + 6); g.add_child(f)
+		if k == 0: var t := UI.icone("trofeu", 84, UI.OURO); t.position = Vector2(72, -lf - 82); g.add_child(t)
+		var tw := g.create_tween(); tw.tween_interval([.75, .4, .1][k]); tw.tween_callback(func(): Som.toca("peca", -6, [1.3, 1.12, 1.0][k])); tw.tween_property(g, "position:y", alt - h, .38).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		if c.jogador: tw.tween_callback(func(): UI.pop(f, 0.0, 1.35); v.confete())
+	_pod.create_tween().tween_callback(_sai_podio).set_delay(3.6)
+func _sai_podio() -> void:
+	if _pod == null or not _pod.visible or _res: return
+	_pod.visible = false; _resultado()
 
 func _resultado() -> void:
 	sim.encerrar()
@@ -595,6 +619,7 @@ func _resultado() -> void:
 		h.add_child(UI.rot(UI.tempo(c.fim).replace(".", ",") if k == 0 else "+" + UI.dec(sim.diferenca(c)), 21, UI.INK2 if not c.jogador else UI.INK, UI.F_NUM))
 	if not r.copa.is_empty():
 		var c0: Dictionary = Jogo.d.copa; var tx := "%s  +%d  ·  %d pontos" % [Jogo.copa_info().nome, r.copa.p, c0.p]
+		tx += "  ·  %dº" % r.copa.lugar
 		if not r.copa.novos.is_empty(): tx = "TROFÉU %s DA COPA!" % r.copa.novos[-1].nome.to_upper()
 		var sc := UI.selo(tx, Jogo.copa_info().cor, 25, UI.TXT); sc.size_flags_horizontal = SIZE_SHRINK_CENTER; vb.add_child(sc)
 	# prêmios
@@ -605,6 +630,7 @@ func _resultado() -> void:
 	if r.bonus > 0: vp.add_child(_linha("%d ultrapassagens" % r.ultra, r.bonus))
 	if r.nem > 0: vp.add_child(_linha("Venceu o Nêmesis %s" % r.nem_nome, r.nem))
 	if r.aposta > 0: vp.add_child(_linha("Aposta do patrocinador", r.aposta))
+	if r.conta > 0: vp.add_child(_linha("Conta acertada com rival", r.conta))
 	if r.gemas > 0: vp.add_child(_linha("Gemas", r.gemas, "gema"))
 	var ht := UI.painel(UI.est(UI.OURO, UI.OURO, 14, UI.TINTA, 4), 14, 4); vb.add_child(ht); var hh := UI.hb(8); ht.add_child(hh)
 	hh.add_child(UI.rot("TOTAL", 28, UI.INK, UI.F_FOR)); hh.add_child(UI.mola()); var lt := UI.rot(UI.num(r.total), 38, UI.INK, UI.F_GRA); hh.add_child(lt); hh.add_child(UI.icone("moeda", 40))
@@ -629,7 +655,8 @@ func _resultado() -> void:
 	var tw := create_tween(); tw.tween_interval(.5)
 	tw.tween_property(ba, "v", 1.0 if r.subiu or r.abriu_final else Jogo.d.pontos / 40.0, .7)
 	if r.subiu:
-		v.confete(); tw.tween_interval(.25); tw.tween_callback(func(): add_child(Carreira.Promocao.new(r.degraus)))
+		v.confete(); tw.tween_interval(.25); tw.tween_callback(func(): var pr := Carreira.Promocao.new(r.degraus); add_child(pr); pr.fechou.connect(_rivais_falam.bind(r.rivais)))
+	elif not r.rivais.is_empty(): tw.tween_interval(.4); tw.tween_callback(_rivais_falam.bind(r.rivais))
 	var nd := Jogo.desafios_pendentes()
 	if nd > 0:
 		var bn := UI.botao("Desafios: %d prêmio%s esperando" % [nd, "s" if nd > 1 else ""], "ouro", func(): sair.emit("desafios"), "alvo", 25, 62); vb.add_child(bn)
@@ -639,6 +666,16 @@ func _resultado() -> void:
 		var b := UI.botao(q[0], q[1], func(): sair.emit(q[2]), "", 27, 94); b.size_flags_horizontal = SIZE_EXPAND_FILL; hb.add_child(b)
 	var b2 := UI.botao("PRÓXIMA", "coral" if Jogo.d.final else "lima", func(): sair.emit("corrida"), "bandeira", 36, 94); b2.size_flags_horizontal = SIZE_EXPAND_FILL; b2.size_flags_stretch_ratio = 2.0; hb.add_child(b2)
 	UI.pop.call_deferred(p); Som.toca("moeda", -4)
+
+## Um rival mudou de ideia sobre você nesta corrida: conta na hora (no máximo dois por vez).
+func _rivais_falam(ev: Array) -> void:
+	var fs := []
+	for e in ev.slice(0, 2):
+		var tx: String = {"furia": "%s Agora é pessoal!\n(Está furioso. Termine na frente e ganhe %d moedas.)" % [Dados.FALAS[e[0]][0], Jogo.premio_conta()],
+			"conta": "Tá bom, tá bom. Você venceu essa.\n(Conta acertada: +%d moedas. A raiva passou.)" % Jogo.premio_conta(),
+			"amigo": "%s\n(Respeito conquistado: +1 ficha de piloto, e mira nos outros.)" % Dados.FALAS[e[0]][1]}[e[1]]
+		fs.append([Dados.rival(e[0]).foto, e[0].to_upper(), tx])
+	if not fs.is_empty(): add_child(Carreira.Dialogo.new(fs))
 
 ## Roda desenhada com a cor do composto.
 class Pneu extends Control:

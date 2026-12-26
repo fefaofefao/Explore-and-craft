@@ -10,14 +10,19 @@ Fora do ciclo (só com decisão do dono do jogo): publicação na Play Store, an
 - Menos linear: Sede com 3 ramos e 15 obras; rivais com memória, humor, falas e trégua pelo rádio.
 - Som: música em camadas, motor com marchas, rival passando, torcida, pneu cantando, abafado na hora de decidir.
 
+## Feito na 1.5.0
+- Rivais com malha leve de longe e sombra de uma malha só: a cena caiu de 470 para cerca de 390 mil triângulos no nível alto e de 327 para 276 mil no mínimo.
+- Copa com classificação dos 12 rivais e prêmio na segunda-feira.
+- Rival furioso vira conta a acertar (moedas); respeito conquistado dá 1 ficha, uma vez por rival.
+- Pódio animado, torcida em 3D nas primeiras fileiras, explicação na primeira visita de Desafios e Sede.
+- 16 sons de carta, um por carta; a fusão toca os dois juntos.
+
 ## Próximas (em ordem)
 1. Conferir no celular: quadros por segundo mostrados em Ajustes e volume de cada som. Ajustar os níveis com esse número.
-2. Triângulos dos carros: cerca de 3/4 do peso da cena são os 8 carros com contorno e sombra. Fazer uma versão leve para rivais.
-3. Copa: placar com os rivais da semana, não só pontos próprios.
-4. Rivais: evento curto quando o humor muda de faixa e prêmio por virar parceiro.
-5. Sede: mostrar as obras em 3D no fundo da tela.
-6. Pódio e cerimônia com os retratos novos e a torcida.
-7. Público das arquibancadas: hoje é um desenho plano; dar volume às primeiras fileiras.
-8. Tutorial curto para Desafios e Sede na primeira visita.
-9. Som das cartas: um timbre próprio para cada uma, com versão forte na fusão.
-10. Economia: repetir `tools/economia.sh 6 com` e `sem` depois de mexer em prêmios (meta: diferença menor que 15%).
+2. Sede: mostrar as obras em 3D no fundo da tela.
+3. Carro do jogador: metade do peso que sobra; testar contorno só em volta da silhueta.
+4. Fim de semana: capa própria para cada Copa na tela de preparação.
+5. Conquistas: título para mostrar ao lado do nome do jogador.
+6. Rival parceiro: carta de presente na corrida quando ele está logo à frente.
+7. Garagem: mostrar no carro a peça que está sendo comparada.
+8. Economia: repetir `tools/economia.sh 6 com` e `sem` depois de mexer em prêmios (meta: diferença menor que 15%).

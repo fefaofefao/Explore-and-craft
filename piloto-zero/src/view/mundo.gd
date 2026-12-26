@@ -309,7 +309,7 @@ func _portoes() -> void:
 
 func _arquibancadas() -> void:
 	mat_torcida = _sh("torcida")
-	var est := Malha.new(); var pub := Malha.new()
+	var est := Malha.new(); var pub := Malha.new(); var filas: int = [0, 1, 2, 3][detalhe]; var tg: Array[Transform3D] = []; var cg := []; var roupas := [Color("ff3b4b"), Color("ffc21a"), Color("2f6bff"), Color("fff6e6"), Color("18b06a"), Color("8a3ffc")]
 	var vagas := [[-75.0, -19.0], [-28.0, -19.0], [40.0, -19.0], [95.0, -19.0]]
 	# mais algumas nas curvas, do lado de fora
 	var ult := 200.0
@@ -326,7 +326,11 @@ func _arquibancadas() -> void:
 		var L := 34.0
 		est.pinta(Color("7d879c") if _noite() == 0 else Color("2f3654"))
 		for k in 6: est.caixa(ce + ba * Vector3(0, (k + 1) * .55 - .8, k * 1.25), Vector3(L, (k + 1) * 1.1 + 1.6, 1.25), ba)
-		for k in 6:
+		for k in filas: # as primeiras fileiras são gente de verdade
+			for w in 32:
+				if rng.randf() < .07: continue
+				tg.append(Transform3D(ba * Basis(Vector3.UP, rng.randf_range(-.35, .35)) * Basis.from_scale(Vector3.ONE * rng.randf_range(1.05, 1.28)), ce + ba * Vector3(-L * .5 + 1.0 + w * 1.04, (k + 1) * 1.1, k * 1.25 - .2 + rng.randf_range(-.1, .1)))); var cr: Color = roupas.pick_random().srgb_to_linear(); cg.append(Color(cr.r, cr.g, cr.b, rng.randf()))
+		for k in range(filas, 6):
 			var y := (k + 1) * 1.1 + .02 + .0; var z := k * 1.25 - .55
 			var u0 := k / 6.0
 			var i0 := pub.v.size()
@@ -341,6 +345,18 @@ func _arquibancadas() -> void:
 	add_child(est.no(_vc()))
 	mat_torcida.render_priority = 0
 	var pn := pub.no(mat_torcida, false); add_child(pn)
+	mat_gente = _sh("gente")
+	var g := Malha.new(); g.pinta(Color(1, 1, 1, 0)); g.cone(Vector3.ZERO, Vector3(0, .62, 0), .17, .23, 7); g.esfera(Vector3(0, .62, 0), Vector3(.23, .12, .2), 7, 3)
+	for l in [-1, 1]: g.cone(Vector3(l * .22, .60, 0), Vector3(l * .34, .98, -.10), .075, .06, 5, true)
+	g.pinta(Color(1, 0, 0, 1)); g.esfera(Vector3(0, .90, 0), Vector3(.185, .20, .185), 8, 5)
+	for l in [-1, 1]: g.esfera(Vector3(l * .35, 1.03, -.11), Vector3(.075, .075, .075), 5, 3)
+	g.pinta(Color(0, 1, 0, 1)); g.esfera(Vector3(0, .955, .035), Vector3(.20, .175, .19), 8, 4)
+	var br := []; br.resize(tg.size()); br.fill(Color.WHITE)   # sem cor de instância o modo Compatibilidade zera a cor do vértice
+	_multi(g.mesh(), mat_gente, tg, false, br, cg, 150.0)
+
+var mat_gente: ShaderMaterial
+func festa(f: float) -> void:
+	for q in [mat_torcida, mat_gente]: q.set_shader_parameter("festa", f)
 
 # ---------- terreno ----------
 var _nivel := 0.0
