@@ -1,0 +1,5 @@
+.godot/
+__pycache__/
+*.tmp
+export_credentials.cfg
+*.idsig

@@ -1,0 +1,81 @@
+extends Node
+## Joga e fotografa: telas.tscn -- <pasta> <roteiro> [pista]
+## Os quadros não fotografados não são desenhados (precisa de --fixed-fps).
+var m; var pasta: String
+func foto(n: String) -> void:
+	RenderingServer.render_loop_enabled = true
+	for i in 4: await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [pasta, n]); print("foto ", n)
+	RenderingServer.render_loop_enabled = false
+func esp(s: float) -> void: await get_tree().create_timer(s).timeout
+func _ready() -> void:
+	seed(5)
+	RenderingServer.render_loop_enabled = false
+	var a := OS.get_cmdline_user_args(); pasta = a[0]
+	Jogo.sem_salvar = true; Jogo.d = Jogo.novo(); Jogo.d.missoes = [{"id": "corridas", "p": 3}, {"id": "podios", "p": 1}, {"id": "passar", "p": 6}]
+	for s in Dados.SLOTS: Jogo.d.equip[s] = Jogo.nova_peca([2, 5, 4, 3, 6][Dados.SLOTS.find(s)], s)
+	for i in 11: Jogo.d.inv.append(Jogo.nova_peca(1 + i % 8))
+	Jogo._arrumar(); Jogo.d.moedas = 4520; Jogo.d.gemas = 230; Jogo.d.liga = 3; Jogo.d.pontos = 22; Jogo.d.passe_xp = 560; Jogo.d.passe_pego = [1, 2]; Jogo.d.nemesis = "Kira Sato"
+	m = load("res://src/main.tscn").instantiate(); m.ultima_pista = a[2] if a.size() > 2 else "baia"
+	add_child(m); await esp(1.0)
+	await call(a[1]); get_tree().quit()
+func menus() -> void:
+	await foto("inicio"); m.mostrar("garagem"); await esp(1.2); await foto("garagem")
+	m.tela._sortear(5); await esp(1); await foto("revelar"); m.janelas.get_child(0).fechar(); m.popup(Telas.Chances.new(m)); await esp(.6); await foto("chances"); m.janelas.get_child(-1).fechar()
+	m.popup(Telas.Ficha.new(m, Jogo.d.inv[0], false)); await esp(.6); await foto("ficha"); m.janelas.get_child(-1).fechar(); m.popup(Telas.Pinturas.new(m)); await esp(.6); await foto("pinturas"); m.janelas.get_child(-1).fechar()
+	m.mostrar("loja"); await esp(.6); await foto("loja"); m.mostrar("passe"); await esp(.6); await foto("passe"); m.popup(Telas.Ajustes.new(m)); await esp(.6); await foto("ajustes")
+func corrida() -> void:
+	var a := OS.get_cmdline_user_args()
+	m.forcar_pista = m.ultima_pista; m.preparar(); await esp(1.0); await foto("roleta"); await esp(2.4); await foto("preparar")
+	var pr = m.janelas.get_child(0)
+	if a.size() > 3 and a[3] == "chuva": pr.sim.chuva_ini = 8.0; pr.sim.chuva_fim = 90.0
+	pr._ir(); await esp(3.0); await foto("contagem")
+	var h: Hud = m.tela; var tirou := {}; var g := 0; var alvo_box := false
+	while h._res == null and g < 16000:
+		g += 1
+		if h._estado == "contagem" and h._verde: h._tocar_largada()
+		if h._estado == "cartas":
+			if not tirou.has("cartas") or (h.sim.eu.portao == 5 and not tirou.has("cartas2")):
+				await esp(.5); await foto("cartas" if not tirou.has("cartas") else "cartas2"); if tirou.has("cartas"): tirou.cartas2 = 1
+				tirou.cartas = 1
+			h._pegar(h.sim.melhor_oferta())
+		if h._radio_no and not tirou.has("radio"): tirou.radio = 1; await esp(.4); await foto("radio"); h._responder(true)
+		if h._estado == "corrida":
+			var eu := h.sim.eu
+			if not tirou.has("corrida") and h.sim.tempo > 2.6: tirou.corrida = 1; await foto("corrida")
+			if eu.boost_t > 0.5 and h.sim.tempo > 9 and not tirou.has("nitro"): tirou.nitro = 1; await foto("impulso")
+			if not eu.fusoes.is_empty() and not tirou.has("fusao"): tirou.fusao = 1; await esp(.5); await foto("fusao")
+			if h.sim.chuva > .9 and not tirou.has("chuva"): tirou.chuva = 1; await foto("chuva")
+			if h.sim.tempo > 22 and not alvo_box and h.sim.pode_box(): alvo_box = true; h._abrir_box(); await esp(.4); await foto("escolha_box"); h.sim.pedir_box("macio"); h.camada.get_node("Comp").queue_free()
+			if h._box_no and not tirou.has("box"): tirou.box = 1; await esp(.3); await foto("box"); h._toque_pit()
+			if h.sim.tempo > 62 and not tirou.has("reb") and h.sim.pode_rebobinar(): tirou.reb = 1; h._rebobinar(); await esp(.5); await foto("rebobinar")
+			if h.sim.tempo > 50 and not tirou.has("meio"): tirou.meio = 1; await foto("meio")
+		if h._estado == "fim" and not tirou.has("fim"): tirou.fim = 1; await esp(.6); await foto("chegada")
+		await get_tree().process_frame
+	await esp(2.0); await foto("resultado"); print("tempo ", h.sim.eu.fim, " pos ", h.sim.eu.colocacao)
+
+## Duas corridas seguidas no automático, passando pelas trocas de tela.
+func fluxo() -> void:
+	Jogo.d.auto = true; Jogo.d.vel2 = true
+	m.preparar()
+	for k in 2:
+		await esp(3.5); m.janelas.get_child(0)._ir()
+		await esp(1.0)
+		while m.nome_tela != "corrida" or m.tela._res == null: await get_tree().process_frame
+		await esp(1.0); print("corrida ", k + 1, " pos ", m.tela.sim.eu.colocacao, " moedas ", Jogo.d.moedas, " nos ", Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+		if k == 0: m.tela.sair.emit("corrida")
+	m.tela.sair.emit("garagem"); await esp(1.0); print(m.nome_tela); m.tela._fundir(); await esp(.3); m.mostrar("inicio"); await esp(1.0); print(m.nome_tela)
+	# salvar e carregar de volta
+	Jogo.sem_salvar = false; Jogo.salvar(); Jogo.salvar(); var a := JSON.stringify(Jogo.d.equip) + str(Jogo.d.moedas); Jogo.carregar(); print("salvo ok: ", a == JSON.stringify(Jogo.d.equip) + str(Jogo.d.moedas))
+	for f in ["", ".bak"]: DirAccess.remove_absolute(Jogo.ARQ + f)
+	Jogo.sem_salvar = true
+func icone() -> void:
+	var sv := SubViewport.new(); sv.size = Vector2i(864, 864); sv.transparent_bg = true; sv.own_world_3d = true; sv.msaa_3d = Viewport.MSAA_8X; sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS; add_child(sv)
+	var we := WorldEnvironment.new(); var e := Environment.new(); e.background_mode = Environment.BG_CLEAR_COLOR; e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color("c9d6ff"); e.ambient_light_energy = .55; we.environment = e; sv.add_child(we)
+	var l := DirectionalLight3D.new(); l.rotation_degrees = Vector3(-50, 30, 0); l.light_energy = 1.25; l.shadow_enabled = true; sv.add_child(l)
+	Jogo.d.equip.asa_t.g = 1; Jogo.d.equip.asa_d.g = 1; Jogo.d.equip.motor.g = 1; Jogo.d.equip.carro.g = 1; Jogo.d.equip.pneus.g = 1
+	var c := Carro3D.new(); sv.add_child(c); c.do_jogador(); c.formato(8, 8); c.pneu(Color("d8ff3e")); c.rotation.y = 2.5
+	var cam := Camera3D.new(); sv.add_child(cam); cam.position = Vector3(0, 3.4, 8.6); cam.look_at(Vector3(0, .35, 0)); cam.fov = 37
+	RenderingServer.render_loop_enabled = true
+	for i in 6: await get_tree().process_frame
+	sv.get_texture().get_image().save_png(pasta + "/carro_icone.png"); print("ok")
