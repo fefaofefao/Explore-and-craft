@@ -3,6 +3,7 @@ extends Node
 ## uso: economia.tscn -- [carreiras por perfil]
 const T := {"auto": [[2, 4, 4, 8, 4, 8, 8, 21], [7, 9, 5, 12, 5, 7, 8, 7], [17, 11, 7, 8, 9, 4, 3, 1]],
 	"boa": [[11, 9, 9, 6, 8, 3, 9, 5], [24, 10, 7, 6, 7, 1, 3, 2], [32, 13, 4, 4, 2, 1, 2, 2]]}
+var ganhos := true   # falso = como era antes das tarefas do dia e da sede
 var R := RandomNumberGenerator.new()
 func pos(ratio: float, hab: float) -> int:
 	var x := clampf(log(ratio) / log(1.4) + 1.0, -0.3, 2.3); var i := clampi(int(floorf(x)), 0, 1); var f := x - i
@@ -22,7 +23,9 @@ func carreira(hab: float, ads: bool, c: Corrida) -> Dictionary:
 		n += 1; var ratio := Jogo.nota() / Dados.forca_rivais(Jogo.d.liga); if n % 10 == 0: rel.append(ratio)
 		var q := pos(ratio, hab); if q == 1: vit += 1
 		var ch: String = Dados.LIGA_INFO[Dados.liga_idx(Jogo.d.liga)].chefe if Jogo.d.final else ""
-		c.chefe = ch; c.eu.colocacao = q; c.ultrapassagens = 5; var k := 1; c.ordem.clear()
+		if n % 12 == 1: # dia novo a cada 12 corridas: presente, tarefas, conquistas e obras na sede
+			Jogo.dia_teste = Time.get_date_string_from_unix_time(1767225600 + 86400 * (n / 12)); Jogo.virar_dia(); if ganhos: Jogo.pegar_presente()
+		c.chefe = ch; c.largada_boa = R.randf() < .4; c.eu.colocacao = q; c.ultrapassagens = 5; var k := 1; c.ordem.clear()
 		for o in c.carros:
 			if o == c.eu: continue
 			if k == q: k += 1
@@ -34,6 +37,13 @@ func carreira(hab: float, ads: bool, c: Corrida) -> Dictionary:
 			if not tem: (c.carros[1] if c.carros[1] != c.eu else c.carros[2]).nome = ch
 		var ant: int = Jogo.d.liga; var r := Jogo.concluir_corrida(c)
 		if ads: Jogo.ganhar(r.total)
+		if ganhos:
+			for i in 3: Jogo.pegar_diaria(i)
+			Jogo.abrir_bau()
+			for q2 in Dados.CONQUISTAS: Jogo.pegar_conquista(q2)
+			for i in 5: for ra in Dados.SEDE: if Jogo.trava_no(ra, i) == "": Jogo.construir(ra, i)
+			while Jogo.d.gemas >= 130 and Jogo.d.inv.size() < Jogo.d.vagas - 3: # gemas viram caixa roxa
+				Jogo.d.gemas -= 130; for i in 3: Jogo.d.inv.append(Jogo.nova_peca(maxi(1, Dados.peca_teto(Jogo.d.liga) - randi() % 2)))
 		for l in range(ant + 1, Jogo.d.liga + 1): if l % 5 == 0: marco[l] = n
 		for i in 3: Jogo.coletar_missao(i)
 		for l in range(1, Jogo.passe_nivel() + 1): Jogo.pegar_passe(l)
@@ -46,7 +56,7 @@ func carreira(hab: float, ads: bool, c: Corrida) -> Dictionary:
 		var melhor: String = Jogo.d.piloto
 		for id in Jogo.d.pilotos: if Dados.pil_ritmo(id, Jogo.d.pilotos[id].e) > Dados.pil_ritmo(melhor, Jogo.d.pilotos[melhor].e): melhor = id
 		Jogo.d.piloto = melhor
-		while Jogo.d.moedas >= Dados.custo_sorteio(Jogo.d.liga):
+		while Jogo.d.moedas >= Jogo.custo_sorteio():
 			Jogo.equipar_melhores()
 			if Jogo.d.inv.size() > 8: _funde(); Jogo.equipar_melhores()
 			if Jogo.d.inv.size() > 16: for p in Jogo.d.inv.duplicate(): if p.g <= Dados.peca_teto(Jogo.d.liga) - 2: Jogo.vender(p)
@@ -61,6 +71,7 @@ func _funde() -> void:
 func _ready() -> void:
 	Jogo.sem_salvar = true; R.seed = 7; seed(7)
 	var a := OS.get_cmdline_user_args(); var N := int(a[0]) if a.size() > 0 else 6
+	ganhos = not (a.size() > 2 and a[2] == "sem")
 	Jogo.d = Jogo.novo(); var c := Corrida.new(Pista.new(Dados.PISTAS[0]), Jogo.dados_piloto(), 0, 3)
 	var so := int(a[1]) if a.size() > 1 else -1; var i_ := -1
 	for q in [["automatico", 0.0, false], ["medio", .5, false], ["bom", 1.0, false], ["medio+anuncio", .5, true], ["bom+anuncio", 1.0, true]]:

@@ -27,6 +27,7 @@ var _manchas := {}
 var _giro := {}
 var _camd := 0.0
 var _cams := 0.0
+var _canta := 0.0
 static var _tex: GradientTexture2D
 
 func montar(s: Corrida) -> void:
@@ -126,8 +127,30 @@ func _process(dt: float) -> void:
 	_chuva.emitting = sim.chuva > 0.12
 	_chuva.global_position = cam.global_position - cam.global_basis.z * 14.0 + Vector3.UP * 8.0
 	var eu := sim.eu
-	Som.motor(clampf(eu.v / 95.0, 0.0, 1.2) + (0.08 if eu.boost_t > 0 else 0.0) if sim.largou else 0.12 + 0.10 * absf(sin(_cam_t * 2.2)), 0.0 if modo_cam == "podio" else (0.35 if pausado else 1.0))
+	_sons(dt)
+
+func _sons(dt: float) -> void:
+	var eu := sim.eu; var fim := modo_cam == "podio"; var vol := 0.0 if fim else (0.45 if pausado else 1.0)
+	Som.motor(eu.v + (6.0 if eu.boost_t > 0.0 else 0.0), vol, dt, .22 * absf(sin(_cam_t * 2.2)) if not sim.largou else 0.0)
+	var perto: Corrida.Carro = null; var gap := 60.0; var disputa := false
+	for c in sim.carros:
+		if c.jogador or c.box_fase != 0: continue
+		var g := c.s - eu.s
+		if absf(g) < 13.0: disputa = true
+		if absf(g) < absf(gap): gap = g; perto = c
+	Som.rival(0.0 if perto == null or fim or not sim.largou else vol * (1.0 - absf(gap) / 60.0), perto.v if perto else 0.0, (eu.v - perto.v) * signf(gap) if perto else 0.0, (perto.d - eu.d) / 7.0 if perto else 0.0)
+	var pi := sim.pista; var ate: float = absf(fposmod(eu.s + pi.L * .5, pi.L) - pi.L * .5)
+	Som.multidao(.9 if fim else clampf(1.0 - ate / 190.0, 0.0, 1.0) * (.55 if pausado else .85))
+	var canta := 0.0
+	if not pausado and not fim and sim.largou and eu.box_fase == 0:
+		canta = clampf((absf(pi.curva_em(eu.s)) * eu.v * eu.v - 24.0) / 22.0, 0.0, .8) * (1.0 - sim.chuva * .8)
+		if eu.freando and eu.v > 45.0: canta = maxf(canta, .45 * (1.0 - sim.chuva * .8))
+		if eu.roda_t > 0.0: canta = 1.0
+	_canta = move_toward(_canta, canta, dt * 6.0); Som.pneu(_canta)
 	Som.chuva(sim.chuva)
+	var volta := int(maxf(eu.s, 0.0) / pi.L)
+	Som.tensao(.12 + (.42 if disputa else 0.0) + (.30 if volta >= sim.voltas - 1 else 0.0) + (.18 if eu.boost_t > 0.0 else 0.0) + (.35 if eu.s < 260.0 else 0.0), dt)
+	Som.abafar(pausado and not fim, dt)
 
 func _posicionar(dt: float) -> void:
 	for i in carros.size():

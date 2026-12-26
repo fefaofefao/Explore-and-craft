@@ -132,6 +132,16 @@ var chefe := ""                        # rival da Final da liga
 var hab := ""                          # habilidade do piloto e sua força
 var hv := 0.0
 var ef := ""
+var copa := ""                         # regra da Copa do fim de semana
+var sede := []                         # melhorias construídas na equipe do jogador
+var humor := {}                        # nome do rival -> -3 (furioso) .. 3 (respeito)
+var paz := {}                          # nome -> hora em que a trégua acaba
+var golpes_dei := {}
+var tregua_ok := {}
+var quebrou_tregua := {}
+var choveu := false
+var largada_boa := false
+var _fala_t := 0.0
 
 func _init(def_pista: Pista, meu: Dictionary, liga: int, semente := 0, n_voltas := 3) -> void:
 	pista = def_pista
@@ -141,12 +151,15 @@ func _init(def_pista: Pista, meu: Dictionary, liga: int, semente := 0, n_voltas 
 		rng.seed = semente
 	else:
 		rng.randomize()
-	nemesis = meu.get("nemesis", "")
+	nemesis = meu.get("nemesis", ""); copa = meu.get("copa", ""); sede = meu.get("sede", [])
+	for k in meu.get("rel", {}): humor[k] = int(meu.rel[k].h)
+	if copa == "relampago": voltas = 2
 	talentos = meu.get("talentos", {}); marcas = meu.get("marcas", {})
 	rebobinas = 1 + int(talentos.get("rebobina", 0))
 	trocas = 1 + int(talentos.get("troca", 0)) + (1 if conj("coringa", 2) else 0)
 	chefe = meu.get("chefe", ""); hab = meu.get("hab", ""); hv = float(meu.get("hv", 0))
 	if hab == "tempo": rebobinas += 1
+	if "replay" in sede: rebobinas += 1
 	if hab == "sabia": trocas += int(hv)
 	var nomes := Dados.RIVAIS.duplicate()
 	for i in range(nomes.size() - 1, 0, -1):
@@ -204,10 +217,15 @@ func _init(def_pista: Pista, meu: Dictionary, liga: int, semente := 0, n_voltas 
 		if chuva_ini < 0.0:
 			chuva_ini = 0.0
 			chuva = 0.8
+	if copa == "chuva": chance_chuva = 1.0; chuva_ini = 0.0; chuva_fim = 9999.0; chuva = 1.0
 	if rng.randf() < 0.7: dia = ["vento", "suja", "quente", "energia"][rng.randi() % 4]
 	if conj("faisca", 2): eu.m_acel *= 1.10
 	if conj("pluma", 2): eu.m_curva *= 1.015
 	if conj("tita", 2): eu.m_gasto *= 0.8
+	if "esteira" in sede: eu.m_vacuo *= 1.2
+	if "trilho" in sede: eu.m_curva *= 1.012
+	if "borracha" in sede: eu.m_gasto *= 0.9
+	if "muralha" in sede: eu.escudo_t = 7.0
 	match hab: # habilidades que valem desde a largada
 		"borracha": eu.m_gasto *= 1.0 - hv / 100.0
 		"vacuo": eu.m_vacuo *= 1.0 + hv / 100.0
@@ -219,6 +237,11 @@ func _init(def_pista: Pista, meu: Dictionary, liga: int, semente := 0, n_voltas 
 	if conj("coringa", 4):
 		var livres := Dados.CARTAS.keys().filter(func(k): return k != "anfibio" and not eu.cartas.has(k))
 		dar_carta(eu, {"id": livres[rng.randi() % livres.size()], "rar": 1})
+	if "mao" in sede: dar_carta(eu, {"id": _carta_livre(eu), "rar": 0})
+	if copa == "caos":
+		for c in carros:
+			for i in 2: dar_carta(c, {"id": _carta_livre(c), "rar": rng.randi_range(0, 2)})
+	fusoes_feitas = 0
 	eventos.clear()
 	for c in carros:
 		if not c.jogador:
@@ -243,6 +266,10 @@ func _atributos(c: Carro, a: Dictionary) -> void:
 	c.m_gasto = 1.0 / (1.0 + float(a.get("pneus", 0)) * 0.010)
 	c.m_vacuo = 1.0 + float(a.get("carro", 0)) * 0.018
 
+func _carta_livre(c: Carro) -> String:
+	var livres := Dados.CARTAS.keys().filter(func(k): return k != "anfibio" and not c.cartas.has(k))
+	return livres[rng.randi() % livres.size()]
+
 ## Para que lado a pista puxa hoje: +1 pede asa baixa (retas), -1 pede asa alta (curvas).
 func favor(agua := 0.0) -> float:
 	return clampf(pista.retas + {"vento": 0.6, "suja": -0.6}.get(dia, 0.0) - agua * 1.2, -1.5, 1.5)
@@ -262,6 +289,7 @@ func largar(qualidade: float) -> void:
 		var q := qualidade if c.jogador else rng.randf_range(0.1, 0.75)
 		if c.jogador and talentos.has("largada"):
 			q *= 1.4
+		if c.jogador and "arranque" in sede and q > 0.0: q *= 1.2
 		if c.jogador and hab == "largada" and q > 0.0: q *= 1.0 + hv / 100.0
 		if q < 0.0:
 			c.lento_t = 0.8
@@ -276,6 +304,8 @@ func passo(dt: float) -> void:
 	if not largou or acabou:
 		return
 	tempo += dt
+	_fala_t -= dt
+	if chuva > 0.5: choveu = true
 	_clima(dt)
 	_foto_t -= dt
 	if _foto_t <= 0.0:
@@ -539,6 +569,7 @@ func _passagens(c: Carro, antes: float) -> void:
 			if melhor_volta < 0.0 or tv < melhor_volta: melhor_volta = tv
 			ev("volta", {"n": v + 1, "tempo": tv})
 			_volta_ini = tempo
+			if "muralha" in sede and v < voltas: c.escudo_t = maxf(c.escudo_t, 7.0)
 		if v >= voltas:
 			c.fim = tempo - (c.s - voltas * L) / maxf(c.v, 1.0)
 			ev("chegou", {"c": c})
@@ -665,12 +696,30 @@ func _vale_usar(c: Carro, id: String) -> bool:
 
 func _na_frente(c: Carro, alcance: float) -> Carro:
 	var m: Carro = null
+	# rival furioso procura você primeiro; em trégua ou com respeito, prefere os outros
+	if not c.jogador:
+		var x0 := eu.s - c.s; var h: int = humor.get(c.nome, 0)
+		if h <= -2 and not em_paz(c) and x0 > 0.0 and x0 < alcance * 0.7 and eu.box_fase == 0 and eu.fim < 0.0: return eu
+		if h >= 2 or em_paz(c):
+			for o in carros:
+				var x := o.s - c.s
+				if o != c and o != eu and x > 0.0 and x < alcance and o.box_fase == 0 and o.fim < 0.0 and (m == null or x < m.s - c.s): m = o
+			return m
 	var g := alcance
 	for o in carros:
 		var x := o.s - c.s
 		if o != c and x > 0.0 and x < g and o.box_fase == 0 and o.fim < 0.0:
 			g = x; m = o
 	return m
+
+func em_paz(c: Carro) -> bool:
+	return float(paz.get(c.nome, -1.0)) > tempo
+
+## Um rival fala com você: qual é o tipo de momento em Dados.FALAS. Uma fala por vez, com intervalo.
+func _fala(c: Carro, qual: int) -> void:
+	if c.jogador or _fala_t > 0.0 or not Dados.FALAS.has(c.nome): return
+	_fala_t = 11.0
+	ev("fala", {"c": c, "txt": Dados.FALAS[c.nome][qual]})
 
 ## Disparo manual do jogador: 40% mais forte que o automático.
 func tocar_ativa(id: String) -> bool:
@@ -722,12 +771,17 @@ func golpe(de: Carro, em: Carro, id: String, forca: float, dur: float) -> void:
 		return
 	if em.jogador and talentos.has("blindagem"): dur *= 0.65
 	if em.jogador and conj("tita", 4): dur *= 0.6
+	if em.jogador and "casco" in sede: dur *= 0.85
 	if em.jogador and hab == "casca": dur *= 1.0 - hv / 100.0; _troco = dur + 0.1
 	em.lento_t = maxf(em.lento_t, dur)
 	em.lento_f = clampf(forca, 0.0, 0.7)
 	if id in ["foguete", "oleo"]:
 		em.roda_t = 0.7 * (0.65 if em.jogador and talentos.has("blindagem") else 1.0)
 	ev("golpe", {"de": de, "em": em, "id": id})
+	if de.jogador and not em.jogador:
+		golpes_dei[em.nome] = int(golpes_dei.get(em.nome, 0)) + 1
+		if em_paz(em): paz.erase(em.nome); quebrou_tregua[em.nome] = true
+		_fala(em, 2)
 
 func _manchas(dt: float) -> void:
 	for i in range(manchas.size() - 1, -1, -1):
@@ -786,7 +840,7 @@ func _box(c: Carro, dt: float) -> void:
 				c.box_fase = 2
 				c.box_t = 0.0
 				c.parado_t = 2.6 if not c.jogador else (3.4 if not auto else 2.5)
-				if c.jogador and talentos.has("box"): c.parado_t *= 0.7
+				if c.jogador: c.parado_t *= _f_box()
 				ev("box_parou", {"c": c})
 		2:
 			c.box_t += dt
@@ -808,10 +862,12 @@ func _box(c: Carro, dt: float) -> void:
 					c.vd = 0.0
 	_passagens(c, antes)
 
+func _f_box() -> float: return (0.7 if talentos.has("box") else 1.0) * (0.85 if "macaco" in sede else 1.0)
+
 ## Minijogo do pit stop: precisao 1 = perfeito, 0 = ruim.
 func box_toque(precisao: float) -> void:
 	if eu.box_fase != 2: return
-	eu.parado_t = maxf(eu.box_t + 0.05, lerpf(3.4, 1.7, precisao) * (0.7 if talentos.has("box") else 1.0))
+	eu.parado_t = maxf(eu.box_t + 0.05, lerpf(3.4, 1.7, precisao) * _f_box())
 	if precisao > 0.85:
 		box_perfeito += 1
 		_impulso(eu, 0.0, 0.0)
@@ -852,13 +908,14 @@ func _ultrapassou(c: Carro, o: Carro) -> void:
 	if c.val("embalo") > 0.0:
 		_impulso(c, 2.5, c.val("embalo"))
 	if c.jogador and hab == "embalo": _impulso(c, 2.5, hv / 100.0)
+	if c.jogador and "dono" in sede: _impulso(c, 2.5, 0.06)
 	if c.tem("cacador"):
 		for id in c.recarga: c.recarga[id] -= 5.0
 	if c.jogador:
 		ultrapassagens += 1
-		ev("passei", {"o": o})
+		ev("passei", {"o": o}); if rng.randf() < 0.4: _fala(o, 4)
 	elif o.jogador:
-		ev("levei", {"o": c})
+		ev("levei", {"o": c}); if rng.randf() < 0.6: _fala(c, 3)
 
 func diferenca(c: Carro) -> float:
 	if c.fim >= 0.0 and ordem[0].fim >= 0.0: return c.fim - ordem[0].fim
@@ -870,7 +927,7 @@ func diferenca(c: Carro) -> float:
 
 # ---------- rebobinar ----------
 func _fotografar() -> void:
-	var f := {"tempo": tempo, "chuva": chuva, "ultra": ultrapassagens, "extra": moedas_extra, "volta_ini": _volta_ini, "c": []}
+	var f := {"tempo": tempo, "chuva": chuva, "golpes": golpes_dei.duplicate(), "quebrou": quebrou_tregua.duplicate(), "ultra": ultrapassagens, "extra": moedas_extra, "volta_ini": _volta_ini, "c": []}
 	for c in carros: f.c.append(c.foto())
 	fotos.append(f)
 	if fotos.size() > int(REBOBINAR_SEG / PASSO_FOTO): fotos.pop_front()
@@ -900,7 +957,7 @@ func rebobinar() -> Array[Dictionary]:
 func restaurar(f: Dictionary) -> void:
 	tempo = f.tempo
 	chuva = f.chuva
-	ultrapassagens = f.ultra
+	ultrapassagens = f.ultra; golpes_dei = f.golpes.duplicate(); quebrou_tregua = f.quebrou.duplicate()
 	moedas_extra = f.extra
 	_volta_ini = f.volta_ini
 	for i in carros.size(): carros[i].revelar(f.c[i])
@@ -940,6 +997,12 @@ func _achar_radio() -> Dictionary:
 	if aposta.is_empty() and i > 1 and eu.s < (voltas - 0.7) * pista.L and _pode("aposta", 45):
 		var m := 2 if i > 3 else 1
 		ops.append({"id": "aposta", "txt": "Patrocinador aposta: passe %d %s em 25 s!" % [m, "carros" if m > 1 else "carro"], "a": "Valendo +%d" % (m * 60), "b": "Recusar", "m": m})
+	for j in [i - 1, i + 1]:
+		if j < 0 or j > 7 or tempo < 15.0 or not _pode("tregua", 60): continue
+		var o := ordem[j]; var h: int = humor.get(o.nome, 0)
+		if absf(o.s - eu.s) < 45.0 and h > -2 and Dados.FALAS.has(o.nome) and not em_paz(o):
+			ops.append({"id": "tregua", "txt": "%s propõe trégua: 30 s sem golpes entre vocês." % o.nome, "a": "Aceitar", "b": "Recusar e acelerar", "alvo": o, "foto": Dados.rival(o.nome).foto, "quem": o.nome.to_upper()})
+			break
 	if eu.bateria > 0.7 and _pode("motor", 50):
 		ops.append({"id": "motor", "txt": "Dá para liberar o mapa agressivo do motor.", "a": "Liberar (gasta pneu)", "b": "Manter e resfriar"})
 	return ops[rng.randi_range(0, ops.size() - 1)] if ops.size() > 0 else {}
@@ -973,6 +1036,9 @@ func responder(sim: bool, por_tempo := false) -> void:
 		"aposta":
 			if sim: aposta = {"meta": r.m, "base": ultrapassagens, "t": 25.0, "premio": r.m * 60}; msg = "Aposta valendo!"
 			else: msg = "Sem distrações, então"
+		"tregua":
+			if sim: paz[r.alvo.nome] = tempo + 30.0; tregua_ok[r.alvo.nome] = true; msg = "Trégua feita. Não acerte %s!" % r.alvo.nome
+			else: _impulso(eu, 2.5, 0.06); msg = "Aqui é corrida!"
 		"motor":
 			if sim: _impulso(eu, 5.0, 0.09); eu.pneu = maxf(0.0, eu.pneu - 0.08); msg = "Mapa agressivo ligado!"
 			else: eu.bateria = 1.0; msg = "Bateria cheia"

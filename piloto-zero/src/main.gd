@@ -9,6 +9,8 @@ var nome_tela := ""
 var margem := 0.0
 var ultima_pista := ""
 var forcar_pista := ""
+var aba_desafios := "hoje"
+var _copa := ""
 var _ocupado := false
 var _cam_ini: Camera3D
 var _t := 0.0
@@ -17,6 +19,7 @@ var _toasts: VBoxContainer
 func _ready() -> void:
 	randomize()
 	Engine.max_fps = 60
+	if Jogo.d.q_versao != str(ProjectSettings.get_setting("application/config/version")): Jogo.d.q_versao = str(ProjectSettings.get_setting("application/config/version")); Jogo.d.q_teto = 3  # versão nova: mede de novo
 	get_viewport().get_window().size_changed.connect(_margens)
 	ui = CanvasLayer.new(); add_child(ui)
 	_margens(); qualidade()
@@ -32,9 +35,40 @@ func _margens() -> void:
 	if OS.has_feature("mobile") and j.x > 0: margem = maxf(14.0, s.position.y * 720.0 / j.x + 6.0)
 
 func qualidade() -> void:
-	var q: int = Jogo.d.qualidade
-	get_viewport().scaling_3d_scale = [0.62, 0.85, 1.0][q]
-	get_viewport().msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][q]
+	var q := nivel()
+	get_viewport().scaling_3d_scale = [0.55, 0.68, 0.85, 1.0][q]
+	get_viewport().msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][q]
+	RenderingServer.directional_shadow_atlas_set_size(1024 if q < 2 else 2048, true)
+	Mundo.detalhe = q; Carro3D.traco_max = [16.0, 26.0, 38.0, 38.0][q]
+	var mu: Mundo = fundo if fundo is Mundo else (fundo.mundo if fundo is Corrida3D else null)
+	if mu: mu.qualidade()
+
+## 0 a 3. No automático quem decide é a medição feita durante as corridas.
+static func nivel() -> int:
+	return clampi(int(Jogo.d.q_nivel), 0, 3) if Jogo.d.qual_auto else [0, 2, 3][int(Jogo.d.qualidade)]
+
+var _jan_t := 0; var _jan_n := 0; var _ruins := 0; var _boas := 0; var _soma := 0.0; var _jans := 0
+func _mede() -> void:
+	if nome_tela != "corrida" or _ocupado or Jogo.sem_salvar: _jan_t = 0; return
+	var agora := Time.get_ticks_msec()
+	if _jan_t == 0: _jan_t = agora + 2000; _jan_n = 0; return   # os 2 primeiros segundos são de carga
+	if agora < _jan_t: _jan_n = 0; return
+	_jan_n += 1
+	if agora - _jan_t < 2500: return
+	avaliar(_jan_n * 1000.0 / (agora - _jan_t)); _jan_t = agora; _jan_n = 0
+
+## Recebe os quadros por segundo de uma janela de 2,5 s. Desce na hora; só sobe entre corridas.
+func avaliar(fps: float) -> void:
+	_soma += fps; _jans += 1
+	if not Jogo.d.qual_auto: return
+	_boas = _boas + 1 if fps >= 57.0 else 0
+	_ruins = _ruins + (2 if fps < 34.0 else 1) if fps < 49.0 else 0
+	if _ruins >= 2 and Jogo.d.q_nivel > 0:
+		Jogo.d.q_nivel -= 1; Jogo.d.q_teto = Jogo.d.q_nivel; _ruins = 0; _boas = 0; _jan_t = Time.get_ticks_msec() + 800; qualidade()
+func fim_medicao() -> void:
+	if _jans > 0: Jogo.d.fps = int(round(_soma / _jans))
+	if Jogo.d.qual_auto and _boas >= 8 and Jogo.d.q_nivel < Jogo.d.q_teto: Jogo.d.q_nivel += 1; qualidade()
+	_soma = 0.0; _jans = 0; _boas = 0; _ruins = 0; _jan_t = 0
 
 func _escurece(a: float, t := .22) -> void:
 	var tw := create_tween(); tw.tween_property(veu, "color:a", a, t); await tw.finished
@@ -50,7 +84,7 @@ func _troca_fundo(n: Node3D) -> void:
 func mostrar(n: String) -> void:
 	if _ocupado: return
 	_ocupado = true
-	var grupo := {"inicio": "pista", "loja": "", "passe": "", "pilotos": "", "carreira": "", "garagem": "oficina"}
+	var grupo := {"inicio": "pista", "loja": "", "passe": "", "pilotos": "", "carreira": "", "desafios": "", "sede": "", "garagem": "oficina"}
 	var troca3d: bool = grupo[n] != "" and (fundo == null or fundo.get_meta("g", "") != grupo[n])
 	if troca3d: await _escurece(1.0, .15 if fundo else 0.0); await get_tree().process_frame
 	_limpa()
@@ -66,8 +100,10 @@ func mostrar(n: String) -> void:
 		"passe": tela = Telas.Passe.new(self)
 		"pilotos": tela = Carreira.Pilotos.new(self)
 		"carreira": tela = Carreira.new(self)
+		"desafios": tela = Desafios.new(self, aba_desafios); aba_desafios = "hoje"
+		"sede": tela = Desafios.Sede.new(self)
 	ui.add_child(tela); ui.move_child(tela, 0)
-	Som.motor(0, 0); Som.chuva(0); Som.musica("menu")
+	Som.calar(); Som.musica("menu")
 	_ocupado = false
 	if veu.color.a > 0: _escurece(0.0, .3)
 	if n == "garagem" and not "oficina" in Jogo.d.visto and not Jogo.sem_salvar:
@@ -105,7 +141,7 @@ func _gira_camera() -> void:
 	_cam_ini.look_at(c.position + Vector3.UP * .35)
 
 func _process(dt: float) -> void:
-	_t += dt
+	_t += dt; _mede()
 	if _cam_ini and is_instance_valid(_cam_ini): _gira_camera()
 
 func tela_mudou() -> void:
@@ -128,8 +164,10 @@ func gratis(t: String) -> void:
 		_: Jogo.ganhar(1000, 100); toast("+1.000 moedas e +100 gemas", UI.OURO)
 	Som.toca("moeda"); Jogo.salvar()
 
-func preparar() -> void:
+func preparar(copa := "") -> void:
 	if janelas.get_child_count() > 0: return
+	_copa = copa
+	if copa != "": popup(Telas.Preparar.new(self, copa)); return
 	if Jogo.d.proposta: popup(Carreira.Propostas.new(self, func(): (func(): popup(Telas.Preparar.new(self))).call_deferred())); return
 	popup(Telas.Preparar.new(self))
 
@@ -146,8 +184,9 @@ func correr(sim: Corrida) -> void:
 	_escurece(0.0, .4)
 
 func _sair(d: String) -> void:
+	fim_medicao(); Jogo.salvar()
 	if d == "corrida":
-		await _ir_para("inicio"); preparar()
+		await _ir_para("inicio"); preparar(_copa if Jogo.copa_aberta() else "")
 	else: mostrar(d)
 func _ir_para(n: String) -> void:
 	await mostrar(n)
@@ -155,6 +194,6 @@ func _ir_para(n: String) -> void:
 func _notification(q: int) -> void:
 	if q == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if janelas and janelas.get_child_count() > 0: janelas.get_child(-1).queue_free()
-		elif nome_tela in ["garagem", "loja", "passe", "pilotos", "carreira"]: mostrar("inicio")
+		elif nome_tela in ["garagem", "loja", "passe", "pilotos", "carreira", "desafios", "sede"]: mostrar("inicio")
 		elif nome_tela == "inicio": Jogo.salvar(); get_tree().quit()
 		elif nome_tela == "corrida": toast("Termine a corrida para sair", UI.TXT2)

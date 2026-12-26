@@ -26,6 +26,13 @@ func _ready() -> void:
 			for w in 4: await get_tree().process_frame
 			get_viewport().get_texture().get_image().save_png("%s/p_%s_%d.png" % [arg[0], def.id, k]); k += 1
 			RenderingServer.render_loop_enabled = false
+		var sb := p.L + Corrida.BOX_PARA; cs[0].do_jogador(); cs[0].position = p.ponto(sb, 13.0); cs[0].look_at(cs[0].position + p.frente(sb))
+		for q in [[13.0, 7.0, 3.2], [-9.0, 6.0, 2.2], [30.0, 4.0, 3.0]]:
+			cam.position = p.ponto(sb + q[0], q[1]) + Vector3.UP * q[2]; cam.look_at(p.ponto(sb, 13.6) + Vector3.UP * 1.0)
+			RenderingServer.render_loop_enabled = true
+			for w in 4: await get_tree().process_frame
+			get_viewport().get_texture().get_image().save_png("%s/b_%s_%d.png" % [arg[0], def.id, k]); k += 1
+			RenderingServer.render_loop_enabled = false
 		m.queue_free()
 		await get_tree().process_frame
 	get_tree().quit()

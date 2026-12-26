@@ -23,6 +23,8 @@ func novo() -> Dictionary:
 		"tutorial": false, "composto": "duro", "acerto": "meio", "cofre_t": Time.get_unix_time_from_system(), "recordes": {},
 		"pilotos": {"zero": {"e": 1, "c": 0}}, "piloto": "zero", "garantia": 0, "fichas": 1,
 		"equipe": "pai", "contrato": {"r": 0, "ok": 0, "aum": 0}, "proposta": false,
+		"dia": {"k": "", "m": [], "bau": false}, "presente": {"n": 0, "k": ""}, "stats": {}, "conq": {}, "copa": {"k": "", "p": 0, "t": 0},
+		"sede": [], "proj_extra": 0, "rel": {}, "qual_auto": true, "q_nivel": 2, "q_teto": 3, "q_versao": "", "fps": 0,
 		"final": false, "visto": [], "videos": 0, "videos_dia": "", "rota_vista": 0,
 	}
 
@@ -48,6 +50,11 @@ func carregar() -> void:
 	for k in d.contrato: d.contrato[k] = int(d.contrato[k])
 	if not Dados.EQUIPES.has(d.equipe): d.equipe = "pai"
 	if not d.pilotos.has(d.piloto): d.piloto = "zero"
+	for k in d.rel: for q in d.rel[k]: d.rel[k][q] = int(d.rel[k][q])
+	for k in d.stats: d.stats[k] = int(d.stats[k])
+	for k in d.conq: d.conq[k] = int(d.conq[k])
+	for q in [d.copa, d.presente]: for k in q: q[k] = _tipo(0 if k != "k" else "", q[k])
+	for k in ["corridas", "vitorias", "podios"]: d.stats[k] = maxi(int(d.stats.get(k, 0)), d[k])   # salvos antigos já contam para as conquistas
 	if d.equip.is_empty():
 		for s in Dados.SLOTS:
 			if s != "asa_d":
@@ -87,7 +94,7 @@ func pagar(tipo: String, qtd: int) -> bool:
 
 # ---------- cofre do patrocinador (renda parada) ----------
 func renda_min() -> float:
-	return 0.8 + d.liga * 0.12
+	return (0.8 + d.liga * 0.12) * (1.4 if tem_no("cofrao") else 1.0)
 func cofre_max() -> int:
 	return int(renda_min() * 60 * 8)
 func cofre() -> int:
@@ -159,19 +166,23 @@ func mais_vagas() -> bool:
 	salvar()
 	return true
 
+func custo_sorteio() -> int:
+	return int(Dados.custo_sorteio(d.liga) * (0.94 if tem_no("pechincha") else 1.0))
+
 func sort_nivel() -> int:
 	return mini(d.sort_nv, Dados.sorteio_max(d.liga))
 
 func sortear(qtd := 1) -> Array:
 	var saida := []
 	for i in qtd:
-		if inv_cheio() or not pagar("moedas", Dados.custo_sorteio(d.liga)): break
+		if inv_cheio() or not pagar("moedas", custo_sorteio()): break
 		var pr := Dados.probabilidades(sort_nivel(), Dados.peca_teto(d.liga))
 		var r := randf() * 100.0
 		var g := 1
 		for k in pr.size():
 			r -= pr[k]
 			if r <= 0.0: g = k + 1; break
+		if tem_no("olheiro") and randf() < .12: g = mini(g + 1, Dados.fusao_teto(d.liga))
 		var p := nova_peca(g)
 		d.inv.append(p)
 		saida.append(p)
@@ -285,6 +296,7 @@ func fundir(a: Dictionary, b: Dictionary, pj: Dictionary) -> Dictionary:
 	d.inv.erase(a); d.inv.erase(b)
 	if no_carro: d.equip[a.slot] = nova
 	else: d.inv.append(nova)
+	progresso("pecas")
 	_arrumar(); salvar()
 	return nova
 
@@ -307,7 +319,7 @@ func fundir_sobras() -> Array:
 func dados_piloto() -> Dictionary:
 	var pt := pintura()
 	var p: Dictionary = Dados.PILOTOS[d.piloto]
-	return {"nome": d.nome, "cor": pt.c1, "cor2": pt.c2, "attr": atributos(), "talentos": talentos(), "marcas": marcas(), "nemesis": d.nemesis,
+	return {"nome": d.nome, "cor": pt.c1, "cor2": pt.c2, "attr": atributos(), "talentos": talentos(), "marcas": marcas(), "sede": d.sede, "rel": d.rel, "nemesis": d.nemesis,
 		"hab": p.hab, "hv": p.v[d.pilotos[d.piloto].e - 1], "chefe": Dados.LIGA_INFO[Dados.liga_idx(d.liga)].chefe if d.final else ""}
 
 func pintura() -> Dictionary:
@@ -318,6 +330,7 @@ func concluir_corrida(c: Corrida) -> Dictionary:
 	var pos := c.eu.colocacao
 	var antes := {"liga": d.liga, "pontos": d.pontos}
 	var moedas := int(Dados.MOEDAS_POS[pos - 1] * (1.0 + 0.10 * d.liga))
+	if tem_no("logo"): moedas = int(moedas * 1.08)
 	if talentos().has("patrocinio"): moedas = int(moedas * (1.0 + 0.15 * talentos().patrocinio))
 	var bonus := c.ultrapassagens * 3
 	var venceu_nem := false
@@ -327,7 +340,9 @@ func concluir_corrida(c: Corrida) -> Dictionary:
 	var extra_nem: int = 40 + d.liga * 4 if venceu_nem else 0
 	var gemas := 5 if pos == 1 else (2 if pos <= 3 else 0)
 	d.corridas += 1
-	if pos == 1: d.vitorias += 1
+	if pos == 1: d.vitorias += 1; progresso("vitorias")
+	if pos <= 3 and c.choveu: progresso("molhada")
+	if c.largada_boa: progresso("largadas")
 	if pos <= 3: d.podios += 1; progresso("podios")
 	progresso("corridas")
 	progresso("passar", c.ultrapassagens)
@@ -344,7 +359,7 @@ func concluir_corrida(c: Corrida) -> Dictionary:
 		if meta_ok: d.contrato.ok += 1
 		if d.contrato.r <= 0: d.proposta = true
 	# carreira
-	var era_final: bool = d.final; var final_ok := false
+	var ja_final: bool = d.final; var era_final: bool = d.final and c.copa == ""; var final_ok := false
 	var pts: int = Dados.PONTOS_POS[pos - 1]
 	var degraus := []
 	if era_final:
@@ -355,7 +370,7 @@ func concluir_corrida(c: Corrida) -> Dictionary:
 		if final_ok: d.final = false; d.pontos = 0; degraus.append(_sobe())
 		else: d.final = false; d.pontos = 30; pts = -10
 	else:
-		if d.liga < 5: pts = maxi(0, pts)     # no Bronze ninguém cai
+		if d.liga < 5 or c.copa != "": pts = maxi(0, pts)     # no Bronze e na Copa ninguém cai
 		d.pontos = maxi(0, d.pontos + pts)
 		while d.pontos >= Dados.PONTOS_DIV:
 			if Dados.tem_final(d.liga): d.pontos = Dados.PONTOS_DIV; d.final = true; break
@@ -377,6 +392,8 @@ func concluir_corrida(c: Corrida) -> Dictionary:
 	if c.melhor_volta > 0 and (not d.recordes.has(id) or c.melhor_volta < d.recordes[id]):
 		recorde = d.recordes.has(id)
 		d.recordes[id] = c.melhor_volta
+	var copa := _copa_corrida(pos) if c.copa != "" else {}
+	_lembrar(c)
 	var xp: int = [40, 34, 30, 25, 22, 20, 18, 16][pos - 1]
 	d.passe_xp += xp
 	var total := moedas + bonus + extra_nem + c.moedas_extra + salario + bonus_eq
@@ -384,7 +401,7 @@ func concluir_corrida(c: Corrida) -> Dictionary:
 	salvar()
 	return {"pos": pos, "moedas": moedas, "bonus": bonus, "nem": extra_nem, "nem_nome": c.nemesis, "aposta": c.moedas_extra, "gemas": gemas, "pts": pts,
 		"antes": antes, "subiu": subiu, "degraus": degraus, "salario": salario, "bonus_eq": bonus_eq, "meta_ok": meta_ok, "total": total,
-		"era_final": era_final, "final_ok": final_ok, "abriu_final": d.final and not era_final, "chefe": c.chefe, "xp": xp, "recorde": recorde, "volta": c.melhor_volta, "ultra": c.ultrapassagens}
+		"era_final": era_final, "final_ok": final_ok, "abriu_final": d.final and not ja_final, "copa": copa, "chefe": c.chefe, "xp": xp, "recorde": recorde, "volta": c.melhor_volta, "ultra": c.ultrapassagens}
 
 ## Sobe um degrau da carreira e entrega o prêmio.
 func _sobe() -> Dictionary:
@@ -400,7 +417,7 @@ func _sobe() -> Dictionary:
 
 # ---------- equipe ----------
 func salario_atual() -> int:
-	return roundi(Dados.EQUIPES[d.equipe].sal * (1.0 + 0.15 * d.contrato.aum))
+	return roundi(Dados.EQUIPES[d.equipe].sal * (1.0 + 0.15 * d.contrato.aum) * (1.3 if tem_no("agente") else 1.0))
 
 ## Equipes que oferecem contrato agora: as da sua liga, e a atual se gostou de você.
 func propostas() -> Array:
@@ -480,6 +497,10 @@ func _nova_missao() -> void:
 func progresso(id: String, q := 1) -> void:
 	for m in d.missoes:
 		if m.id == id: m.p = mini(int(m.p) + q, Dados.MISSOES[id].meta)
+	virar_dia()
+	for m in d.dia.m:
+		if m.id == id: m.p = mini(int(m.p) + q, diaria(m).q)
+	d.stats[id] = int(d.stats.get(id, 0)) + q
 
 func coletar_missao(i: int) -> void:
 	var m: Dictionary = d.missoes[i]
@@ -514,3 +535,149 @@ func pegar_passe(nv: int) -> Dictionary:
 	mudou.emit()
 	salvar()
 	return pr
+
+# ---------- desafios do dia ----------
+var dia_teste := ""       # os testes trocam a data por aqui
+func hoje() -> String:
+	return dia_teste if dia_teste != "" else Time.get_date_string_from_system()
+
+func virar_dia() -> void:
+	var h := hoje()
+	if d.dia.k == h: return
+	var r := RandomNumberGenerator.new(); r.seed = hash([h, "dia"])
+	var ms := []
+	for g in Dados.DIARIAS: ms.append({"id": g[r.randi() % g.size()].id, "p": 0, "ok": false})
+	d.dia = {"k": h, "m": ms, "bau": false}
+
+func diaria(m: Dictionary) -> Dictionary:
+	for g in Dados.DIARIAS:
+		for q in g:
+			if q.id == m.id: return q
+	return {"id": m.id, "txt": "%d", "q": 1}
+
+func pegar_diaria(i: int) -> int:
+	virar_dia()
+	var m: Dictionary = d.dia.m[i]
+	if m.ok or int(m.p) < diaria(m).q: return 0
+	m.ok = true
+	var v := Dados.premio_diaria(d.liga); d.passe_xp += 20
+	ganhar(v); salvar()
+	return v
+
+func bau_pronto() -> bool:
+	return not d.dia.bau and d.dia.m.all(func(m): return m.ok)
+func abrir_bau() -> bool:
+	if not bau_pronto(): return false
+	d.dia.bau = true; d.fichas += 1
+	ganhar(0, 10); salvar()
+	return true
+
+func presente_pronto() -> bool:
+	return d.presente.k != hoje()
+## Devolve o que saiu: {tipo, qtd, peca?}. Com o inventário cheio, a peça vira moedas.
+func pegar_presente() -> Dictionary:
+	if not presente_pronto(): return {}
+	var q: Array = Dados.PRESENTES[int(d.presente.n) % 7]; var o := {"tipo": q[0], "qtd": q[1]}
+	if q[0] == "peca":
+		if inv_cheio(): o = {"tipo": "moedas", "qtd": 300}
+		else:
+			var p := nova_peca(mini(Dados.peca_teto(d.liga), Dados.fusao_teto(d.liga))); d.inv.append(p); o["peca"] = p; _arrumar()
+	if o.tipo == "moedas": o.qtd = int(o.qtd * (1.0 + 0.10 * d.liga))
+	if o.tipo != "peca": d[o.tipo] += o.qtd
+	d.presente = {"n": int(d.presente.n) + 1, "k": hoje()}
+	mudou.emit(); salvar()
+	return o
+
+# ---------- copa do fim de semana ----------
+func _dias() -> int:
+	return int(Time.get_unix_time_from_datetime_string(hoje() + "T12:00:00") / 86400.0)
+## Copa da vez. A semana conta de sexta a quinta; as corridas valem de sexta a domingo.
+func copa_info() -> Dictionary:
+	return Dados.COPAS[((_dias() - 1) / 7) % Dados.COPAS.size()]
+func copa_aberta() -> bool:
+	return copa_falta() == 0 or copa_forcada
+var copa_forcada := false   # botão do modo teste
+func copa_falta() -> int:   # dias até sexta; 0 quando está aberta
+	var s := (_dias() + 4) % 7   # 0 = domingo
+	return 0 if s in [5, 6, 0] else 5 - s
+func _copa_vira() -> void:
+	var k := str((_dias() - 1) / 7)
+	if d.copa.k != k: d.copa = {"k": k, "p": 0, "t": 0}
+func _copa_corrida(pos: int) -> Dictionary:
+	_copa_vira()
+	var g: int = Dados.COPA_PONTOS[pos - 1]; d.copa.p += g; var novos := []
+	while d.copa.t < Dados.COPA_TROFEUS.size() and d.copa.p >= Dados.COPA_TROFEUS[d.copa.t].p:
+		var t: Dictionary = Dados.COPA_TROFEUS[d.copa.t]; d.copa.t += 1; novos.append(t)
+		d.moedas += int(t.moedas * (1.0 + 0.10 * d.liga)); d.gemas += t.gemas; d.fichas += t.fichas; d.proj_extra += t.projeto
+		progresso("copas")
+	return {"p": g, "novos": novos}
+
+# ---------- conquistas ----------
+func conq_valor(id: String) -> int:
+	return d.pilotos.size() if id == "pilotos" else int(d.stats.get(id, 0))
+func conq_pronta(id: String) -> bool:
+	var n := int(d.conq.get(id, 0))
+	return n < 3 and conq_valor(id) >= Dados.CONQUISTAS[id].m[n]
+func pegar_conquista(id: String) -> int:
+	if not conq_pronta(id): return 0
+	var n := int(d.conq.get(id, 0)); d.conq[id] = n + 1
+	ganhar(0, Dados.CONQ_GEMAS[n]); salvar()
+	return Dados.CONQ_GEMAS[n]
+
+## Quantas coisas estão esperando o toque do jogador na tela de desafios.
+func desafios_pendentes() -> int:
+	virar_dia()
+	var n := (1 if presente_pronto() else 0) + (1 if bau_pronto() else 0)
+	for m in d.dia.m: if not m.ok and int(m.p) >= diaria(m).q: n += 1
+	for k in Dados.CONQUISTAS: if conq_pronta(k): n += 1
+	return n
+
+# ---------- sede da equipe ----------
+func tem_no(id: String) -> bool:
+	return id in d.sede
+func projetos_livres() -> int:
+	var t: int = d.liga + int(d.proj_extra)
+	for r in Dados.SEDE:
+		for i in 5: if tem_no(Dados.SEDE[r].nos[i][0]): t -= Dados.SEDE_CUSTO[i]
+	return t
+## "" quando dá para construir; senão, o motivo.
+func trava_no(ramo: String, i: int) -> String:
+	if tem_no(Dados.SEDE[ramo].nos[i][0]): return "Construído"
+	if i > 0 and not tem_no(Dados.SEDE[ramo].nos[i - 1][0]): return "Construa o anterior"
+	if i == 4:
+		for r in Dados.SEDE: if tem_no(Dados.SEDE[r].nos[4][0]): return "Só uma especialização por vez"
+	var falta: int = Dados.SEDE_CUSTO[i] - projetos_livres()
+	if falta > 0: return "Falta %d ponto%s" % [falta, "s" if falta > 1 else ""]
+	return ""
+func construir(ramo: String, i: int) -> bool:
+	if trava_no(ramo, i) != "": return false
+	if Dados.SEDE[ramo].nos[i][0] == "cofrao": coletar_cofre()
+	d.sede.append(Dados.SEDE[ramo].nos[i][0]); mudou.emit(); salvar()
+	return true
+func refazer_sede() -> bool:
+	if d.sede.is_empty() or not pagar("gemas", Dados.SEDE_REFAZ): return false
+	coletar_cofre()
+	d.sede = []; mudou.emit(); salvar()
+	return true
+func sede_avisa() -> bool:
+	for r in Dados.SEDE: for i in 5: if trava_no(r, i) == "": return true
+	return false
+
+# ---------- memória dos rivais ----------
+func rel(nome: String) -> Dictionary:
+	if not d.rel.has(nome): d.rel[nome] = {"v": 0, "d": 0, "h": 0}
+	return d.rel[nome]
+func _lembrar(c: Corrida) -> void:
+	# só guardam mágoa os dois que mais apanharam (2 golpes ou mais), um passo por corrida
+	var alvos := c.golpes_dei.keys().filter(func(n): return int(c.golpes_dei[n]) >= 2); alvos.sort_custom(func(x, y): return int(c.golpes_dei[x]) > int(c.golpes_dei[y])); alvos = alvos.slice(0, 2)
+	for o in c.carros:
+		if o.jogador or not Dados.FALAS.has(o.nome): continue
+		var r := rel(o.nome); var ganhei: bool = o.colocacao > c.eu.colocacao; var g := int(c.golpes_dei.get(o.nome, 0))
+		if ganhei: r.v += 1
+		else: r.d += 1
+		if c.quebrou_tregua.has(o.nome): r.h -= 2
+		elif o.nome in alvos: r.h -= 1
+		elif c.tregua_ok.has(o.nome): r.h += 1
+		elif ganhei and c.eu.colocacao <= 3 and randf() < .5: r.h += 1      # vitória limpa rende respeito
+		elif r.h != 0 and randf() < .35: r.h -= signi(r.h)                    # com o tempo, esfria
+		r.h = clampi(r.h, -3, 3)

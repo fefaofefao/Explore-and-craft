@@ -319,3 +319,88 @@ const MISSOES := {
 	"box": {"txt": "Faça %d pit stop perfeito", "meta": 1, "xp": 80},
 	"radio": {"txt": "Responda %d chamadas de rádio", "meta": 6, "xp": 60},
 }
+
+# ---------- DESAFIOS DO DIA ----------
+## Três por dia, uma de cada grupo. "q" é a meta; o prêmio em moedas cresce com a liga.
+const DIARIAS := [
+	[{"id": "corridas", "txt": "Termine %d corridas", "q": 3}, {"id": "passar", "txt": "Ultrapasse %d carros", "q": 12}, {"id": "radio", "txt": "Responda %d chamadas de rádio", "q": 5}],
+	[{"id": "sorteios", "txt": "Sorteie %d peças", "q": 4}, {"id": "pecas", "txt": "Funda %d pares de peças", "q": 2}, {"id": "fusoes", "txt": "Desperte %d fusão de cartas", "q": 1}],
+	[{"id": "podios", "txt": "Suba ao pódio %d vezes", "q": 2}, {"id": "box", "txt": "Faça %d pit stop perfeito", "q": 1}, {"id": "largadas", "txt": "Faça %d largadas perfeitas", "q": 2}, {"id": "vitorias", "txt": "Vença %d corrida", "q": 1}],
+]
+func premio_diaria(liga: int) -> int:
+	return int(90 * (1.0 + 0.10 * liga))
+## Presente por dia jogado. Faltar um dia não zera: continua de onde parou.
+const PRESENTES := [["moedas", 150], ["gemas", 15], ["moedas", 300], ["peca", 0], ["gemas", 25], ["fichas", 1], ["gemas", 60]]
+
+# ---------- COPA DO FIM DE SEMANA ----------
+const COPAS := [
+	{"id": "chuva", "nome": "Copa Temporal", "desc": "Chove do começo ao fim", "cor": Color("2f7bff"), "icone": "chuva"},
+	{"id": "relampago", "nome": "Copa Relâmpago", "desc": "Só 2 voltas: tudo ou nada", "cor": Color("ff8a1f"), "icone": "raio"},
+	{"id": "caos", "nome": "Copa do Caos", "desc": "Todo mundo larga com 2 cartas", "cor": Color("ff4b8b"), "icone": "dado"},
+	{"id": "noite", "nome": "Copa da Madrugada", "desc": "Sempre em Neo Paulista, de noite", "cor": Color("6b3bff"), "icone": "estrela"},
+]
+const COPA_PONTOS := [10, 8, 6, 5, 4, 3, 2, 1]
+const COPA_TROFEUS := [
+	{"nome": "Bronze", "p": 12, "cor": Color("e8843c"), "moedas": 200, "gemas": 0, "fichas": 0, "projeto": 0},
+	{"nome": "Prata", "p": 28, "cor": Color("b9c2dc"), "moedas": 0, "gemas": 40, "fichas": 0, "projeto": 0},
+	{"nome": "Ouro", "p": 48, "cor": Color("ffc21a"), "moedas": 0, "gemas": 0, "fichas": 1, "projeto": 0},
+	{"nome": "Lenda", "p": 72, "cor": Color("ff4b8b"), "moedas": 0, "gemas": 80, "fichas": 0, "projeto": 1},
+]
+
+# ---------- CONQUISTAS ----------
+## Três níveis cada; valem gemas.
+const CONQ_GEMAS := [10, 25, 60]
+const CONQUISTAS := {
+	"corridas": {"nome": "Pé na estrada", "txt": "Termine %d corridas", "m": [10, 60, 250]},
+	"vitorias": {"nome": "Lugar mais alto", "txt": "Vença %d corridas", "m": [3, 25, 100]},
+	"podios": {"nome": "Champanhe", "txt": "Suba ao pódio %d vezes", "m": [8, 50, 200]},
+	"passar": {"nome": "Com licença", "txt": "Ultrapasse %d carros", "m": [50, 400, 2000]},
+	"largadas": {"nome": "Reflexo de gato", "txt": "Faça %d largadas perfeitas", "m": [5, 30, 120]},
+	"box": {"nome": "Relojoeiro", "txt": "Faça %d pit stops perfeitos", "m": [3, 20, 80]},
+	"fusoes": {"nome": "Alquimista", "txt": "Desperte %d fusões de cartas", "m": [5, 40, 200]},
+	"pecas": {"nome": "Mãos de graxa", "txt": "Funda %d pares de peças", "m": [10, 80, 300]},
+	"nemesis": {"nome": "Acerto de contas", "txt": "Vença seu Nêmesis %d vezes", "m": [3, 20, 80]},
+	"molhada": {"nome": "Anfíbio", "txt": "Suba ao pódio na chuva %d vezes", "m": [2, 12, 50]},
+	"radio": {"nome": "Na escuta", "txt": "Responda %d chamadas de rádio", "m": [20, 150, 600]},
+	"pilotos": {"nome": "Caça-talentos", "txt": "Contrate %d pilotos", "m": [4, 8, 14]},
+	"copas": {"nome": "Rei do sábado", "txt": "Ganhe %d troféus da Copa", "m": [2, 12, 40]},
+}
+
+# ---------- SEDE DA EQUIPE ----------
+## Cada degrau da carreira dá 1 ponto de projeto. Não dá para ter tudo cedo: a escolha é o seu estilo.
+## O último item de cada ramo é uma especialização, e só uma fica ligada.
+const SEDE_CUSTO := [1, 2, 2, 3, 3]
+const SEDE := {
+	"pista": {"nome": "Pista", "cor": Color("ff4b4b"), "icone": "bandeira", "nos": [
+		["arranque", "Arranque", "Largada 20% mais forte"], ["esteira", "Esteira", "Vácuo 20% mais forte"], ["trilho", "Trilho", "Curvas 1,2% mais rápidas"],
+		["mao", "Carta na manga", "Larga com uma carta Comum"], ["dono", "Dono da pista", "Cada ultrapassagem dá impulso de 6%"]]},
+	"box": {"nome": "Boxes", "cor": Color("17b8a8"), "icone": "chave", "nos": [
+		["borracha", "Borracha boa", "Pneus gastam 10% menos"], ["macaco", "Macaco rápido", "Pit stop 15% mais curto"], ["casco", "Casco duro", "Golpes duram 15% menos"],
+		["replay", "Replay", "+1 Rebobinar por corrida"], ["muralha", "Muralha", "Escudo na largada e a cada volta"]]},
+	"negocio": {"nome": "Negócios", "cor": Color("ffb01f"), "icone": "loja", "nos": [
+		["cofrao", "Cofre maior", "O cofre rende 40% mais"], ["logo", "Patrocínio", "+8% de moedas por corrida"], ["pechincha", "Pechincha", "Sortear peça custa 6% menos"],
+		["agente", "Bom agente", "Salário da equipe 30% maior"], ["olheiro", "Olheiro", "12% de chance de a peça sorteada vir um grau acima"]]},
+}
+const SEDE_REFAZ := 40
+
+# ---------- RIVAIS COM MEMÓRIA ----------
+## Humor vai de -3 (furioso) a 3 (respeito). Furioso mira em você; quem respeita mira nos outros.
+func humor_nome(h: int) -> String:
+	return "Furioso" if h <= -2 else ("Irritado" if h == -1 else ("Neutro" if h == 0 else ("Simpático" if h == 1 else "Respeita você")))
+func humor_cor(h: int) -> Color:
+	return Color("d02a3a") if h <= -2 else (Color("d9761a") if h == -1 else (Color("75658f") if h == 0 else Color("168a45")))
+## Falas: antes da corrida furioso, antes com respeito, quando você acerta, quando te passa, quando você passa.
+const FALAS := {
+	"V. Fagundes": ["Hoje eu te levo para a grama.", "Você corre feio. Gostei.", "Ah, é guerra?", "Sai da minha pista!", "Volta aqui!"],
+	"Kira Sato": ["Anotei cada golpe seu. Todos.", "Você melhorou. Um pouco.", "Isso vai para a lista.", "Previsível.", "Calculei errado…"],
+	"Dom Ferraz": ["Ninguém bate no Dom e janta tranquilo.", "Depois da corrida, churrasco!", "Meu carro novo!", "Com licença, realeza passando.", "Essa eu deixei."],
+	"L. Petrov": ["Eu não esqueço.", "Bom piloto. Fim da frase.", "Hm.", "Tchau.", "Hm. Rápido."],
+	"Maré Alta": ["A maré vai te engolir.", "Bora fazer uma corrida bonita?", "Mexeu com o mar!", "Olha a onda!", "Boa remada!"],
+	"Bigode": ["Meu bigode está tremendo de raiva.", "Você me lembra eu, com menos bigode.", "No bigode não!", "Aprende com o velho.", "Essas crianças…"],
+	"N. Okafor": ["Vou te dar uma aula. Bem dura.", "Aprendi vendo você correr.", "Isso foi falta!", "Nota dez para mim.", "Boa linha, admito."],
+	"Zé Relâmpago": ["Raio cai duas vezes, sim!", "Você é ligado no 220 também!", "Curto-circuito!", "ZÁS!", "Fui desligado?!"],
+	"A. Lindqvist": ["Frio é o prato que eu sirvo.", "Você merece o pódio. Atrás de mim.", "Que grosseria.", "Neve não faz barulho.", "Inesperado."],
+	"Rocha 77": ["Vou passar por cima.", "Tu é duro na queda. Respeito.", "Nem senti. Mentira, senti.", "Pedra rolando!", "Me lascou!"],
+	"Nina Braga": ["Fiz um mapa da sua derrota.", "Quando quiser, troco dados com você.", "Golpe baixo!", "Curva perfeita, obrigada.", "Como você fez isso?"],
+	"O Conde": ["Um duelo, então. Ao amanhecer.", "Raro encontrar tal elegância.", "Que ultraje!", "Permita-me.", "Bravo, bravo."],
+}

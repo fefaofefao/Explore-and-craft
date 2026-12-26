@@ -14,24 +14,34 @@ class Peca(Joia):
         bm=bmesh.new(); bmesh.ops.create_cone(bm,cap_ends=True,segments=n,radius1=r,radius2=r if r2 is None else r2,depth=l); me=bpy.data.meshes.new('c'); bm.to_mesh(me); bm.free(); o=s.poe(me,m,c,ch); o.rotation_euler=[math.radians(a) for a in (rot or {'x':(0,90,0),'y':(90,0,0),'z':(0,0,0)}[eixo])]; return o
     def cano(s,P,r,m):
         P=np.array(P,float); V=Vol(P.min(0)-r-.08,P.max(0)+r+.08,.012); V.fio(P,np.ones(len(P))*r,.0); v,f=V.malha(); return objeto(v,f,None,s.mt(m),s.r)
+def do_carro(j,q,esc,centro=None,cores={}):
+    """usa as mesmas malhas do carro do jogo (carroceiro.py), para o ícone ser a peça de verdade"""
+    v=np.concatenate(q.v)[:,[0,2,1]]; p=np.array(q.p); c=(v.min(0)+v.max(0))/2 if centro is None else np.array(centro); v=(v-c)*esc
+    C={0:CARB,1:'#f0202c/apagada',2:'#b8f01f/apagada',3:'#b8f01f/apagada',4:'#ffb629/apagada',5:'#fff6e6/apagada',6:'#fff6e6/apagada',7:'#1fd6d0/pedra',8:AC,9:'#ff2a2a/pedra',10:'#b8f01f/apagada',11:CARB}; C.update(cores)
+    for k in np.unique(p):
+        f=[t for t,a in zip(q.f,p) if a==k]; us=np.unique(np.concatenate([np.array(t) for t in f])); m=-np.ones(len(v),int); m[us]=np.arange(len(us))
+        bm=bmesh.new(); vs=[bm.verts.new(v[a]) for a in us]
+        for t in f:
+            try: bm.faces.new([vs[m[a]] for a in t])
+            except ValueError: pass
+        bmesh.ops.recalc_face_normals(bm,faces=bm.faces); me=bpy.data.meshes.new('q'); bm.to_mesh(me); bm.free(); o=j.poe(me,C[int(k)],(0,0,0)); b=o.modifiers.new('e','EDGE_SPLIT'); b.split_angle=math.radians(40)
+def filtra(q,fica):
+    """tira da malha os pedaços que não interessam ao ícone"""
+    n=0; k=[]
+    for v in q.v: k.append(fica(v.min(0),v.max(0))); n+=len(v)
+    d=np.concatenate([np.full(len(v),a) for v,a in zip(q.v,k)]); m=np.cumsum(d)-1; z=[(tuple(int(m[i]) for i in f),p) for f,p in zip(q.f,q.p) if d[f[0]]]
+    q.v=[v for v,a in zip(q.v,k) if a]; q.f=[a for a,_ in z]; q.p=[b for _,b in z]; return q
 def pneus(j):
-    j.cil((0,0,0),.86,.74,'y','#1d1630/borr',.15); 
-    for l in(-1,1): j.toro((0,l*.345,0),.70,.028,LI,.5); j.cil((0,l*.30,0),.56,.16,'y',AC,.03); j.cil((0,l*.35,0),.47,.08,'y',CARB,.02)
-    for k in range(10): a=math.radians(36*k); j.cx((math.cos(a)*.28,-.38,math.sin(a)*.28),(.36,.07,.085),AC,.02,(0,-math.degrees(a),0))
-    j.cil((0,-.41,0),.15,.12,'y',AC,.03); j.placa(reg(6,.10,0),-.54,.12,OU,.02)
-    for k in range(28): a=2*math.pi*k/28; j.cx((math.cos(a)*.865,0,math.sin(a)*.865),(.02,.42,.035),'#352a50/borr',.008,(0,-math.degrees(a),0))
-    return (14,-38)
+    import carroceiro as K
+    j.toro((0,-.555,0),.735,.024,'#ff2a3a/apagada',.5)
+    q=K.roda(.43,False); v=np.concatenate(q.v); q.v=[v[:,[2,1,0]]]   # eixo da roda virado para a câmera
+    do_carro(j,q,.92/np.abs(v[:,1]).max(),(0,0,0),{0:'#1d1630/borr',1:'#f0202c/apagada',2:AC,3:'#3a3050/fosco',4:'#ffb629'}); return (10,-36)
 def asa_t(j):
-    for z,y,l,g,m in((.38,.10,.42,16,LI),(.12,-.16,.50,7,AC),(-.42,.0,.30,5,CARB)): j.cx((0,y,z),(1.72,l,.055),m,.022,(g,0,0))
-    for l in(-1,1): j.placa([(-.46,-.62),(.40,-.62),(.46,.52),(-.34,.60)],0,.055,ES,.02).rotation_euler=(0,0,math.pi/2); o=j.r.children[-1]; o.location=(l*.86,0,0); j.cx((l*.892,.02,.42),(.012,.62,.07),VE,.004)
-    for l in(-1,1): j.cx((l*.16,.05,-.32),(.05,.22,.80),CARB,.02,(-8,0,0))
-    j.cx((0,.06,-.72),(.56,.42,.12),AC,.04); j.cx((0,.30,-.70),(.18,.10,.10),'#ff2a2a/pedra',.02); return (16,-32)
+    import carroceiro as K
+    do_carro(j,filtra(K.asa_t(3),lambda a,b:a[2]>1.5),1.36,None,{1:'#f0202c/apagada'}); return (16,-30)
 def asa_d(j):
-    for i,(z,y,m) in enumerate(((-.34,-.34,CARB),(-.27,-.08,AC),(-.17,.14,LI))): 
-        for l in(-1,1): j.cx((l*.56,y+.08,z+.02),(.84,.26,.045),m,.018,(8+i*7,-l*4,l*9))
-    for l in(-1,1): o=j.placa([(-.48,-.16),(.36,-.16),(.40,.20),(.0,.30),(-.44,.02)],0,.05,ES,.02); o.rotation_euler=(0,0,math.pi/2); o.location=(l*1.0,-.02,-.22); j.cx((l*1.035,.05,-.10),(.012,.45,.05),VE,.004)
-    V=Vol((-.45,-1.0,-.5),(.45,1.1,.75),.016); V.u(V.caps((0,-.62,-.24),(0,.80,.10),.10,.25)); V.u(V.elip((0,-.55,-.25),(.17,.30,.09)),.1); V.corta(V.Y-.52,.02); V.tira(np.maximum(np.maximum(np.abs(V.X)-.13,np.abs(V.Z-.04)-.12),.40-V.Y),.02); v,f=V.malha(); c=np.where((np.abs(v[:,0:1])<.055),hexa('#b8f01f'),hexa('#e9edf8')); c=np.where((v[:,1:2]>.505)|((np.abs(np.abs(v[:,0:1])-.07)<.014)),hexa('#241a3a'),c); objeto(v,f,c,mat('nariz',.25,verniz=1.),j.r)
-    return (24,-32)
+    import carroceiro as K
+    do_carro(j,filtra(K.asa_d(3),lambda a,b:not(b[0]-a[0]<.4 and b[2]>-2.0)),1.0); return (34,-24)
 def motor(j):
     j.cx((0,0,-.22),(.80,1.10,.62),'#4a4468/fosco',.07); j.cx((0,0,-.58),(.62,1.0,.16),CARB,.04)
     for l in(-1,1):
@@ -42,14 +52,12 @@ def motor(j):
         for l in(-1,1): j.cil((l*.13,-.40+k*.27,.46),.060,.26,'z',AC,.012,.115); j.cil((l*.13,-.40+k*.27,.585),.085,.02,'z','#140c22/borr',.004)
     j.cil((0,-.60,-.18),.23,.10,'y',AC,.03); j.cil((0,-.66,-.18),.12,.06,'y',LI,.02); j.cil((.24,-.60,-.42),.13,.09,'y',AC,.02); j.cil((-.25,-.60,-.42),.13,.09,'y',AC,.02); return (20,-34)
 def carro(j):
-    V=Vol((-.75,-1.35,-.45),(.75,1.2,.85),.0155); cx=lambda c,t,r:np.sqrt(sum(np.maximum(np.abs(a-b)-(e-r),0)**2 for a,b,e in zip((V.X,V.Y,V.Z),c,t)))-r
-    V.u(V.caps((0,-1.20,-.20),(0,-.35,-.02),.075,.20)); V.u(cx((0,.05,-.03),(.25,.55,.21),.12),.12); V.u(V.caps((0,.45,.02),(0,1.05,-.04),.22,.12),.12)   # bico, cockpit e tampa
-    V.u(V.caps((0,.22,.44),(0,.95,.10),.13,.06),.08); V.u(cx((0,.18,.50),(.13,.10,.14),.07),.04)       # tomada de ar
-    for l in(-1,1): V.u(cx((l*.47,.22,-.10),(.21,.46,.17),.09),.04); V.u(V.caps((l*.42,.55,-.12),(l*.22,1.0,-.14),.15,.06),.08); V.tira(cx((l*.48,-.24,-.07),(.14,.16,.10),.04),.015)
-    V.tira(V.elip((0,-.10,.22),(.165,.30,.17)),.03); V.tira(cx((0,.09,.52),(.075,.08,.08),.04),.012); V.corta(-.27-V.Z,.02); v,f=V.malha(); x,y,z=v.T; ax=np.abs(x); c=np.tile(hexa('#f3f5fc'),(len(v),1)); li,pr=hexa('#b8f01f'),hexa('#241a3a')
-    for m,q in((ax<.075+.03*(y+1.2),li),(np.abs(ax-(.095+.03*(y+1.2)))<.014,pr),((ax>.30)&(z<-.06),hexa('#ff4b4b')),((ax>.30)&(np.abs(z+.05)<.016),pr),(y<-1.10,hexa('#ff4b4b')),(z<-.235,pr),((ax<.17)&(np.abs(y+.10)<.31)&(z>.0)&(z<.165),pr),((ax>.28)&(y<-.10)&(y>-.23)&(z<.05),pr),((ax<.08)&(y<.16)&(y>.0)&(z>.42),pr)): c=np.where(m[:,None],q,c)
-    objeto(v,f,c,mat('casco',.22,verniz=1.),j.r); j.cano([(-.19,.16,.27),(-.17,-.16,.37),(0,-.42,.35),(.17,-.16,.37),(.19,.16,.27)],.026,CARB); j.cano([(0,-.42,.35),(0,-.50,.16)],.020,CARB); j.esfera((0,.0,.24),.125,VE,1); j.cx((0,-.105,.25),(.17,.05,.06),'#140c22/pedra',.02)
-    return (32,-46)
+    import carroceiro as K
+    q=filtra(K.corpo(),lambda a,b:not(b[2]-a[2]<.62 and abs(a[0]+b[0])>.5 and (a[2]+b[2]<-2.6 or a[2]+b[2]>2.0))); v=np.concatenate(q.v)
+    for i,f in enumerate(q.f):
+        c=v[list(f)].mean(0)
+        if q.p[i]==K.PINT and abs(c[0])<.085 and c[1]>.32: q.p[i]=5
+    do_carro(j,q,.53); return (34,-52)
 def moeda(j):
     j.placa(reg(96,.92),-.02,.22,'#ffb010/ouro',.05); j.placa(reg(96,.75),-.05,.10,'#d07800/ouro',.02); j.placa(reg(96,.71),-.07,.08,'#ffc52e/ouro',.012); j.texto('0',.02,.10,1.95,-.10,'#fff3c4/esm',.07,.012); j.texto('0',.05,.05,1.95,-.04,'#a85c00',.05,.012); return (6,-16)
 def gema(j):

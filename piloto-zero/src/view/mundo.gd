@@ -77,7 +77,6 @@ func _ceu() -> void:
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.18
 	env.adjustment_contrast = 1.10
-	env.glow_enabled = Jogo.d.qualidade > 0
 	env.glow_intensity = 0.35
 	env.glow_bloom = 0.02
 	env.glow_hdr_threshold = 1.0
@@ -97,6 +96,12 @@ func _ceu() -> void:
 	alto.y = maxf(alto.y, 0.55)     # sombras nunca longas demais
 	add_child(sol)
 	sol.look_at_from_position(Vector3.ZERO, -alto.normalized(), Vector3.UP)
+	qualidade()
+
+static var detalhe := 2   # nível gráfico, 0 a 3
+func qualidade() -> void:
+	env.glow_enabled = detalhe > 1
+	sol.directional_shadow_max_distance = [34.0, 48.0, 75.0, 75.0][detalhe]
 
 func clima(ch: float) -> void:
 	mat_asf.set_shader_parameter("molhado", ch)
@@ -194,47 +199,45 @@ func _boxes() -> void:
 	_fita([[6.9, 0.015], [15.0, 0.015]], m, i0, i1)
 	var lin := StandardMaterial3D.new(); lin.albedo_color = Color("f4f6fa")
 	_fita([[11.55, 0.03], [11.7, 0.03]], lin, _idx(p.L - 118), _idx(p.L + 28))
-	var g := Malha.new()
+	var g := Malha.new(); var luz := Malha.new()
 	var cores := [Color("1746c7"), Color("e8261c"), Color("f2b01e"), Color("12a87a"), Color("7a35e8"), Color("ff6a1a"), Color("d8ff3e"), Color("e8edf5")]
 	for k in 8:
-		var s := p.L - 104.0 + k * 13.5
-		var ce := p.ponto(s, 19.5)
-		var ba := Basis.looking_at(p.frente(s), Vector3.UP)
-		g.pinta(Color("dfe4ec")); g.caixa(ce + Vector3.UP * 2.6, Vector3(8, 5.2, 13.5), ba)
-		g.pinta(Color("20242f")); g.caixa(p.ponto(s, 15.45) + Vector3.UP * 1.7, Vector3(.2, 3.2, 10.5), ba)
-		g.pinta(cores[k]); g.caixa(p.ponto(s, 15.2) + Vector3.UP * 4.1, Vector3(1.0, 1.1, 13.0), ba)
-		g.pinta(Color("39507a")); g.caixa(ce + Vector3.UP * 6.4, Vector3(7, 2.4, 13.5), ba)
-		g.pinta(Color("f4f6fa")); g.caixa(ce + Vector3.UP * 7.8, Vector3(9.4, .35, 13.7), ba)
-	# vaga do jogador e mecânicos
+		var s := p.L - 104.0 + k * 13.5; var meu := absf(s - p.L - Corrida.BOX_PARA) < 6.75; var cor: Color = Color(Jogo.pintura().c1) if meu else cores[k]
+		var ba := Basis.looking_at(p.frente(s), Vector3.UP); var o := p.ponto(s, 15.4)   # x = para dentro do box, z = ao longo da pista
+		var cx := func(x: float, y: float, z: float, tx: float, ty: float, tz: float, c: Color) -> void: g.pinta(c); g.caixa(o + ba * Vector3(x, y, z), Vector3(tx, ty, tz), ba)
+		cx.call(5.6, 2.6, 0, .3, 5.2, 13.5, Color("2b2f45")); cx.call(2.5, .07, 0, 6.2, .14, 13.5, Color("8f97ab"))   # fundo e piso claro
+		for l in [-1, 1]: cx.call(2.8, 2.6, l * 6.55, 5.8, 5.2, .4, Color("dfe4ec")); cx.call(-.06, 2.0, l * 6.55, .2, 4.0, .62, cor)
+		cx.call(2.8, 5.0, 0, 5.8, .5, 13.5, Color("dfe4ec")); cx.call(-.35, 4.45, 0, 1.0, 1.25, 13.1, cor); cx.call(-.88, 4.45, 0, .06, .16, 13.1, Color("fff6e6"))
+		cx.call(4.0, 6.5, 0, 7.0, 2.5, 13.5, Color("39507a")); cx.call(3.4, 7.95, 0, 9.4, .35, 13.7, Color("f4f6fa"))
+		for w in 5: cx.call(.46, 6.5, -5.4 + w * 2.7, .06, 1.5, 2.2, Color("9fd3ff") if (w + k) % 3 else Color("fff0b8"))
+		cx.call(4.9, 1.1, -2.6, .9, 2.2, 3.6, cor.darkened(.15)); cx.call(4.42, 1.5, -2.6, .06, .08, 3.4, Color("fff6e6")); cx.call(4.9, .9, 3.4, .9, 1.8, 2.2, Color("e8edf5"))   # armários
+		for w in 3: # pilhas de pneus na porta
+			var pz: float = [-5.4, 5.3, 4.4][w]
+			for y in 3:
+				var q := o + ba * Vector3(.9 + (w % 2) * .2, .22 + y * .40, pz); g.pinta(Color("201a30")); g.cone(q - Vector3.UP * .19, q + Vector3.UP * .19, .40, .40, 12, true); g.pinta([Color("ff3b4b"), Color("f4f6fa"), Color("ffc21a")][(k + w) % 3]); g.cone(q + Vector3.UP * .17, q + Vector3.UP * .20, .27, .27, 12, true)
+		luz.pinta(Color("fff7dc")); for w in 2: luz.caixa(o + ba * Vector3(2.0 + w * 2.0, 4.70, 0), Vector3(.35, .08, 10.0), ba)
+		var l := _letreiro(["TURBINA", "VERMELHO GP", "SOL MOTORES", "NIMBUS", "ÁPICE", "BRASA", "LIMÃO", "GELO"][k] if not meu else "PILOTO ZERO", 1.0, UI.INK if cor.get_luminance() > .55 else Color.WHITE); add_child(l)
+		l.transform = Transform3D(ba * Basis(Vector3.UP, -PI / 2), o + ba * Vector3(-.93, 4.55, 0)); l.visibility_range_end = 90.0
+	# vaga do jogador e equipe
 	var sb := p.L + Corrida.BOX_PARA
 	var bb := Basis.looking_at(p.frente(sb), Vector3.UP)
 	g.pinta(Color("d8ff3e"))
 	for q in [[-1.5, 0, .15, 6.4], [1.5, 0, .15, 6.4]]:
 		g.caixa(p.ponto(sb, 13.0 + q[0]) + Vector3.UP * .03, Vector3(q[2], .02, q[3]), bb)
 	g.caixa(p.ponto(sb - 3.2, 13.0) + Vector3.UP * .03, Vector3(3.1, .02, .15), bb)
-	var pt := Jogo.pintura(); var c1 := Color(pt.c1); var c2 := Color(pt.c2)
-	for q in [[-1.95, 1.7, true], [1.95, 1.7, true], [-1.95, -1.5, true], [1.95, -1.5, true], [2.7, .2, false], [-2.6, -3.4, false]]:
-		_mecanico(g, p.ponto(sb + q[1], 13.0 + q[0]), bb * Basis(Vector3.UP, PI / 2 if q[0] > 0 else -PI / 2), q[2], c1, c2)
-	add_child(g.no(_vc()))
-
-## Mecânico olhando para -z: agachado com a pistola na roda, ou de pé com a placa.
-func _mecanico(g: Malha, o: Vector3, b: Basis, agachado: bool, c1: Color, c2: Color) -> void:
-	var at := func(x: float, y: float, z: float) -> Vector3: return o + b * Vector3(x, y, z)
-	var preto := Color("1a0f2e"); var h := .62 if agachado else 1.0
-	for l in [-1, 1]:
-		var joelho: Vector3 = at.call(l * .20, .48, -.26) if agachado else at.call(l * .13, .50, -.02)
-		g.pinta(c1); g.cone(at.call(l * .12, h - .04, .04), joelho, .13, .11, 8, true); g.cone(joelho, at.call(l * .17, .12, .10 if agachado else .0), .11, .09, 8, true)
-		g.pinta(preto); g.caixa(at.call(l * .17, .07, .02), Vector3(.15, .14, .32), b)
-	g.pinta(c1); g.cone(at.call(0, h - .08, .05), at.call(0, h + .50, -.08 if agachado else .0), .19, .25, 10, true)
-	g.pinta(c2); g.caixa(at.call(0, h + .20, .02), Vector3(.42, .10, .42), b)
-	for l in [-1, 1]:
-		var mao: Vector3 = at.call(l * .10, .52, -.62) if agachado else at.call(l * .30, h + .95, -.12)
-		var cot: Vector3 = at.call(l * .36, h + .14, -.28) if agachado else at.call(l * .42, h + .52, -.05)
-		g.pinta(c1); g.cone(at.call(l * .27, h + .42, -.05), cot, .10, .085, 8, true); g.cone(cot, mao, .085, .07, 8, true); g.pinta(preto); g.esfera(mao, Vector3(.09, .09, .09), 8, 5)
-	var ca: Vector3 = at.call(0, h + .74, -.12 if agachado else .0)
-	g.pinta(c2); g.esfera(ca, Vector3(.235, .25, .26), 14, 9); g.pinta(preto); g.esfera(ca + b * Vector3(0, .01, -.06), Vector3(.215, .10, .225), 14, 7)
-	if agachado: g.pinta(Color("ffc21a")); g.cone(at.call(0, .52, -.55), at.call(0, .50, -.86), .10, .06, 10, true); g.caixa(at.call(0, .36, -.58), Vector3(.09, .28, .11), b)
-	else: g.pinta(preto); g.caixa(at.call(0, h + 1.06, -.14), Vector3(.92, .40, .05), b); g.pinta(Color("c8ff2e")); g.caixa(at.call(0, h + 1.06, -.17), Vector3(.82, .30, .03), b)
+	add_child(g.no(_vc())); add_child(luz.no(_emis(Color("fff2cc"), 1.3), false))
+	var pt := Jogo.pintura(); var me := ShaderMaterial.new(); me.shader = preload("res://assets/shaders/carro.gdshader")
+	for q in [["c1", pt.c1], ["c2", pt.c2], ["c3", pt.c3], ["c_lado", pt.c1], ["c_asa_t", pt.c3], ["c_asa_d", pt.c2], ["reflexo", 1.5 if _noite() > 0 else 1.0], ["decalque", preload("res://assets/carro/decalque.png")]]: me.set_shader_parameter(q[0], q[1])
+	var tr := ShaderMaterial.new(); tr.shader = preload("res://assets/shaders/contorno.gdshader"); me.next_pass = tr
+	if _equipe.is_empty():
+		var ce: Node = preload("res://assets/carro/equipe.glb").instantiate()
+		for q in ce.find_children("*", "MeshInstance3D", true, false): _equipe[String(q.name)] = q.mesh
+		ce.free()
+	# [lado, à frente, giro, quem]
+	for q in [[-2.0, 1.62, -90, "agachado"], [2.0, 1.62, 90, "agachado"], [-2.0, -1.38, -90, "agachado"], [2.0, -1.38, 90, "agachado"], [0.0, 4.0, 180, "macaco"], [2.5, 4.3, 150, "placa"]]:
+		var mi := MeshInstance3D.new(); mi.mesh = _equipe[q[3]]; mi.material_override = me; mi.visibility_range_end = 46.0; mi.lod_bias = .6; add_child(mi)
+		mi.transform = Transform3D(bb * Basis(Vector3.UP, deg_to_rad(q[2])), p.ponto(sb + q[1], 13.0 + q[0]) + Vector3.UP * .02)
+static var _equipe := {}
 
 var _mvc: StandardMaterial3D
 func _vc() -> StandardMaterial3D:
@@ -272,7 +275,7 @@ func _portico() -> void:
 				g.pinta(Color("f6f7fb"))
 				g.caixa(Vector3((-8.4 + (k % 8) * .42) if k < 8 else (5.46 + (k % 8) * .42), 6.6 + y * .8, .42), Vector3(.42, .8, .04))
 	no.add_child(g.no(_vc()))
-	var l1 := _letreiro("PILOTO ZERO", 2.1, Color.WHITE); l1.position = Vector3(0, 7.0, .46); no.add_child(l1)
+	var l1 := _letreiro("PILOTO ZERO", 1.55, Color.WHITE); l1.position = Vector3(0, 7.0, .46); no.add_child(l1)
 	# semáforo
 	for k in 5:
 		var s := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = .30; sm.height = .6; sm.radial_segments = 14; sm.rings = 7
@@ -423,14 +426,25 @@ func _montanhas() -> void:
 			var a := TAU * k / N
 			var h := 0.35 + 0.65 * absf(sin(a * 5.0 + cam * 2.0 + float(p.info.seed)) * cos(a * 3.0 + cam)) + rng.randf() * 0.35
 			hs.append(h * float(t.serra) * (1.0 + cam * .6))
-		var base := _cor("monte").lerp(_cor("hor"), 0.35 + cam * 0.28)
-		for k in N:
-			var q := (k + 1) % N
-			var a0 := TAU * k / N; var a1 := TAU * (k + 1) / N
-			var p0 := ce + Vector3(cos(a0) * R, -20, sin(a0) * R); var p1 := ce + Vector3(cos(a1) * R, -20, sin(a1) * R)
-			var t0: Vector3 = p0 + Vector3.UP * hs[k]; var t1: Vector3 = p1 + Vector3.UP * hs[q]
-			g.pinta(base * (0.90 + 0.16 * float(k % 2)))
-			g.quad(p1, p0, t0, t1, true)
+		var base := _cor("monte").lerp(_cor("hor"), 0.35 + cam * 0.28); var topo := Color("f6f8ff").lerp(_cor("hor"), .12 + cam * .16); var pico: float = hs.max(); var gelo: bool = t.estilo in ["neve", "pinheiro"]
+		var sd := Vector3(sin(cam + .8), .55, cos(cam + .8)).normalized(); var linhas := []
+		for y in 5: # anéis do pé ao cume, cada ponto fora do lugar para formar facetas
+			var an := []
+			for k in N:
+				var f := y / 4.0; var a := TAU * (k + (rng.randf() - .5) * .8 * float(y in [1, 2, 3]) + .5 * (y % 2)) / N
+				var h0: float = lerpf(hs[k], hs[(k + 1) % N], .5 * (y % 2)); var rr := R + 150.0 * f * (1.0 + cam * .4) + (rng.randf() - .5) * 60.0 * float(y in [1, 2, 3])
+				an.append(ce + Vector3(cos(a) * rr, -20.0 + h0 * f, sin(a) * rr))
+			linhas.append(an)
+		for y in 4:
+			for k in N:
+				var q := (k + 1) % N; var A: Vector3 = linhas[y][k]; var B: Vector3 = linhas[y][q]; var C: Vector3 = linhas[y + 1][k]; var D: Vector3 = linhas[y + 1][q]
+				for tri in ([[A, B, C], [B, D, C]] if y % 2 == 0 else [[A, B, D], [A, D, C]]):
+					var n := ((tri[1] - tri[0]) as Vector3).cross(tri[2] - tri[0]).normalized(); var para: Vector3 = ce - tri[0]; para.y = 0
+					if n.dot(para) < 0: n = -n
+					var l := .84 + .34 * clampf(n.dot(sd), -.4, 1.0); var alt: float = (tri[0].y + tri[1].y + tri[2].y) / 3.0 + 20.0
+					var c := topo if gelo and alt > pico * (.52 + .12 * rng.randf()) else base
+					g.pinta(Color(c.r * l, c.g * l, c.b * minf(1.05, l + .05)))
+					var i0 := g.ver(tri[0], n); g.ver(tri[1], n); g.ver(tri[2], n); g.ix.append_array([i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 1])
 		var m := StandardMaterial3D.new()
 		m.vertex_color_use_as_albedo = true; m.vertex_color_is_srgb = true; m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.disable_fog = true
 		add_child(g.no(m, false))
@@ -445,7 +459,7 @@ func _arvore(tipo: String) -> ArrayMesh:
 	match tipo:
 		"redonda":
 			g.pinta(_k(Color("6b4a33"), 0)); g.cone(Vector3.ZERO, Vector3(0, 2.6, 0), .32, .2, 6)
-			g.pinta(_k(Color("3f8f3a"), .5)); g.esfera(Vector3(0, 4.0, 0), Vector3(2.1, 1.9, 2.1), 9, 6, .05, 1)
+			g.pinta(_k(Color("3f8f3a"), .5)); g.esfera(Vector3(0, 4.0, 0), Vector3(2.0, 1.7, 2.0), 9, 6, .05, 1); g.esfera(Vector3(-1.3, 3.5, .5), Vector3(1.2, 1.0, 1.2), 7, 5, .05, 4); g.esfera(Vector3(1.2, 3.4, -.7), Vector3(1.25, 1.0, 1.2), 7, 5, .05, 6)
 			g.pinta(_k(Color("57a845"), .8)); g.esfera(Vector3(.6, 5.3, .2), Vector3(1.5, 1.4, 1.5), 8, 6, .05, 2)
 			g.pinta(_k(Color("74bf52"), 1)); g.esfera(Vector3(-.5, 5.9, -.3), Vector3(1.0, .9, 1.0), 7, 5, .05, 3)
 		"pinheiro", "nevado":
@@ -462,8 +476,9 @@ func _arvore(tipo: String) -> ArrayMesh:
 			for k in 9:
 				var a := TAU * k / 9.0; var d := Vector3(cos(a), 0, sin(a)); var l := Vector3(-d.z, 0, d.x) * .42
 				g.pinta(_k(Color("3f9a3f") if k % 2 else Color("62b84a"), 1))
-				var m1 := q + d * 1.5 + Vector3.UP * .55; var m2 := q + d * 3.1 - Vector3.UP * .7
-				g.quad(q - l * .3, m1 - l, m1 + l, q + l * .3, true); g.quad(m1 - l, m2 - l * .1, m2 + l * .1, m1 + l, true)
+				var ca: float = .5 if k % 2 else .0; var m1 := q + d * 1.25 + Vector3.UP * (.65 - ca); var m2 := q + d * 2.5 + Vector3.UP * (.15 - ca * 1.4); var m3 := q + d * 3.3 - Vector3.UP * (1.0 + ca * 1.3); var dob := Vector3.UP * .16
+				for w in [-1.0, 1.0]: # folha dobrada no meio
+					g.quad(q + dob, m1 + dob, m1 + l * w, q + l * .3 * w, true); g.quad(m1 + dob, m2 + dob, m2 + l * .75 * w, m1 + l * w, true); g.quad(m2 + dob, m3, m3, m2 + l * .75 * w, true)
 			g.pinta(_k(Color("7a4a24"), 1)); g.esfera(q - Vector3.UP * .25, Vector3(.35, .3, .35), 6, 4)
 		"selva":
 			g.pinta(_k(Color("5f4a38"), 0)); g.cone(Vector3.ZERO, Vector3(.4, 6.5, 0), .5, .28, 7)
@@ -480,12 +495,22 @@ func _arvore(tipo: String) -> ArrayMesh:
 			for k in 5: g.pinta(_k(cc[k], 0)); g.cone(Vector3(0, k * 3.0 - 2, 0), Vector3(0, k * 3.0 + 1, 0), 9.0 - k * 1.1 + (k % 2) * .5, 8.4 - k * 1.1, 9, true)
 		"arbusto":
 			g.pinta(_k(_cor("ga").darkened(.18), .3)); g.esfera(Vector3(0, .4, 0), Vector3(.9, .6, .9), 7, 5, .08, 1); g.esfera(Vector3(.7, .3, .3), Vector3(.6, .45, .6), 6, 4, .08, 2)
+		"capim":
+			for k in 6:
+				var a := k * 2.4; var d := Vector3(cos(a), 0, sin(a)); var l := Vector3(-d.z, 0, d.x) * .09; var o := d * .16 * (k % 3)
+				g.pinta(_k(_cor("gb").lerp(_cor("ga"), k / 6.0).darkened(.10), .9)); g.quad(o - l, o + d * .22 + Vector3.UP * (.55 + .12 * (k % 3)), o + d * .22 + Vector3.UP * (.55 + .12 * (k % 3)), o + l, true)
+		"flor":
+			for k in 5:
+				var o := Vector3(cos(k * 2.4), 0, sin(k * 2.4)) * (.25 + k * .13); var h := Vector3.UP * (.35 + .1 * (k % 3))
+				g.pinta(_k(Color("3f8f3a"), .3)); g.quad(o - Vector3(.03, 0, 0), o + h, o + h, o + Vector3(.03, 0, 0), true)
+				g.pinta(_k([Color("ff5f8a"), Color("ffd23a"), Color("ffffff")][k % 3], .8)); g.esfera(o + h, Vector3(.13, .09, .13), 5, 2)
 		"poste":
 			g.pinta(_k(Color("3a4162"), 0)); g.cone(Vector3.ZERO, Vector3(0, 7.5, 0), .13, .09, 6); g.caixa(Vector3(0, 7.5, -1.1), Vector3(.14, .12, 2.4))
 	return g.mesh()
 
 func _espalhar(me: ArrayMesh, mat: Material, qtd: int, dmin: float, dmax: float, esc: Vector2, sombra := true, junto := 0.0) -> void:
 	var tr: Array[Transform3D] = []
+	qtd = int(qtd * [.45, .7, 1.0, 1.2][detalhe])
 	var tent := 0
 	while tr.size() < qtd and tent < qtd * 6:
 		tent += 1
@@ -504,14 +529,14 @@ func _espalhar(me: ArrayMesh, mat: Material, qtd: int, dmin: float, dmax: float,
 		q.y = y - .1
 		var e := rng.randf_range(esc.x, esc.y)
 		tr.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(e, e * rng.randf_range(.88, 1.15), e)), q))
-	_multi(me, mat, tr, sombra)
+	_multi(me, mat, tr, sombra, [], [], 190.0 if dmax < 40.0 else (520.0 if detalhe < 2 else 0.0))
 
 func _altura_fita(d: float, y: float) -> float:
 	if d < 12.5: return y - .12
 	if d < 17.0: return y + lerpf(-.12, -.5, (d - 12.5) / 4.5)
 	return y + lerpf(-.5, -2.2, clampf((d - 17.0) / 8.0, 0, 1))
 
-func _multi(me: Mesh, mat: Material, tr: Array[Transform3D], sombra := true, cores: Array = [], custom: Array = []) -> void:
+func _multi(me: Mesh, mat: Material, tr: Array[Transform3D], sombra := true, cores: Array = [], custom: Array = [], alcance := 0.0) -> void:
 	if tr.is_empty(): return
 	# divide em blocos para a câmera descartar o que está fora da tela
 	var blocos := {}
@@ -531,7 +556,7 @@ func _multi(me: Mesh, mat: Material, tr: Array[Transform3D], sombra := true, cor
 			if cores.size() > 0: mm.set_instance_color(j, cores[i])
 			if custom.size() > 0: mm.set_instance_custom_data(j, custom[i])
 		var mi := MultiMeshInstance3D.new()
-		mi.multimesh = mm; mi.material_override = mat
+		mi.multimesh = mm; mi.material_override = mat; mi.visibility_range_end = alcance
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if sombra else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
 
@@ -567,6 +592,8 @@ func _predios(qtd: int, dmin: float, dmax: float, hmin: float, hmax: float, pale
 func _natureza() -> void:
 	var mv := _sh("planta"); mats_vento.append(mv)
 	var claros := [Color("f0e6d6"), Color("e8b89a"), Color("cfe0ea"), Color("f4d48a"), Color("dfe6ee"), Color("e79a86")]
+	if t.estilo not in ["cidade", "neve"]: _espalhar(_arvore("capim"), mv, 700, 12.6, 34, Vector2(.8, 1.7), false)
+	if t.estilo in ["costa", "pinheiro", "selva"]: _espalhar(_arvore("flor"), mv, 260, 12.8, 30, Vector2(.8, 1.5), false, -.05)
 	match t.estilo:
 		"costa":
 			_espalhar(_arvore("palmeira"), mv, 170, 15, 90, Vector2(.9, 1.35))

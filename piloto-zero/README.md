@@ -38,3 +38,7 @@ O equilíbrio e o conteúdo ficam em `src/core/dados.gd`; a corrida, em `src/cor
 3. Gerar AAB (a Play não aceita APK em app novo), o que exige a compilação por Gradle.
 4. Anúncios por AdMob (AdSense é para sites) e Firebase, com política de privacidade. O ponto de entrada dos vídeos premiados é `Jogo.ver_video`; hoje ele entrega o prêmio na hora, sem anúncio, e só no modo de teste.
 5. Pilotos por sorteio: se um dia o sorteio puder ser pago com dinheiro, a Play exige mostrar as chances (já aparecem na tela).
+
+## Ciclo de melhorias
+A lista de próximas tarefas e o que entrou em cada rodada estão em `TAREFAS.md`.
+Mecânicos do box: `tools/mecanicos.py`. Teste de som e do ajuste de gráficos: `tests/som.tscn -- saida.wav`. Economia com e sem os prêmios diários: `tools/economia.sh 6 com|sem`.

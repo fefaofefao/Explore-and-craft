@@ -53,12 +53,28 @@ def sfx():
     d=2.6; x=filt(ruido(d),[500,2400],'band')*np.sin(np.pi*t_(d)/d)**.7*(1+.3*np.sin(2*np.pi*5*t_(d))); wav('torcida',x,.5)
     d=.4; x=filt(ruido(d),[1500,6000],'band')*env(int(SR*d),.001,k=6); wav('batida',x+filt(ruido(d),300)*env(int(SR*d),.001,k=8)*3,.5)
 
-def musica(nome, bpm, prog, arp, forte, voltas=2):
+def sfx_corrida():
+    """laços que mudam com a corrida: motor em alta, pneu cantando, multidão e troca de marcha"""
+    g=np.random.default_rng(21); t=t_(1.0); f=np.fft.rfftfreq(SR,1/SR)
+    x=np.zeros(SR)
+    for h,a in [(1,.35),(2,.7),(3,.8),(4,.9),(6,1),(8,.7),(9,.5),(12,.6),(15,.35),(18,.32),(24,.2),(30,.12)]: x+=a*np.sin(2*np.pi*95*h*t+h*1.9)*(1+.18*np.sin(2*np.pi*(11+h)*t+h))
+    x=np.tanh(x*.8); r=np.fft.irfft(np.fft.rfft(g.standard_normal(SR))*((f>900)&(f<6000))); wav('motor_alto',x+r/np.std(r)*.12,.7)
+    r=np.fft.irfft(np.fft.rfft(g.standard_normal(SR))*np.exp(-((f-1150)/260)**2)); y=sum(a*np.sin(2*np.pi*q*t+5*np.sin(2*np.pi*7*t)) for q,a in((980,1),(1310,.7),(1965,.35))); wav('pneu',y*(.7+.3*np.sin(2*np.pi*23*t))*.5+r/np.std(r)*.6,.5)
+    N=SR*4; T=np.arange(N)/SR; F=np.fft.rfftfreq(N,1/SR); x=np.zeros(N)
+    for k in range(7): # várias "vozes" de ruído, cada uma subindo e descendo no seu tempo (períodos inteiros: emenda perfeita)
+        c=420+260*k; r=np.fft.irfft(np.fft.rfft(g.standard_normal(N))*np.exp(-((F-c)/(110+30*k))**2),N); x+=r/np.std(r)*(1/(1+k*.35))*(.65+.35*np.sin(2*np.pi*(k%4+1)/4*T+k*1.3))
+    for k in range(26): # assobios e gritos soltos
+        d=g.uniform(.15,.4); n=int(SR*d); a=int(g.integers(0,N-n)); q=g.uniform(700,1700); u=np.arange(n)/SR; x[a:a+n]+=np.sin(2*np.pi*(q*u+q*.35*u*u/d))*np.sin(np.pi*u/d)**2*g.uniform(.2,.6)
+    wav('multidao',x,.55)
+    n=int(SR*.09); u=np.arange(n)/SR; wav('marcha',(filt(g.standard_normal(n),[300,2600],'band')*1.6+np.sin(2*np.pi*150*u))*np.exp(-u*45),.6)
+
+def musica(nome, bpm, prog, arp, forte, voltas=2, solo=None):
     b=60/bpm; comp=len(prog)*4*b*voltas; N=int(SR*comp); L=np.zeros(N+SR*2); R=np.zeros(N+SR*2); Dr=np.zeros(N+SR*2); Bx=np.zeros(N+SR*2)
     def poe(buf,y,t0,g=1): a=int(SR*t0); buf[a:a+len(y)]+=y*g
     kick=np.sin(2*np.pi*np.cumsum(45+140*np.exp(-t_(.3)*32))/SR)*np.exp(-t_(.3)*11)
     sn=(filt(ruido(.2),1200,'high')*.6+np.sin(2*np.pi*190*t_(.2)))*np.exp(-t_(.2)*20); hh=filt(ruido(.05),7000,'high')*np.exp(-t_(.05)*70)
-    side=np.ones(N+SR*2)
+    side=np.ones(N+SR*2); L2,R2,Dr2=np.zeros(N+SR*2),np.zeros(N+SR*2),np.zeros(N+SR*2)   # camada de tensão
+    AL,AR,AD=(L2,R2,Dr2) if solo else (L,R,Dr)
     passo=b/4
     for v in range(voltas):
       for c,(raiz,notas) in enumerate(prog):
@@ -74,19 +90,39 @@ def musica(nome, bpm, prog, arp, forte, voltas=2):
             if p is None or (v==0 and not forte and i%4): continue
             q=notas[p%len(notas)]+12*(1+p//len(notas)); fq=440*2**((q-69)/12); t=t_(passo*2.2)
             y=(np.sign(np.sin(2*np.pi*fq*t))*.35+np.sin(2*np.pi*fq*t))*np.exp(-t*13)*np.minimum(1,t/.003)
-            y=filt(y,3800); poe(L if i%2 else R,y,t0+i*passo,.16); poe(R if i%2 else L,y,t0+i*passo+b*.75,.06)
+            y=filt(y,3800); poe(AL if i%2 else AR,y,t0+i*passo,.16); poe(AR if i%2 else AL,y,t0+i*passo+b*.75,.06)
         for i in range(4):                     # bateria
             if forte or i%2==0:
                 poe(Dr,kick,t0+i*b,.75); a=int(SR*(t0+i*b)); m=int(SR*b*.6); side[a:a+m]=np.minimum(side[a:a+m],np.linspace(.35,1,m))
-            if i%2==1: poe(Dr,sn,t0+i*b,.30 if forte else .18)
-            for h in range(4 if forte else 2): poe(Dr,hh,t0+i*b+h*b/(4 if forte else 2),.14 if h%2 else .08)
+            if i%2==1: poe(AD,sn,t0+i*b,.30 if forte else .18)
+            for h in range(4 if forte else 2): poe(AD if h%2 else Dr,hh,t0+i*b+h*b/(4 if forte else 2),.14 if h%2 else .08)
+        if solo and c==len(prog)-1:            # virada
+            for i in range(6): t=t_(.22); poe(Dr2,np.sin(2*np.pi*np.cumsum((210-i*22)*np.exp(-t*4))/SR)*np.exp(-t*13),t0+(10+i)*passo,.42)
+    if solo:                                   # melodia por cima da camada de tensão
+        comp16=16*passo
+        for v in range(voltas):
+            for c,m in enumerate(solo):
+                for pos,nota,dur in m:
+                    t=t_(dur*passo); fq=440*2**((nota-69)/12); vib=np.cumsum(fq*(1+.006*np.sin(2*np.pi*5.5*t)*np.minimum(1,t/.25)))/SR
+                    y=filt(2*(vib%1)-1+.6*np.sign(np.sin(2*np.pi*vib*1.004)),2600)*np.minimum(1,t/.01)*np.minimum(1,(t[-1]-t)/.03)*np.exp(-t*.9)
+                    t0=(v*len(solo)+c)*comp16+pos*passo; poe(L2,y,t0,.085); poe(R2,y,t0,.085); poe(L2,y,t0+b*.75,.028); poe(R2,y,t0+b*1.5,.022)
+        for q in (L2,R2): q*=.6+.4*side
+        cam=[(L*side+Bx*side+Dr,R*side+Bx*side+Dr,'_base'),(L2+Dr2,R2+Dr2,'_forca')]; pico=0; ok=[]
+        for l,r,suf in cam:
+            l[:SR*2]+=l[N:N+SR*2]; r[:SR*2]+=r[N:N+SR*2]; x=np.tanh(np.stack([l[:N],r[:N]],1)); ok.append((x,suf))
+        pico=np.abs(ok[0][0]+ok[1][0]).max()
+        for x,suf in ok:
+            tmp=f'{OUT}/{nome}.tmp.wav'; wavfile.write(tmp,SR,(x/pico*.9*32767).astype(np.int16)); subprocess.run(['ffmpeg','-y','-loglevel','error','-i',tmp,'-c:a','libvorbis','-q:a','3',f'{OUT}/{nome}{suf}.ogg'],check=True); os.remove(tmp)
+        return
     L=L*side+Bx*side+Dr; R=R*side+Bx*side+Dr
     L[:SR*2]+=L[N:N+SR*2]; R[:SR*2]+=R[N:N+SR*2]      # cauda volta ao começo: laço sem corte
     x=np.tanh(np.stack([L[:N],R[:N]],1)*1.1); x=x/np.abs(x).max()*.85
     tmp=f'{OUT}/{nome}.tmp.wav'; wavfile.write(tmp,SR,(x*32767).astype(np.int16))
     subprocess.run(['ffmpeg','-y','-loglevel','error','-i',tmp,'-c:a','libvorbis','-q:a','3',f'{OUT}/{nome}.ogg'],check=True); os.remove(tmp)
-sfx()
+sfx(); sfx_corrida()
 Am=(45,[57,60,64,67]);F=(41,[57,60,65,69]);Cc=(48,[55,60,64,67]);G=(43,[55,59,62,67]);Dm=(38,[57,62,65,69]);Em=(40,[55,59,64,67])
 musica('menu',96,[F,G,Am,Em,F,G,Cc,Cc],[0,None,2,1,3,None,2,4,None,3,2,None,5,3,2,1],False)
-musica('corrida',146,[Am,Am,F,G,Am,Cc,Dm,Em],[0,2,3,4,2,3,5,3,0,2,3,4,6,5,3,2],True)
+SOLO=[[(0,76,3),(3,74,3),(6,72,2),(8,69,6)],[(0,69,2),(2,72,2),(4,74,4),(8,76,8)],[(0,77,3),(3,76,3),(6,74,2),(8,72,6)],[(0,74,3),(3,71,3),(6,67,2),(8,74,8)],
+      [(0,76,3),(3,79,3),(6,81,8)],[(0,79,3),(3,76,3),(6,72,2),(8,76,8)],[(0,77,2),(2,76,2),(4,74,4),(8,69,2),(10,72,2),(12,74,4)],[(0,76,4),(4,71,4),(8,68,8)]]
+musica('corrida',146,[Am,Am,F,G,Am,Cc,Dm,Em],[0,2,3,4,2,3,5,3,0,2,3,4,6,5,3,2],True,2,SOLO)
 print(sorted(os.listdir(OUT)))

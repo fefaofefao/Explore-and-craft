@@ -87,13 +87,15 @@ func do_jogador() -> void:
 	mat_roda.set_shader_parameter("aro", Dados.GRAU_COR[maxi(1, g.call("pneus"))])
 
 ## Carros dos rivais: menos detalhe conforme a distância e sem traço quando longe.
+static var traco_max := 38.0
 var _tr := true
 func leve(dist: float) -> void:
-	var on := dist < 38.0
+	var on := dist < traco_max
 	if on == _tr: return
 	_tr = on; mat.next_pass = _traco if on else null; mat_roda.next_pass = _traco if on else null
 func rival() -> void:
-	for q in [corpo, asa_d, asa_t] + rodas: q.lod_bias = 0.4
+	for q in [corpo, asa_d, asa_t] + rodas: q.lod_bias = [.12, .22, .4, .4][Mundo.detalhe]
+	if Mundo.detalhe == 0: for q in [asa_d, asa_t]: q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for r in rodas: r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 ## À noite o carro ganha luz própria para não sumir no asfalto.

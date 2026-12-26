@@ -52,7 +52,7 @@ func montar(vista: Corrida3D, margem: float) -> void:
 		h.add_child(UI.rot(c.nome, 22, UI.INK, UI.F_FOR))
 		et.add_child(p); etiquetas[c.id] = p; p.visible = false
 	_esquerda(); _direita(); _baixo()
-	aviso_box = UI.vb(8); aviso_box.set_anchors_preset(PRESET_TOP_WIDE); aviso_box.offset_top = topo + 480; aviso_box.alignment = BoxContainer.ALIGNMENT_BEGIN; add_child(aviso_box)
+	aviso_box = UI.vb(8); aviso_box.set_anchors_preset(PRESET_TOP_WIDE); aviso_box.offset_top = topo + 584; aviso_box.alignment = BoxContainer.ALIGNMENT_BEGIN; add_child(aviso_box)
 	camada = Control.new(); camada.set_anchors_preset(PRESET_FULL_RECT); camada.mouse_filter = MOUSE_FILTER_IGNORE; add_child(camada)
 	v.terminou_filme.connect(_filme_fim)
 	_contagem()
@@ -149,6 +149,14 @@ func noticia(a: String, ca: Color, icon: String, b: String, cb: Color) -> void:
 	feed.add_child(p)
 	var tw := p.create_tween(); tw.tween_property(p, "modulate:a", 1.0, .15).from(0.0); tw.tween_interval(3.2); tw.tween_property(p, "modulate:a", 0.0, .3); tw.tween_callback(p.queue_free)
 
+## Balãozinho de um rival, embaixo da classificação.
+var _balao: Control
+func falar(nome: String, txt: String) -> void:
+	if is_instance_valid(_balao): _balao.queue_free()
+	_balao = Carreira.balao(Dados.rival(nome).foto, nome.to_upper(), txt, Dados.rival(nome).cor, 84); _balao.position = Vector2(18, topo + 474); _balao.size = Vector2(430, 0); _balao.mouse_filter = MOUSE_FILTER_IGNORE; camada.add_child(_balao); camada.move_child(_balao, 0)
+	Som.toca("radio", -12, 1.3); var b := _balao; b.modulate.a = 0.0
+	var tw := b.create_tween(); tw.tween_property(b, "modulate:a", 1.0, .15); tw.tween_interval(2.6); tw.tween_property(b, "modulate:a", 0.0, .3); tw.tween_callback(b.queue_free)
+
 # ---------- contagem e largada ----------
 func _contagem() -> void:
 	_estado = "contagem"; _t = -0.6 if not Jogo.sem_salvar else 1.0
@@ -167,7 +175,7 @@ func _tocar_largada() -> void:
 		_q_largada = clampf(1.15 - r * 1.3, 0.15, 1.0)
 		_ir_largada()
 		avisar("LARGADA PERFEITA  %s s" % UI.dec(r, 2) if r < 0.42 else "Reação %s s" % UI.dec(r, 2), UI.LIMA if r < 0.42 else UI.TXT)
-		if r < 0.42: Som.toca("perfeito")
+		if r < 0.42: Som.toca("perfeito"); sim.largada_boa = true
 
 var _t_verde := 0.0
 var _luzes := 0
@@ -349,6 +357,7 @@ func _eventos() -> void:
 				v.onda(e.em, UI.CIANO, 5); Som.toca("escudo", 0.0 if e.em.jogador else -14.0, 1.4)
 				if e.em.jogador: avisar("BLOQUEADO!", UI.CIANO, "c_escudo"); onoma("TÓIM!", e.em, UI.CIANO)
 			"passei": Som.toca("vento", -5, 1.2); onoma("ZUM!", e.o, UI.LIMA.darkened(.1), 44); noticia("VOCÊ", UI.LIMA, "seta_cima", e.o.nome, UI.TXT)
+			"fala": if e.c.box_fase == 0: falar(e.c.nome, e.txt)
 			"faisca": v.faisca(e.a); Som.toca("batida", -10)
 			"poder": Som.toca("vento", -8, 1.5)
 			"volta":
@@ -458,9 +467,9 @@ func _abrir_radio() -> void:
 	var e := UI.papel(UI.PAPEL, 24, 8)
 	var p := UI.painel(e, 20, 16); p.set_anchors_preset(PRESET_HCENTER_WIDE); p.anchor_top = .56; p.anchor_bottom = .56; p.offset_left = 24; p.offset_right = -24; p.grow_vertical = GROW_DIRECTION_BEGIN; camada.add_child(p); _radio_no = p
 	var vb := UI.vb(12); p.add_child(vb)
-	var h := UI.hb(16); vb.add_child(h); h.add_child(UI.quadro("livia", UI.CIANO, 122, 20))
+	var h := UI.hb(16); vb.add_child(h); h.add_child(UI.quadro(sim.radio.get("foto", "livia"), UI.CIANO, 122, 20))
 	var vt := UI.vb(0); vt.size_flags_horizontal = SIZE_EXPAND_FILL; h.add_child(vt)
-	vt.add_child(UI.rot("LÍVIA NO RÁDIO", 21, UI.INK2, UI.F_FOR))
+	vt.add_child(UI.rot(sim.radio.get("quem", "LÍVIA") + " NO RÁDIO", 21, UI.INK2, UI.F_FOR))
 	var l := UI.rot(sim.radio.txt, 30, UI.INK, UI.F_FOR); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; vt.add_child(l)
 	_radio_barra = Desenhos.Barra.new(14); _radio_barra.cor = UI.CORAL; vb.add_child(_radio_barra)
 	var hb := UI.hb(10); vb.add_child(hb)
@@ -584,6 +593,10 @@ func _resultado() -> void:
 		var q := UI.painel(UI.est(fc, fc, 9, Color(0, 0, 0, 0), 0), 6, 2); q.size_flags_horizontal = SIZE_EXPAND_FILL; g.add_child(q); var h := UI.hb(8); q.add_child(h)
 		h.add_child(UI.rot(str(c.colocacao), 24, UI.INK, UI.F_NUM)); h.add_child(UI.quadro(Jogo.d.piloto if c.jogador else Dados.rival(c.nome).foto, c.cor, 34, 7)); var ln := UI.rot(c.nome, 22, UI.INK, UI.F_FOR); ln.size_flags_horizontal = SIZE_EXPAND_FILL; ln.clip_text = true; h.add_child(ln)
 		h.add_child(UI.rot(UI.tempo(c.fim).replace(".", ",") if k == 0 else "+" + UI.dec(sim.diferenca(c)), 21, UI.INK2 if not c.jogador else UI.INK, UI.F_NUM))
+	if not r.copa.is_empty():
+		var c0: Dictionary = Jogo.d.copa; var tx := "%s  +%d  ·  %d pontos" % [Jogo.copa_info().nome, r.copa.p, c0.p]
+		if not r.copa.novos.is_empty(): tx = "TROFÉU %s DA COPA!" % r.copa.novos[-1].nome.to_upper()
+		var sc := UI.selo(tx, Jogo.copa_info().cor, 25, UI.TXT); sc.size_flags_horizontal = SIZE_SHRINK_CENTER; vb.add_child(sc)
 	# prêmios
 	var vp := UI.vb(0); vb.add_child(vp)
 	vp.add_child(_linha("Prêmio da pista", r.moedas))
@@ -617,6 +630,9 @@ func _resultado() -> void:
 	tw.tween_property(ba, "v", 1.0 if r.subiu or r.abriu_final else Jogo.d.pontos / 40.0, .7)
 	if r.subiu:
 		v.confete(); tw.tween_interval(.25); tw.tween_callback(func(): add_child(Carreira.Promocao.new(r.degraus)))
+	var nd := Jogo.desafios_pendentes()
+	if nd > 0:
+		var bn := UI.botao("Desafios: %d prêmio%s esperando" % [nd, "s" if nd > 1 else ""], "ouro", func(): sair.emit("desafios"), "alvo", 25, 62); vb.add_child(bn)
 	# quem manda no ritmo é você: a próxima corrida só começa no toque
 	var hb := UI.hb(8); vb.add_child(hb)
 	for q in [["Início", "escuro", "inicio", "voltar"], ["Garagem", "azul", "garagem", "chave"]]:

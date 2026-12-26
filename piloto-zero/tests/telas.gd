@@ -30,6 +30,13 @@ func fusao() -> void:
 	m.mostrar("garagem"); await esp(1.2); await foto("f_garagem"); m.tela._fundir(); await esp(.6); await foto("f_lista"); var f = m.janelas.get_child(0); f.par = Jogo.pares().filter(func(p): return p[0].g == 3 and p[0].slot == "motor")[0]; f._m(); await esp(.6); await foto("f_projeto")
 	f._faz(Jogo.projetos(f.par[0], f.par[1])[1]); await esp(.8); await foto("f_ok"); m.janelas.get_child(-1).fechar(); m.popup(Telas.Conjuntos.new(m)); await esp(.6); await foto("f_conj"); m.janelas.get_child(-1).fechar(); m.popup(Telas.Ficha.new(m, Jogo.d.equip.asa_t, true)); await esp(.6); await foto("f_ficha"); m.janelas.get_child(-1).fechar()
 	m.forcar_pista = "serra"; await esp(.2); m.preparar(); await esp(3.4); await foto("f_preparar"); m.janelas.get_child(0).queue_free(); Jogo.d.liga = 9; Jogo.d.final = true; await esp(.2); m.preparar(); await esp(3.4); await foto("f_final")
+func desafios() -> void:
+	Jogo.dia_teste = "2026-12-26"; Jogo.d.liga = 7; Jogo.d.stats = {"corridas": 31, "vitorias": 4, "passar": 60, "box": 3, "radio": 12}; Jogo.d.conq = {"corridas": 1}; Jogo.virar_dia(); Jogo.d.dia.m[0].p = 99; Jogo.d.dia.m[1].p = 1; Jogo.d.sede = ["arranque", "borracha", "macaco"]
+	Jogo.d.rel = {"Kira Sato": {"v": 4, "d": 7, "h": -3}, "Bigode": {"v": 6, "d": 2, "h": 2}, "Zé Relâmpago": {"v": 3, "d": 3, "h": -1}, "Maré Alta": {"v": 2, "d": 1, "h": 0}}; Jogo.d.copa = {"k": "", "p": 0, "t": 0}; Jogo._copa_vira(); Jogo.d.copa.p = 31; Jogo.d.copa.t = 2
+	m.mostrar("inicio"); await esp(1.0); await foto("d_inicio"); m.mostrar("desafios"); await esp(.8); await foto("d_hoje")
+	for q in ["copa", "metas", "rivais"]: m.tela.aba = q; m.tela._m(); await esp(.5); await foto("d_" + q)
+	m.mostrar("sede"); await esp(.8); await foto("d_sede"); m.tela.sel = ["negocio", 4]; m.tela._m(); await esp(.3); await foto("d_sede2")
+	m.preparar(Jogo.copa_info().id); await esp(3.6); await foto("d_preparar"); m.janelas.get_child(0)._ir(); await esp(1.5); m.tela.falar("Kira Sato", Dados.FALAS["Kira Sato"][2]); await esp(.4); await foto("d_fala")
 func novas() -> void:
 	m.mostrar("pilotos"); await esp(.8); await foto("pilotos"); m.tela._sorteia(1, true); await esp(.9); await foto("contratado"); m.janelas.get_child(-1).queue_free()
 	m.mostrar("carreira"); await esp(4.5); await foto("carreira"); m.popup(Carreira.Promocao.new([Jogo._sobe(), Jogo._sobe()])); await esp(2.6); await foto("subiu"); m.janelas.get_child(-1)._prox(); await esp(2.6); await foto("nova_liga"); m.janelas.get_child(-1).queue_free()

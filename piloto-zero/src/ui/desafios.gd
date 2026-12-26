@@ -1,0 +1,231 @@
+class_name Desafios
+extends Telas.Base
+## Motivos para voltar: tarefas do dia, copa do fim de semana, conquistas e a memória dos rivais.
+const ABAS := [["hoje", "Hoje", "alvo"], ["copa", "Copa", "trofeu"], ["metas", "Conquistas", "estrela"], ["rivais", "Rivais", "nemesis"]]
+var aba := "hoje"
+var _rol := 0
+var _sc: ScrollContainer
+
+func _init(main, a := "hoje") -> void:
+	super(main); aba = a
+func _ready() -> void: _m()
+func _m() -> void:
+	for c in get_children(): remove_child(c); c.queue_free()
+	var fd: Array = {"hoje": ["ffc33a", "ff8f1f"], "copa": ["6b8bff", "3a49d8"], "metas": ["2fd9b4", "0c9c8c"], "rivais": ["ff6a6a", "c92a4a"]}[aba]
+	add_child(UI.fundo(Color(fd[0]), Color(fd[1])))
+	barra_topo(); titulo("DESAFIOS", UI.PAPEL); barra_nav("")
+	var v := UI.vb(12); v.set_anchors_preset(PRESET_FULL_RECT); v.offset_top = topo + 164; v.offset_left = 16; v.offset_right = -20; v.offset_bottom = -NAV_ALT - 8; add_child(v)
+	var ha := UI.hb(7); v.add_child(ha)
+	for q in ABAS:
+		var b := UI.botao(q[1], "tinta" if q[0] == aba else "escuro", func(): aba = q[0]; _rol = 0; _m(), "", 24, 68); b.size_flags_horizontal = SIZE_EXPAND_FILL; ha.add_child(b)
+		if q[0] != aba and _avisa(q[0]):
+			var pt := Panel.new(); pt.add_theme_stylebox_override("panel", UI.est(UI.CORAL, UI.CORAL, 12, UI.PAPEL, 3)); pt.set_anchors_preset(PRESET_TOP_RIGHT); pt.offset_left = -22; pt.offset_right = 2; pt.offset_top = -6; pt.offset_bottom = 18; pt.mouse_filter = MOUSE_FILTER_IGNORE; b.add_child(pt)
+	_sc = ScrollContainer.new(); _sc.size_flags_vertical = SIZE_EXPAND_FILL; _sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; _sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER; v.add_child(_sc)
+	var vb := UI.vb(12); vb.size_flags_horizontal = SIZE_EXPAND_FILL; _sc.add_child(vb)
+	call("_" + aba, vb); vb.add_child(UI.esp(20))
+	for b in _sc.find_children("*", "Control", true, false): if b.mouse_filter == MOUSE_FILTER_STOP: b.mouse_filter = MOUSE_FILTER_PASS
+	(func(): if is_instance_valid(_sc): _sc.scroll_vertical = _rol).call_deferred()
+func _refaz() -> void:
+	_rol = _sc.scroll_vertical; _m()
+static func _avisa(a: String) -> bool:
+	Jogo.virar_dia()
+	match a:
+		"hoje": return Jogo.presente_pronto() or Jogo.bau_pronto() or Jogo.d.dia.m.any(func(m): return not m.ok and int(m.p) >= Jogo.diaria(m).q)
+		"copa": return Jogo.copa_aberta() and "copa" + Jogo.d.copa.k not in Jogo.d.visto and int(Jogo.d.copa.t) < 4
+		"metas": return Dados.CONQUISTAS.keys().any(func(k): return Jogo.conq_pronta(k))
+	return false
+func _selo(t: String) -> Control:
+	var s := UI.selo(t, UI.TINTA, 27, UI.LIMA); s.size_flags_horizontal = SIZE_SHRINK_BEGIN; return s
+
+# ---------- hoje ----------
+func _hoje(v: VBoxContainer) -> void:
+	Jogo.virar_dia()
+	v.add_child(_selo("Presente do dia"))
+	var p := UI.painel(UI.papel(UI.PAPEL, 20, 7), 14, 12); v.add_child(p); var vp := UI.vb(12); p.add_child(vp)
+	var g := UI.hb(6); vp.add_child(g); var n: int = int(Jogo.d.presente.n) % 7; var pronto := Jogo.presente_pronto()
+	if not pronto: n = 7 if n == 0 else n   # o de hoje já foi: marca até ele
+	for i in 7:
+		var q: Array = Dados.PRESENTES[i]; var pego := i < n; var vez: bool = i == n and pronto
+		var c := UI.painel(UI.est(UI.LIMA if vez else UI.PAPEL2, UI.LIMA if vez else UI.PAPEL2, 12, UI.TINTA, 3), 2, 6); c.size_flags_horizontal = SIZE_EXPAND_FILL; g.add_child(c); var vc := UI.vb(0); c.add_child(vc)
+		vc.add_child(UI.rot("Dia %d" % (i + 1), 18, UI.INK2, UI.F_FOR, 1)); vc.add_child(UI.icone({"moedas": "moeda", "gemas": "gema", "peca": "motor", "fichas": "ficha"}[q[0]], 54))
+		vc.add_child(UI.rot("Peça" if q[0] == "peca" else ("Ficha" if q[0] == "fichas" else UI.num(int(q[1] * (1.0 + 0.10 * Jogo.d.liga)) if q[0] == "moedas" else q[1])), 20, UI.INK, UI.F_NUM, 1))
+		if pego: c.modulate = Color(1, 1, 1, .45)
+	if pronto:
+		var b := UI.botao("Abrir presente", "lima", func():
+			var o := Jogo.pegar_presente()
+			if o.is_empty(): return
+			Som.toca("subiu", -4); _refaz()
+			if o.has("peca"): m.popup(Telas.Revelar.new(m, [o.peca], "Presente do dia"))
+			else: m.toast({"moedas": "+%s moedas", "gemas": "+%s gemas", "fichas": "+%s ficha de piloto"}[o.tipo] % UI.num(o.qtd), UI.OURO), "", 32, 84); vp.add_child(b); UI.pulsa(b, 1.02, .6)
+	else: vp.add_child(UI.rot("Volte amanhã para o próximo. Faltar um dia não zera nada!", 22, UI.INK2, UI.F_FOR, 1))
+	v.add_child(_selo("Tarefas de hoje"))
+	for i in 3:
+		var mi: Dictionary = Jogo.d.dia.m[i]; var d := Jogo.diaria(mi); var ok: bool = int(mi.p) >= d.q
+		v.add_child(_linha(d.txt % d.q, mi.p, d.q, ok, mi.ok, "moeda", Dados.premio_diaria(Jogo.d.liga), func():
+			var g2 := Jogo.pegar_diaria(i)
+			if g2 > 0: Som.toca("moeda"); m.toast("+%d moedas e +20 XP do passe" % g2, UI.OURO); _refaz()))
+	var fe: int = Jogo.d.dia.m.filter(func(x): return x.ok).size()
+	var pb := UI.painel(UI.papel(UI.OURO if Jogo.bau_pronto() else UI.PAPEL, 20, 7), 16, 10); v.add_child(pb); var h := UI.hb(16); pb.add_child(h)
+	h.add_child(UI.icone("caixa_ouro", 104)); var x := UI.vb(2); x.size_flags_horizontal = SIZE_EXPAND_FILL; x.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(x)
+	x.add_child(UI.rot("Baú do dia", 32, UI.INK, UI.F_GRA)); x.add_child(UI.rot("Já aberto. Tem outro amanhã!" if Jogo.d.dia.bau else "1 ficha de piloto e 10 gemas · %d de 3" % fe, 22, UI.INK2, UI.F_FOR))
+	if Jogo.bau_pronto():
+		var bb := UI.botao("Abrir", "coral", func(): if Jogo.abrir_bau(): Som.toca("vitoria", -4); m.toast("+1 ficha de piloto e +10 gemas", UI.OURO); _refaz(), "", 30, 80); h.add_child(bb); UI.pulsa(bb, 1.05, .4)
+
+func _linha(t: String, p: int, q: int, ok: bool, pego: bool, icon: String, val: int, f: Callable) -> Control:
+	var c := UI.painel(UI.papel(UI.LIMA if ok and not pego else UI.PAPEL, 16, 5, false), 16, 9); var h := UI.hb(14); c.add_child(h)
+	var x := UI.vb(6); x.size_flags_horizontal = SIZE_EXPAND_FILL; h.add_child(x); x.add_child(UI.rot(t, 26, UI.INK, UI.F_FOR))
+	var hb := UI.hb(10); x.add_child(hb); var b := Desenhos.Barra.new(14); b.v = clampf(float(p) / q, 0, 1); b.cor = UI.CIANO; hb.add_child(b); hb.add_child(UI.rot("%d/%d" % [mini(p, q), q], 22, UI.INK2, UI.F_NUM))
+	if pego: h.add_child(UI.icone("check", 54, UI.VERDE)); c.modulate = Color(1, 1, 1, .7)
+	elif ok: var bt := UI.custo(UI.botao("", "lima", f, "", 26, 70), icon, "+%d" % val, UI.INK, 28); bt.custom_minimum_size.x = 150; h.add_child(bt)
+	else: h.add_child(UI.rot("+%d" % val, 26, UI.INK2, UI.F_NUM)); h.add_child(UI.icone(icon, 34))
+	return c
+
+# ---------- copa ----------
+func _copa(v: VBoxContainer) -> void:
+	Jogo._copa_vira()
+	var c := Jogo.copa_info(); var ab := Jogo.copa_aberta(); var pt: int = Jogo.d.copa.p; var tr: int = Jogo.d.copa.t
+	if ab and "copa" + Jogo.d.copa.k not in Jogo.d.visto:
+		Jogo.d.visto = Jogo.d.visto.filter(func(x): return not x.begins_with("copa")); Jogo.d.visto.append("copa" + Jogo.d.copa.k); Jogo.salvar()
+	var p := UI.painel(UI.papel(c.cor, 24, 8), 20, 18); v.add_child(p); var vp := UI.vb(6); p.add_child(vp)
+	var h := UI.hb(16); vp.add_child(h); h.add_child(UI.icone(c.icone, 96, UI.TXT)); var x := UI.vb(-2); x.size_flags_horizontal = SIZE_EXPAND_FILL; x.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(x)
+	x.add_child(UI.sombra(UI.rot(c.nome, 42, UI.TXT, UI.F_GRA), 12)); x.add_child(UI.sombra(UI.rot(c.desc, 26, UI.TXT, UI.F_FOR), 8))
+	var falta := Jogo.copa_falta(); vp.add_child(UI.sombra(UI.rot("Aberta até domingo" if falta == 0 else ("Abre amanhã!" if falta == 1 else "Abre na sexta, em %d dias" % falta), 24, UI.LIMA, UI.F_FOR), 8))
+	if ab:
+		var b := UI.botao("CORRER NA COPA", "lima", func(): m.preparar(c.id), "bandeira", 40, 108); vp.add_child(b); UI.pulsa(b, 1.015, .7)
+	elif Dados.MODO_TESTE: vp.add_child(UI.botao("Abrir agora (modo teste)", "escuro", func(): Jogo.copa_forcada = true; _refaz(), "", 26, 74))
+	var nota := UI.rot("Aqui ninguém perde pontos de carreira. Cada corrida soma pontos na Copa, do 1º (10) ao 8º (1).", 22, UI.TXT, UI.F_FOR); nota.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; UI.sombra(nota, 6); vp.add_child(nota)
+	v.add_child(_selo("Seus pontos: %d" % pt))
+	for i in Dados.COPA_TROFEUS.size():
+		var t: Dictionary = Dados.COPA_TROFEUS[i]; var tem := i < tr
+		var q := UI.painel(UI.papel(UI.PAPEL, 18, 6, false), 14, 10); v.add_child(q); var hq := UI.hb(14); q.add_child(hq)
+		hq.add_child(UI.icone("trofeu", 70, t.cor)); var y := UI.vb(6); y.size_flags_horizontal = SIZE_EXPAND_FILL; y.size_flags_vertical = SIZE_SHRINK_CENTER; hq.add_child(y)
+		y.add_child(UI.rot("Troféu %s" % t.nome, 28, UI.INK, UI.F_GRA)); var hb := UI.hb(10); y.add_child(hb); var ba := Desenhos.Barra.new(14); ba.v = clampf(float(pt) / t.p, 0, 1); ba.cor = t.cor; hb.add_child(ba); hb.add_child(UI.rot("%d/%d" % [mini(pt, t.p), t.p], 22, UI.INK2, UI.F_NUM))
+		for z in [["moedas", "moeda"], ["gemas", "gema"], ["fichas", "ficha"], ["projeto", "sede"]]:
+			if t[z[0]] > 0: hq.add_child(UI.icone(z[1], 48, Color.WHITE if z[1] != "sede" else UI.AZUL)); hq.add_child(UI.rot("+%s" % UI.num(int(t[z[0]] * (1.0 + 0.10 * Jogo.d.liga)) if z[0] == "moedas" else t[z[0]]), 28, UI.INK, UI.F_NUM))
+		if tem: hq.add_child(UI.icone("check", 50, UI.VERDE))
+
+# ---------- conquistas ----------
+func _metas(v: VBoxContainer) -> void:
+	var ids := Dados.CONQUISTAS.keys(); var feitas := 0
+	for k in ids: feitas += int(Jogo.d.conq.get(k, 0))
+	v.add_child(_selo("%d de %d medalhas" % [feitas, ids.size() * 3]))
+	ids.sort_custom(func(a, b): return Jogo.conq_pronta(a) and not Jogo.conq_pronta(b))
+	for k in ids:
+		var c: Dictionary = Dados.CONQUISTAS[k]; var n: int = int(Jogo.d.conq.get(k, 0)); var val := Jogo.conq_valor(k); var i := mini(n, 2); var ok := Jogo.conq_pronta(k)
+		var p := UI.painel(UI.papel(UI.LIMA if ok else UI.PAPEL, 16, 5, false), 14, 9); v.add_child(p); var h := UI.hb(14); p.add_child(h)
+		h.add_child(Medalha.new(n)); var x := UI.vb(3); x.size_flags_horizontal = SIZE_EXPAND_FILL; h.add_child(x)
+		x.add_child(UI.rot(c.nome, 27, UI.INK, UI.F_GRA)); x.add_child(UI.rot("Completa!" if n >= 3 else c.txt % c.m[i], 22, UI.INK2, UI.F_FOR))
+		if n < 3: var hb := UI.hb(10); x.add_child(hb); var b := Desenhos.Barra.new(12); b.v = clampf(float(val) / c.m[i], 0, 1); b.cor = UI.OURO; hb.add_child(b); hb.add_child(UI.rot("%s/%s" % [UI.num(mini(val, c.m[i])), UI.num(c.m[i])], 21, UI.INK2, UI.F_NUM))
+		if ok:
+			var bt := UI.custo(UI.botao("", "lima", func(): var g := Jogo.pegar_conquista(k); if g > 0: Som.toca("perfeito"); m.toast("+%d gemas" % g, UI.CIANO); _refaz(), "", 26, 70), "gema", "+%d" % Dados.CONQ_GEMAS[n], UI.INK, 28); bt.custom_minimum_size.x = 140; h.add_child(bt)
+		elif n < 3: h.add_child(UI.rot("+%d" % Dados.CONQ_GEMAS[n], 25, UI.INK2, UI.F_NUM)); h.add_child(UI.icone("gema", 34))
+class Medalha extends Control:
+	var n := 0
+	func _init(k: int) -> void: n = k; custom_minimum_size = Vector2(76, 76); mouse_filter = MOUSE_FILTER_IGNORE; size_flags_vertical = SIZE_SHRINK_CENTER
+	func _draw() -> void:
+		var c := size * .5; var cor: Color = [Color("d9c5a5"), Color("e8843c"), Color("c3cde6"), Color("ffc21a")][n]
+		for k in 2: draw_colored_polygon(PackedVector2Array([c + Vector2(-20 + k * 24, 10), c + Vector2(-4 + k * 24, 10), c + Vector2(4 + k * 20, 40), c + Vector2(-26 + k * 22, 40)]), UI.TINTA if n == 0 else UI.CORAL.darkened(.1 + .15 * k))
+		draw_circle(c - Vector2(0, 6), 32, UI.TINTA, true, -1, true); draw_circle(c - Vector2(0, 6), 27, cor, true, -1, true); draw_circle(c - Vector2(0, 6), 21, cor.darkened(.16), true, -1, true)
+		var p := PackedVector2Array()
+		for i in 10: p.append(c - Vector2(0, 6) + Vector2.from_angle(-PI / 2 + i * PI / 5) * (16.0 if i % 2 == 0 else 7.5))
+		draw_colored_polygon(p, UI.PAPEL if n > 0 else Color("bfa988"))
+
+# ---------- rivais ----------
+func _rivais(v: VBoxContainer) -> void:
+	var p := UI.painel(UI.papel(UI.PAPEL, 18, 6, false), 16, 10); v.add_child(p)
+	var t := UI.rot("Eles lembram de você. Golpes repetidos deixam o rival irritado; furioso, ele mira em você. Corrida limpa e trégua rendem respeito, e ele passa a mirar nos outros.", 23, UI.INK, UI.F_FOR); t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; p.add_child(t)
+	var ls := Dados.RIVAIS.duplicate(); ls.sort_custom(func(a, b): return _n(a) > _n(b))
+	for r in ls:
+		var q: Dictionary = Jogo.d.rel.get(r.nome, {"v": 0, "d": 0, "h": 0}); var novo: bool = q.v + q.d == 0; var h: int = q.h; var nem: bool = r.nome == Jogo.d.nemesis
+		var c := UI.painel(UI.papel(Color("ffd0cc") if nem else UI.PAPEL, 18, 6, false), 12, 10); v.add_child(c); var hb := UI.hb(14); c.add_child(hb)
+		hb.add_child(UI.quadro(r.foto, r.cor, 104, 16)); var x := UI.vb(0); x.size_flags_horizontal = SIZE_EXPAND_FILL; x.size_flags_vertical = SIZE_SHRINK_CENTER; hb.add_child(x)
+		var hn := UI.hb(8); x.add_child(hn); hn.add_child(UI.rot(r.nome, 29, UI.INK, UI.F_GRA))
+		if nem: hn.add_child(UI.icone("nemesis", 28, UI.CORAL.darkened(.15)))
+		if novo: x.add_child(UI.rot("Vocês ainda não correram juntos", 22, UI.INK2, UI.F_FOR)); continue
+		var hs := UI.hb(8); x.add_child(hs); hs.add_child(Rosto.new(h)); hs.add_child(UI.rot(Dados.humor_nome(h), 24, Dados.humor_cor(h), UI.F_FOR))
+		if h <= -1 or h >= 1:
+			var f := UI.rot("“%s”" % Dados.FALAS[r.nome][0 if h < 0 else 1], 21, UI.INK2, UI.F_TXT); f.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; x.add_child(f)
+		var vs := UI.vb(-6); vs.size_flags_vertical = SIZE_SHRINK_CENTER; vs.custom_minimum_size.x = 120; hb.add_child(vs); vs.add_child(UI.rot("%d × %d" % [q.v, q.d], 36, Color("168a45") if q.v > q.d else (UI.INK if q.v == q.d else Color("d02a3a")), UI.F_NUM, 1)); vs.add_child(UI.rot("você × rival", 18, UI.INK2, UI.F_TXT, 1))
+func _n(r: Dictionary) -> int:
+	var q = Jogo.d.rel.get(r.nome); return (1000 if r.nome == Jogo.d.nemesis else 0) + (absi(q.h) * 100 + q.v + q.d if q else -1)
+## Carinha do humor, desenhada.
+class Rosto extends Control:
+	var h := 0
+	func _init(k: int) -> void: h = k; custom_minimum_size = Vector2(34, 34); mouse_filter = MOUSE_FILTER_IGNORE; size_flags_vertical = SIZE_SHRINK_CENTER
+	func _draw() -> void:
+		var c := size * .5; var cor: Color = Color("ff5a4b") if h <= -2 else (Color("ffa63a") if h == -1 else (Color("ffe07a") if h == 0 else Color("7fe07a")))
+		draw_circle(c, 17, UI.TINTA, true, -1, true); draw_circle(c, 14, cor, true, -1, true)
+		for s in [-1, 1]:
+			draw_circle(c + Vector2(s * 5, -2), 2.3, UI.TINTA, true, -1, true)
+			if h < 0: draw_line(c + Vector2(s * 9, -9), c + Vector2(s * 3, -6), UI.TINTA, 2.5, true)
+		var cv := clampf(h * 1.8, -4, 4); var p := PackedVector2Array()
+		for i in 9: var x := -6.0 + i * 1.5; p.append(c + Vector2(x, 6.5 - cv * (x * x / 36.0 - .5)))
+		draw_polyline(p, UI.TINTA, 2.5, true)
+
+# ================= SEDE DA EQUIPE =================
+class Sede extends Telas.Base:
+	var sel := ["pista", 0]
+	func _ready() -> void:
+		for r in Dados.SEDE: # começa mostrando algo que dá para construir
+			for i in 5: if Jogo.trava_no(r, i) == "" and sel == ["pista", 0]: sel = [r, i]
+		_m()
+	func _m() -> void:
+		for c in get_children(): remove_child(c); c.queue_free()
+		add_child(UI.fundo(Color("3c63e8"), Color("1f2f9c"))); barra_topo(); titulo("SEDE", UI.CIANO); barra_nav("")
+		var liv := Jogo.projetos_livres()
+		var ch := UI.painel(UI.papel(UI.PAPEL, 14, 4, false), 12, 5); ch.set_anchors_preset(PRESET_TOP_RIGHT); ch.grow_horizontal = GROW_DIRECTION_BEGIN; ch.offset_right = -20; ch.offset_top = topo + 92; add_child(ch); var hc := UI.hb(8); ch.add_child(hc)
+		hc.add_child(UI.icone("sede", 40, UI.AZUL)); hc.add_child(UI.rot("%d ponto%s" % [liv, "" if liv == 1 else "s"], 28, UI.INK, UI.F_FOR))
+		var v := UI.vb(12); v.set_anchors_preset(PRESET_FULL_RECT); v.offset_top = topo + 168; v.offset_left = 16; v.offset_right = -20; v.offset_bottom = -NAV_ALT - 14; add_child(v)
+		var h := UI.hb(10); h.size_flags_vertical = SIZE_EXPAND_FILL; v.add_child(h)
+		for r in Dados.SEDE:
+			var s: Dictionary = Dados.SEDE[r]; var col := UI.vb(0); col.size_flags_horizontal = SIZE_EXPAND_FILL; h.add_child(col)
+			var tt := UI.selo(s.nome, s.cor, 27, UI.TINTA); tt.size_flags_horizontal = SIZE_SHRINK_CENTER; col.add_child(tt)
+			var ar := Ramo.new(r, self); ar.size_flags_vertical = SIZE_EXPAND_FILL; col.add_child(ar)
+		# detalhe do item escolhido
+		var no: Array = Dados.SEDE[sel[0]].nos[sel[1]]; var tr := Jogo.trava_no(sel[0], sel[1]); var tem := Jogo.tem_no(no[0])
+		var p := UI.painel(UI.papel(UI.PAPEL, 22, 8), 18, 14); v.add_child(p); var vp := UI.vb(6); p.add_child(vp)
+		var hn := UI.hb(10); vp.add_child(hn); hn.add_child(UI.rot(no[1], 34, UI.INK, UI.F_GRA)); hn.add_child(UI.mola()); if sel[1] == 4: hn.add_child(UI.selo("Especialização", Dados.SEDE[sel[0]].cor, 20))
+		var d := UI.rot(no[2], 27, UI.INK, UI.F_FOR); d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; d.custom_minimum_size.y = 40; vp.add_child(d)
+		var hb := UI.hb(10); vp.add_child(hb)
+		if tr == "":
+			var c: int = Dados.SEDE_CUSTO[sel[1]]
+			var b := UI.botao("Construir por %d ponto%s" % [c, "s" if c > 1 else ""], "lima", func(): if Jogo.construir(sel[0], sel[1]): Som.toca("fusao"); Som.vibra(90); m.toast("%s construído!" % no[1], UI.LIMA); _m(), "sede", 28, 84); b.size_flags_horizontal = SIZE_EXPAND_FILL; hb.add_child(b)
+		else:
+			var l := UI.rot(tr, 26, Color("168a45") if tem else UI.INK2, UI.F_FOR); l.custom_minimum_size.y = 84; l.size_flags_horizontal = SIZE_EXPAND_FILL; hb.add_child(l)
+		if not Jogo.d.sede.is_empty():
+			hb.add_child(UI.custo(UI.botao("Refazer", "escuro", _refazer, "", 24, 84), "gema", str(Dados.SEDE_REFAZ), UI.INK, 26))
+		vp.add_child(UI.rot("Ganhe 1 ponto a cada degrau da carreira", 21, UI.INK2, UI.F_TXT, 1))
+	func _refazer() -> void:
+		var j := Telas.Janela.new(m); m.popup(j); j.abrir("Refazer a sede?", 50)
+		var t := UI.rot("Todos os pontos voltam para você escolher de novo.", 28, UI.INK, UI.F_FOR); t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; j.vb.add_child(t)
+		j.vb.add_child(UI.custo(UI.botao("Refazer", "coral", func():
+			if Jogo.refazer_sede(): Som.toca("rebobina", -6); m.toast("Pontos devolvidos", UI.CIANO); j.fechar(); _m()
+			else: Som.toca("erro", -6); m.toast("Gemas insuficientes", UI.CORAL), "", 30, 88), "gema", str(Dados.SEDE_REFAZ), UI.TXT))
+	## Uma coluna da árvore: itens ligados por uma linha, de cima para baixo.
+	class Ramo extends Control:
+		var r: String; var t
+		func _init(ramo: String, tela) -> void: r = ramo; t = tela; mouse_filter = MOUSE_FILTER_IGNORE; resized.connect(_m)
+		func _y(i: int) -> float: return 22.0 + (size.y - 30.0) / 5.0 * i
+		func _m() -> void:
+			for c in get_children(): remove_child(c); c.queue_free()
+			var s: Dictionary = Dados.SEDE[r]; var alt := (size.y - 30.0) / 5.0 - 24.0
+			for i in 5:
+				var tem := Jogo.tem_no(s.nos[i][0]); var tr := Jogo.trava_no(r, i); var on: bool = t.sel == [r, i]
+				var b := Button.new(); b.position = Vector2(4, _y(i)); b.size = Vector2(size.x - 8, alt); add_child(b)
+				var cor: Color = s.cor if tem else (UI.PAPEL if tr == "" else Color("8e9be0"))
+				for k in ["normal", "hover", "pressed"]:
+					var e := UI.est(cor, cor, 18, UI.TINTA, 5)
+					if on: e.brilho = UI.LIMA; e.brilho_t = 12
+					b.add_theme_stylebox_override(k, e)
+				b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+				var v := UI.vb(2); v.set_anchors_preset(PRESET_FULL_RECT); v.offset_left = 8; v.offset_right = -8; v.alignment = BoxContainer.ALIGNMENT_CENTER; b.add_child(v)
+				v.add_child(UI.icone("check" if tem else ("cadeado" if tr != "" else ("trofeu" if i == 4 else s.icone)), 38, UI.TINTA))
+				var l := UI.rot(s.nos[i][1], 24, UI.INK, UI.F_FOR, 1); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(l)
+				if not tem: v.add_child(UI.rot("%d ponto%s" % [Dados.SEDE_CUSTO[i], "s" if Dados.SEDE_CUSTO[i] > 1 else ""], 19, UI.INK if tr != "" else UI.INK2, UI.F_FOR, 1))
+				b.pressed.connect(func(): Som.toca("clique", -6); t.sel = [r, i]; t._m())
+			queue_redraw()
+		func _draw() -> void:
+			var s: Dictionary = Dados.SEDE[r]
+			for i in 4:
+				var x := size.x * .5; var a := _y(i) + 30; var b := _y(i + 1) + 10
+				draw_line(Vector2(x, a), Vector2(x, b), UI.TINTA, 18); draw_line(Vector2(x, a), Vector2(x, b), s.cor if Jogo.tem_no(s.nos[i][0]) else Color("8e9be0"), 9)
