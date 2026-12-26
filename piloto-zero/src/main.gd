@@ -70,6 +70,10 @@ func mostrar(n: String) -> void:
 	Som.motor(0, 0); Som.chuva(0); Som.musica("menu")
 	_ocupado = false
 	if veu.color.a > 0: _escurece(0.0, .3)
+	if n == "garagem" and not "oficina" in Jogo.d.visto and not Jogo.sem_salvar:
+		Jogo.d.visto.append("oficina"); Jogo.salvar()
+		popup(Carreira.Dialogo.new([["livia", "LÍVIA", "Oficina nova! Agora 2 peças do mesmo tipo e grau já se fundem, e a que está no carro também vale."],
+			["livia", "LÍVIA", "Em cada fusão você escolhe um de 3 projetos. E de olho na marca: 2 ou 4 peças iguais ligam um bônus de conjunto."]]))
 	if n == "inicio" and not "inicio" in Jogo.d.visto and not Jogo.sem_salvar: _abertura()
 
 ## Primeira vez: o pai apresenta o carro e a carreira.

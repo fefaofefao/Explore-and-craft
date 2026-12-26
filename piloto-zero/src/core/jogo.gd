@@ -20,7 +20,7 @@ func novo() -> Dictionary:
 		"passe_xp": 0, "passe_pego": [],
 		"missoes": [], "nemesis": "", "rixa": {}, "ultimo": 0.0,
 		"som": true, "musica": true, "vibra": true, "vel2": false, "auto": false, "qualidade": 1,
-		"tutorial": false, "composto": "duro", "cofre_t": Time.get_unix_time_from_system(), "recordes": {},
+		"tutorial": false, "composto": "duro", "acerto": "meio", "cofre_t": Time.get_unix_time_from_system(), "recordes": {},
 		"pilotos": {"zero": {"e": 1, "c": 0}}, "piloto": "zero", "garantia": 0, "fichas": 1,
 		"equipe": "pai", "contrato": {"r": 0, "ok": 0, "aum": 0}, "proposta": false,
 		"final": false, "visto": [], "videos": 0, "videos_dia": "", "rota_vista": 0,
@@ -38,6 +38,10 @@ func carregar() -> void:
 	for lista in [d.inv, d.dep, d.equip.values()]:
 		for p in lista:
 			p.g = int(p.g); p.uid = int(p.uid); p.v = int(p.v)
+	# salvos antigos: as peças ainda não tinham marca
+	for lista in [d.inv, d.dep, d.equip.values()]:
+		for p in lista:
+			if not Dados.MARCAS.has(p.get("mk", "")): p["mk"] = Dados.MARCAS.keys()[(p.uid * 7 + p.g) % 4]
 	# salvos da versão 1.0: ganham a pintura da equipe e os campos novos
 	if not "equipe" in d.pinturas: d.pinturas.push_front("equipe")
 	for k in d.pilotos: d.pilotos[k].e = int(d.pilotos[k].e); d.pilotos[k].c = int(d.pilotos[k].c)
@@ -101,7 +105,7 @@ func coletar_cofre() -> int:
 func nova_peca(g: int, slot := "") -> Dictionary:
 	if slot == "": slot = Dados.SLOTS.pick_random()
 	var base: float = Dados.GRAU_VALOR[g]
-	var p := {"uid": d.uid, "slot": slot, "g": g, "v": maxi(1, roundi(base * randf_range(0.88, 1.16))), "tal": ""}
+	var p := {"uid": d.uid, "slot": slot, "g": g, "v": maxi(1, roundi(base * randf_range(0.88, 1.16))), "tal": "", "mk": Dados.MARCAS.keys().pick_random()}
 	d.uid += 1
 	if g >= 3 and randf() < 0.35 + g * 0.06:
 		p.tal = Dados.TALENTOS.keys().pick_random()
@@ -136,6 +140,12 @@ func talentos() -> Dictionary:
 	var pk: String = Dados.EQUIPES[d.equipe].perk
 	if pk != "": t[pk] = int(t.get(pk, 0)) + 1
 	return t
+
+## Quantas peças de cada marca estão no carro.
+func marcas() -> Dictionary:
+	var c := {}
+	for s in d.equip: c[d.equip[s].mk] = int(c.get(d.equip[s].mk, 0)) + 1
+	return c
 
 func inv_cheio() -> bool:
 	return d.inv.size() >= d.vagas
@@ -218,46 +228,86 @@ func guardar(p: Dictionary) -> bool:
 	salvar()
 	return true
 
-## Peça do inventário melhor que a equipada: a fusão automática nunca gasta essas.
-func melhora(p: Dictionary) -> bool:
-	return not d.equip.has(p.slot) or p.v > d.equip[p.slot].v
+# ---------- fusão: 2 peças do mesmo tipo e grau viram 1 do grau seguinte ----------
+func equipada(p: Dictionary) -> bool:
+	return d.equip.has(p.slot) and d.equip[p.slot].uid == p.uid
 
-## Junta 3 peças do mesmo grau em 1 do grau seguinte, até acabar.
-func fundir_tudo() -> Array:
-	var feitas := []
-	var g := 1
-	while g < Dados.fusao_teto(d.liga):
-		var iguais = d.inv.filter(func(p): return p.g == g and not melhora(p))
-		if iguais.size() < 3:
-			g += 1
-			continue
-		iguais.sort_custom(func(a, b): return a.v < b.v)
-		var slots := []
-		for i in 3:
-			slots.append(iguais[i].slot)
-			d.inv.erase(iguais[i])
-		var nova := nova_peca(g + 1, slots.pick_random())
-		d.inv.append(nova)
-		feitas.append(nova)
-	# só interessa mostrar o que sobrou
-	feitas = feitas.filter(func(p): return p in d.inv)
-	_arrumar()
-	salvar()
-	return feitas
+## Peças que combinam com p. A que está no carro também vale.
+func parceiras(p: Dictionary) -> Array:
+	var o := []
+	if d.equip.has(p.slot) and d.equip[p.slot].g == p.g and not equipada(p): o.append(d.equip[p.slot])
+	for q in d.inv:
+		if q.slot == p.slot and q.g == p.g and q.uid != p.uid: o.append(q)
+	return o
+
+func no_teto(p: Dictionary) -> bool:
+	return p.g >= Dados.fusao_teto(d.liga)
+
+## Todos os pares possíveis, do maior grau para o menor. Os travados pela liga vêm no fim.
+func pares() -> Array:
+	var grupos := {}
+	for p in d.equip.values() + d.inv:
+		var k := "%s%d" % [p.slot, p.g]
+		if not grupos.has(k): grupos[k] = []
+		grupos[k].append(p)
+	var o := []
+	for k in grupos:
+		var l: Array = grupos[k]
+		for i in range(0, l.size() - 1, 2): o.append([l[i], l[i + 1]])
+	o.sort_custom(func(a, b): return a[0].g > b[0].g if no_teto(a[0]) == no_teto(b[0]) else not no_teto(a[0]))
+	return o
 
 func pode_fundir() -> bool:
-	var c := {}
-	for p in d.inv:
-		if melhora(p): continue
-		c[p.g] = int(c.get(p.g, 0)) + 1
-		if c[p.g] >= 3 and p.g < Dados.fusao_teto(d.liga): return true
-	return false
+	var ps := pares()
+	return not ps.is_empty() and not no_teto(ps[0][0])
+
+## Os 3 projetos oferecidos para um par. Saem sempre iguais para as mesmas peças: fechar e abrir não muda.
+func projetos(a: Dictionary, b: Dictionary) -> Array:
+	var r := RandomNumberGenerator.new(); r.seed = hash([mini(a.uid, b.uid), maxi(a.uid, b.uid), a.g])
+	var g: int = a.g + 1; var base: float = Dados.GRAU_VALOR[g]; var minimo: int = maxi(a.v, b.v) + 1
+	var forte: Dictionary = a if a.v >= b.v else b
+	var com_tal: Dictionary = forte if forte.tal != "" else (a if a.tal != "" else b)
+	var ms := Dados.MARCAS.keys(); var ts := Dados.TALENTOS.keys()
+	var outras := ms.filter(func(k): return k != a.mk and k != b.mk)
+	var novos := ts.filter(func(k): return k != a.tal and k != b.tal)
+	var tal_novo: String = novos[r.randi() % novos.size()] if g >= 3 else ""
+	return [
+		{"id": "forca", "nome": "Força bruta", "desc": "A nota mais alta, sem talento", "v": maxi(minimo, roundi(base * r.randf_range(1.12, 1.2))), "tal": "", "mk": ms[r.randi() % 4]},
+		{"id": "heranca", "nome": "Herança", "desc": "Mantém marca e talento", "v": maxi(minimo, roundi(base * r.randf_range(0.98, 1.06))), "tal": com_tal.tal, "mk": com_tal.mk if com_tal.tal != "" else forte.mk},
+		{"id": "prototipo", "nome": "Protótipo", "desc": "Marca nova" + (" e talento novo" if tal_novo != "" else ""), "v": maxi(minimo, roundi(base * r.randf_range(0.9, 0.98))), "tal": tal_novo, "mk": outras[r.randi() % outras.size()]},
+	]
+
+func fundir(a: Dictionary, b: Dictionary, pj: Dictionary) -> Dictionary:
+	if a.uid == b.uid or a.slot != b.slot or a.g != b.g or no_teto(a): return {}
+	var no_carro := equipada(a) or equipada(b)
+	var nova := {"uid": d.uid, "slot": a.slot, "g": a.g + 1, "v": pj.v, "tal": pj.tal, "mk": pj.mk}
+	d.uid += 1
+	d.inv.erase(a); d.inv.erase(b)
+	if no_carro: d.equip[a.slot] = nova
+	else: d.inv.append(nova)
+	_arrumar(); salvar()
+	return nova
+
+## Atalho para as sobras: junta sozinho o que está abaixo da peça do carro, sem gastar nada que importa.
+func par_sobra() -> Array:
+	for p in pares():
+		var a: Dictionary = p[0]; var b: Dictionary = p[1]
+		if no_teto(a) or equipada(a) or equipada(b) or not d.equip.has(a.slot): continue
+		if a.g < d.equip[a.slot].g and maxi(a.v, b.v) < d.equip[a.slot].v: return p
+	return []
+func fundir_sobras() -> Array:
+	var feitas := []
+	while true:
+		var p := par_sobra()
+		if p.is_empty(): break
+		feitas.append(fundir(p[0], p[1], projetos(p[0], p[1])[0]))
+	return feitas.filter(func(p): return p in d.inv)
 
 # ---------- corrida ----------
 func dados_piloto() -> Dictionary:
 	var pt := pintura()
 	var p: Dictionary = Dados.PILOTOS[d.piloto]
-	return {"nome": d.nome, "cor": pt.c1, "cor2": pt.c2, "attr": atributos(), "talentos": talentos(), "nemesis": d.nemesis,
+	return {"nome": d.nome, "cor": pt.c1, "cor2": pt.c2, "attr": atributos(), "talentos": talentos(), "marcas": marcas(), "nemesis": d.nemesis,
 		"hab": p.hab, "hv": p.v[d.pilotos[d.piloto].e - 1], "chefe": Dados.LIGA_INFO[Dados.liga_idx(d.liga)].chefe if d.final else ""}
 
 func pintura() -> Dictionary:

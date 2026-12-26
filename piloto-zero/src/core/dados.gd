@@ -32,6 +32,27 @@ const TALENTOS := {
 	"patrocinio": {"nome": "Logo premium", "desc": "+15% de moedas na corrida"},
 	"troca": {"nome": "Segunda chance", "desc": "+1 troca de cartas por corrida"},
 }
+## Marcas: toda peça tem uma. 2 ou 4 peças da mesma marca no carro ligam o bônus do conjunto.
+const MARCAS := {
+	"faisca": {"nome": "Faísca", "cor": Color("ff6a3d"), "icone": "raio", "b2": "Aceleração +10%", "b4": "Modo Ataque gasta 35% menos bateria"},
+	"pluma": {"nome": "Pluma", "cor": Color("2fd0ff"), "icone": "c_curvas", "b2": "Curvas 1,5% mais rápidas", "b4": "Impulso em cada saída de curva"},
+	"tita": {"nome": "Titã", "cor": Color("c9a45c"), "icone": "escudo_s", "b2": "Pneus gastam 20% menos", "b4": "Golpes duram 40% menos"},
+	"coringa": {"nome": "Coringa", "cor": Color("ff6fc0"), "icone": "dado", "b2": "+1 troca de cartas por corrida", "b4": "Larga com uma carta Rara"},
+}
+## Acerto do carro, escolhido antes de cada corrida. Qual rende mais depende da pista e do dia.
+const ACERTOS := {
+	"baixa": {"nome": "Asa baixa", "desc": "Voa na reta", "lado": 1.0},
+	"meio": {"nome": "Equilibrado", "desc": "Sem surpresa", "lado": 0.0},
+	"alta": {"nome": "Asa alta", "desc": "Gruda na curva", "lado": -1.0},
+}
+## Condição do dia, sorteada a cada corrida.
+const DIAS := {
+	"normal": {"nome": "Dia normal", "desc": ""},
+	"vento": {"nome": "Vento a favor", "desc": "Favorece asa baixa"},
+	"suja": {"nome": "Pista suja", "desc": "Favorece asa alta"},
+	"quente": {"nome": "Asfalto quente", "desc": "Pneus gastam 35% mais"},
+	"energia": {"nome": "Ar carregado", "desc": "Cartas ativas voltam antes"},
+}
 ## Sorteio mais caro nas ligas altas (as peças também saem melhores); vender nunca rende mais que sortear.
 func custo_sorteio(n: int) -> int:
 	return [50, 130, 260, 420, 600, 750][liga_idx(n)]
@@ -158,17 +179,17 @@ func premio_liga(n: int) -> Dictionary:
 # ---------- PISTAS ----------
 ## pts: traçado visto de cima (metros). A largada é o primeiro ponto, rumo ao segundo.
 const PISTAS := [
-	{"id": "baia", "liga": 0, "nome": "Baía Aurora", "tema": "costa", "bonus": "Vácuo mais forte", "efeito": "vacuo", "chuva": 0.35, "seed": 3, "relevo": 3.0,
+	{"id": "baia", "retas": 0.5, "liga": 0, "nome": "Baía Aurora", "tema": "costa", "bonus": "Vácuo mais forte", "efeito": "vacuo", "chuva": 0.35, "seed": 3, "relevo": 3.0,
 		"pts": [[0,0],[80,0],[165,0],[235,18],[262,75],[225,120],[165,128],[150,170],[195,215],[175,268],[105,275],[62,225],[20,190],[-45,205],[-100,250],[-165,232],[-180,170],[-140,120],[-165,75],[-225,60],[-228,12],[-170,0],[-80,0]]},
-	{"id": "serra", "liga": 0, "nome": "Serra Nublada", "tema": "serra", "bonus": "Curvas valem mais", "efeito": "curvas", "chuva": 0.5, "seed": 8, "relevo": 9.0,
+	{"id": "serra", "retas": -0.7, "liga": 0, "nome": "Serra Nublada", "tema": "serra", "bonus": "Curvas valem mais", "efeito": "curvas", "chuva": 0.5, "seed": 8, "relevo": 9.0,
 		"pts": [[0,0],[85,0],[170,0],[230,-20],[245,-75],[200,-110],[140,-95],[85,-110],[90,-165],[150,-190],[205,-215],[190,-270],[120,-285],[50,-262],[0,-215],[-40,-160],[-95,-130],[-150,-165],[-205,-160],[-225,-100],[-215,-35],[-165,0],[-80,0]]},
-	{"id": "canion", "liga": 0, "nome": "Cânion Rubro", "tema": "canion", "bonus": "Pneus gastam mais", "efeito": "gasto", "chuva": 0.08, "seed": 12, "relevo": 6.0,
+	{"id": "canion", "retas": 0.35, "liga": 0, "nome": "Cânion Rubro", "tema": "canion", "bonus": "Pneus gastam mais", "efeito": "gasto", "chuva": 0.08, "seed": 12, "relevo": 6.0,
 		"pts": [[0,0],[90,0],[185,0],[265,8],[310,60],[290,120],[220,135],[150,120],[95,150],[120,205],[190,235],[180,290],[105,300],[20,275],[-50,235],[-75,175],[-130,150],[-205,165],[-250,120],[-245,45],[-185,3],[-90,0]]},
-	{"id": "neon", "liga": 5, "nome": "Neo Paulista", "tema": "neon", "bonus": "Cartas ativas recarregam rápido", "efeito": "ativas", "chuva": 0.45, "seed": 21, "relevo": 1.0,
+	{"id": "neon", "retas": -0.3, "liga": 5, "nome": "Neo Paulista", "tema": "neon", "bonus": "Cartas ativas recarregam rápido", "efeito": "ativas", "chuva": 0.45, "seed": 21, "relevo": 1.0,
 		"pts": [[0,0],[80,0],[160,0],[215,0],[238,28],[238,90],[215,118],[150,120],[125,145],[125,195],[100,222],[30,222],[-20,215],[-45,180],[-45,130],[-75,102],[-140,102],[-170,128],[-172,180],[-200,205],[-245,190],[-255,130],[-252,50],[-225,8],[-165,0],[-80,0]]},
-	{"id": "neve", "liga": 10, "nome": "Lago de Gelo", "tema": "neve", "bonus": "Tração reduzida para todos", "efeito": "gelo", "chuva": 0.0, "seed": 33, "relevo": 5.0,
+	{"id": "neve", "retas": -0.5, "liga": 10, "nome": "Lago de Gelo", "tema": "neve", "bonus": "Tração reduzida para todos", "efeito": "gelo", "chuva": 0.0, "seed": 33, "relevo": 5.0,
 		"pts": [[0,0],[85,0],[175,0],[240,-25],[255,-90],[215,-140],[230,-200],[200,-255],[130,-262],[90,-210],[95,-150],[55,-108],[0,-125],[-20,-185],[-65,-235],[-135,-240],[-180,-195],[-165,-135],[-195,-85],[-235,-45],[-215,-5],[-160,0],[-80,0]]},
-	{"id": "selva", "liga": 3, "nome": "Trilha Esmeralda", "tema": "selva", "bonus": "Chuva quase certa", "efeito": "nada", "chuva": 0.85, "seed": 41, "relevo": 7.0,
+	{"id": "selva", "retas": 0.1, "liga": 3, "nome": "Trilha Esmeralda", "tema": "selva", "bonus": "Chuva quase certa", "efeito": "nada", "chuva": 0.85, "seed": 41, "relevo": 7.0,
 		"pts": [[0,0],[90,0],[180,0],[250,22],[275,85],[240,140],[175,150],[110,130],[50,110],[5,140],[15,200],[70,235],[60,290],[-10,300],[-75,265],[-95,205],[-145,175],[-210,195],[-262,160],[-265,85],[-230,20],[-165,0],[-80,0]]},
 ]
 

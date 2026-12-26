@@ -24,6 +24,12 @@ func menus() -> void:
 	m.tela._sortear(5); await esp(1); await foto("revelar"); m.janelas.get_child(0).fechar(); m.popup(Telas.Chances.new(m)); await esp(.6); await foto("chances"); m.janelas.get_child(-1).fechar()
 	m.popup(Telas.Ficha.new(m, Jogo.d.inv[0], false)); await esp(.6); await foto("ficha"); m.janelas.get_child(-1).fechar(); m.popup(Telas.Pinturas.new(m)); await esp(.6); await foto("pinturas"); m.janelas.get_child(-1).fechar()
 	m.mostrar("loja"); await esp(.6); await foto("loja"); m.mostrar("passe"); await esp(.6); await foto("passe"); m.popup(Telas.Ajustes.new(m)); await esp(.6); await foto("ajustes")
+func fusao() -> void:
+	Jogo.d.inv.append(Jogo.nova_peca(3, "motor")); Jogo.d.inv.append(Jogo.nova_peca(3, "motor")); Jogo.d.inv.append(Jogo.nova_peca(2, "motor")); Jogo.d.inv.append(Jogo.nova_peca(1, "motor")); Jogo.d.inv.append(Jogo.nova_peca(1, "motor"))
+	Jogo.d.equip.asa_t = Jogo.nova_peca(4, "asa_t"); Jogo.d.equip.asa_t.mk = "pluma"; Jogo.d.equip.pneus.mk = "pluma"; Jogo.d.inv.append(Jogo.nova_peca(4, "asa_t")); Jogo._arrumar()
+	m.mostrar("garagem"); await esp(1.2); await foto("f_garagem"); m.tela._fundir(); await esp(.6); await foto("f_lista"); var f = m.janelas.get_child(0); f.par = Jogo.pares().filter(func(p): return p[0].g == 3 and p[0].slot == "motor")[0]; f._m(); await esp(.6); await foto("f_projeto")
+	f._faz(Jogo.projetos(f.par[0], f.par[1])[1]); await esp(.8); await foto("f_ok"); m.janelas.get_child(-1).fechar(); m.popup(Telas.Conjuntos.new(m)); await esp(.6); await foto("f_conj"); m.janelas.get_child(-1).fechar(); m.popup(Telas.Ficha.new(m, Jogo.d.equip.asa_t, true)); await esp(.6); await foto("f_ficha"); m.janelas.get_child(-1).fechar()
+	m.forcar_pista = "serra"; await esp(.2); m.preparar(); await esp(3.4); await foto("f_preparar"); m.janelas.get_child(0).queue_free(); Jogo.d.liga = 9; Jogo.d.final = true; await esp(.2); m.preparar(); await esp(3.4); await foto("f_final")
 func novas() -> void:
 	m.mostrar("pilotos"); await esp(.8); await foto("pilotos"); m.tela._sorteia(1, true); await esp(.9); await foto("contratado"); m.janelas.get_child(-1).queue_free()
 	m.mostrar("carreira"); await esp(4.5); await foto("carreira"); m.popup(Carreira.Promocao.new([Jogo._sobe(), Jogo._sobe()])); await esp(2.6); await foto("subiu"); m.janelas.get_child(-1)._prox(); await esp(2.6); await foto("nova_liga"); m.janelas.get_child(-1).queue_free()

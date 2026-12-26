@@ -18,12 +18,14 @@ var curva := PackedFloat32Array()  # curvatura com sinal (+ = direita)
 var linha := PackedFloat32Array()
 var vcurva := PackedFloat32Array()
 var portoes: Array[float] = []
+var retas := 0.0                   # +1 pista de retas, -1 pista de curvas
 
 func _init(def: Dictionary) -> void:
 	info = def
 	_amostrar()
 	_linha_ideal()
 	_velocidades()
+	retas = float(info.get("retas", 0.0))
 	for f in [0.13, 0.45, 0.76]:
 		portoes.append(f * L)
 

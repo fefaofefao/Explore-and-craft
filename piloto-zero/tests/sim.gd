@@ -23,10 +23,10 @@ func _pistas() -> void:
 		var c := correr(p, 8.0, 3, 0, 5)
 		print("%-18s L=%4d curv_max=%.3f(r=%.0f) vmin=%.0f separ=%.0f  ms=%d corrida=%.1fs melhor=%.1f" % [def.nome, p.L, mk, 1.0 / mk, vm, sep, ms, c.eu.fim, c.melhor_volta])
 
-func correr(p: Pista, forca: float, liga: int, estilo: int, semente: int) -> Corrida:
+func correr(p: Pista, forca: float, liga: int, estilo: int, semente: int, extra := {}) -> Corrida:
 	var a := {}
 	for s in Dados.SLOTS: a[s] = forca
-	var c := Corrida.new(p, {"attr": a}, liga, semente)
+	var c := Corrida.new(p, {"attr": a}.merged(extra), liga, semente)
 	c.eu.composto = "chuva" if c.chuva > 0.5 and estilo > 0 else "duro"
 	c.auto = estilo == 0
 	c.usa_radio = estilo == 2

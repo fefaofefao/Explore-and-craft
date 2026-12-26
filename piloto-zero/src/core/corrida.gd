@@ -110,6 +110,9 @@ var _foto_t := 0.0
 var rebobinas := 1
 var trocas := 1
 var talentos := {}
+var marcas := {}                       # peças de cada marca no carro do jogador
+var acerto := "meio"
+var dia := "normal"
 var usa_radio := true
 var radio := {}                        # chamada ativa
 var _radio_cd := 9.0
@@ -139,9 +142,9 @@ func _init(def_pista: Pista, meu: Dictionary, liga: int, semente := 0, n_voltas 
 	else:
 		rng.randomize()
 	nemesis = meu.get("nemesis", "")
-	talentos = meu.get("talentos", {})
+	talentos = meu.get("talentos", {}); marcas = meu.get("marcas", {})
 	rebobinas = 1 + int(talentos.get("rebobina", 0))
-	trocas = 1 + int(talentos.get("troca", 0))
+	trocas = 1 + int(talentos.get("troca", 0)) + (1 if conj("coringa", 2) else 0)
 	chefe = meu.get("chefe", ""); hab = meu.get("hab", ""); hv = float(meu.get("hv", 0))
 	if hab == "tempo": rebobinas += 1
 	if hab == "sabia": trocas += int(hv)
@@ -201,6 +204,10 @@ func _init(def_pista: Pista, meu: Dictionary, liga: int, semente := 0, n_voltas 
 		if chuva_ini < 0.0:
 			chuva_ini = 0.0
 			chuva = 0.8
+	if rng.randf() < 0.7: dia = ["vento", "suja", "quente", "energia"][rng.randi() % 4]
+	if conj("faisca", 2): eu.m_acel *= 1.10
+	if conj("pluma", 2): eu.m_curva *= 1.015
+	if conj("tita", 2): eu.m_gasto *= 0.8
 	match hab: # habilidades que valem desde a largada
 		"borracha": eu.m_gasto *= 1.0 - hv / 100.0
 		"vacuo": eu.m_vacuo *= 1.0 + hv / 100.0
@@ -209,6 +216,9 @@ func _init(def_pista: Pista, meu: Dictionary, liga: int, semente := 0, n_voltas 
 		"duas":
 			var ids := Dados.CARTAS.keys(); ids.erase("anfibio")
 			for i in 2: dar_carta(eu, {"id": ids.pop_at(rng.randi_range(0, ids.size() - 1)), "rar": int(hv)})
+	if conj("coringa", 4):
+		var livres := Dados.CARTAS.keys().filter(func(k): return k != "anfibio" and not eu.cartas.has(k))
+		dar_carta(eu, {"id": livres[rng.randi() % livres.size()], "rar": 1})
 	eventos.clear()
 	for c in carros:
 		if not c.jogador:
@@ -232,6 +242,14 @@ func _atributos(c: Carro, a: Dictionary) -> void:
 	c.m_curva = 1.0 + float(a.get("asa_d", 0)) * 0.0024
 	c.m_gasto = 1.0 / (1.0 + float(a.get("pneus", 0)) * 0.010)
 	c.m_vacuo = 1.0 + float(a.get("carro", 0)) * 0.018
+
+## Para que lado a pista puxa hoje: +1 pede asa baixa (retas), -1 pede asa alta (curvas).
+func favor(agua := 0.0) -> float:
+	return clampf(pista.retas + {"vento": 0.6, "suja": -0.6}.get(dia, 0.0) - agua * 1.2, -1.5, 1.5)
+
+## O jogador tem n peças ou mais da marca?
+func conj(marca: String, n: int) -> bool:
+	return int(marcas.get(marca, 0)) >= n
 
 func ev(tipo: String, dados := {}) -> void:
 	dados["t"] = tipo
@@ -314,6 +332,7 @@ func _mover(c: Carro, dt: float) -> void:
 			gasto *= 0.5
 		if c.jogador and talentos.has("bateria"):
 			gasto *= 0.75
+		if c.jogador and conj("faisca", 4): gasto *= 0.65
 		if c.jogador and hab == "bateria": gasto *= 1.0 - hv / 100.0
 		c.bateria -= gasto * dt
 		if c.bateria <= 0.0:
@@ -347,6 +366,11 @@ func _mover(c: Carro, dt: float) -> void:
 	var top := 80.0 * c.m_top
 	var acel := 21.0 * c.m_acel
 	var mc := c.m_curva
+	if c.jogador:
+		var lado: float = Dados.ACERTOS[acerto].lado
+		if lado != 0.0:
+			var ganho := lado * favor(chuva) - 0.2
+			mc *= 1.0 + 0.020 * ganho; top *= 1.0 + 0.006 * ganho + 0.008 * lado
 	top *= 1.0 + c.val("motor")
 	acel *= 1.0 + c.val("acel")
 	mc *= 1.0 + c.val("curvas") * (1.4 if ef == "curvas" else 1.0)
@@ -451,6 +475,7 @@ func _mover(c: Carro, dt: float) -> void:
 		var g := float(comp.gasto) / L * c.v * dt * c.m_gasto * (1.0 - c.val("borracha"))
 		g *= [0.55, 1.0, 1.7][modo]
 		if ef == "gasto": g *= 1.45
+		if dia == "quente": g *= 1.35
 		if c.composto == "chuva" and chuva < 0.4: g *= 1.8
 		c.pneu = maxf(0.5 if c.tem("casca") else 0.0, c.pneu - g)
 	# --- estilingue ---
@@ -462,6 +487,7 @@ func _mover(c: Carro, dt: float) -> void:
 		if c.em_curva <= 0.0 and c.tem("estilingue"):
 			_impulso(c, 1.4, 0.13)
 			if c.jogador: ev("poder", {"nome": "ESTILINGUE"})
+		elif c.em_curva <= 0.0 and c.jogador and conj("pluma", 4): _impulso(c, 0.45, 0.045)
 	_ativas(c, dt)
 	_passagens(c, antes)
 
@@ -609,7 +635,7 @@ func oferta_auto() -> int:
 
 # ---------- habilidades ativas ----------
 func recarga_total(c: Carro, id: String) -> float:
-	return float(Dados.CARTAS[id].cd) * (1.0 - 0.08 * (c.cartas[id].lv - 1)) * (0.7 if ef == "ativas" else 1.0)
+	return float(Dados.CARTAS[id].cd) * (1.0 - 0.08 * (c.cartas[id].lv - 1)) * (0.7 if ef == "ativas" else 1.0) * (0.75 if dia == "energia" else 1.0)
 
 func _ativas(c: Carro, dt: float) -> void:
 	if c.fim >= 0.0: return
@@ -695,6 +721,7 @@ func golpe(de: Carro, em: Carro, id: String, forca: float, dur: float) -> void:
 			em.escudo_t = 0.0
 		return
 	if em.jogador and talentos.has("blindagem"): dur *= 0.65
+	if em.jogador and conj("tita", 4): dur *= 0.6
 	if em.jogador and hab == "casca": dur *= 1.0 - hv / 100.0; _troco = dur + 0.1
 	em.lento_t = maxf(em.lento_t, dur)
 	em.lento_f = clampf(forca, 0.0, 0.7)

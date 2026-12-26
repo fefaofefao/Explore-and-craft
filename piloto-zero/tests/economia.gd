@@ -48,13 +48,16 @@ func carreira(hab: float, ads: bool, c: Corrida) -> Dictionary:
 		Jogo.d.piloto = melhor
 		while Jogo.d.moedas >= Dados.custo_sorteio(Jogo.d.liga):
 			Jogo.equipar_melhores()
-			if Jogo.d.inv.size() > 12: Jogo.fundir_tudo(); Jogo.equipar_melhores()
+			if Jogo.d.inv.size() > 8: _funde(); Jogo.equipar_melhores()
 			if Jogo.d.inv.size() > 16: for p in Jogo.d.inv.duplicate(): if p.g <= Dados.peca_teto(Jogo.d.liga) - 2: Jogo.vender(p)
 			if Jogo.d.inv.size() >= 20: Jogo.vender(Jogo.d.inv[-1])
 			var a: int = Jogo.d.moedas; Jogo.sortear(1); gasto += 1
 			if Jogo.d.moedas >= a: break
-		Jogo.fundir_tudo(); Jogo.equipar_melhores()
+		_funde(); Jogo.equipar_melhores()
 	return {"n": n, "m": marco, "rel": rel, "sort": gasto, "v": float(vit) / n, "sobra": Jogo.d.moedas}
+func _funde() -> void:
+	while Jogo.pode_fundir():
+		var p: Array = Jogo.pares()[0]; Jogo.fundir(p[0], p[1], Jogo.projetos(p[0], p[1])[randi() % 3])
 func _ready() -> void:
 	Jogo.sem_salvar = true; R.seed = 7; seed(7)
 	var a := OS.get_cmdline_user_args(); var N := int(a[0]) if a.size() > 0 else 6
