@@ -137,7 +137,7 @@ def pessoa(q):
 PELE=['#ffd9b8','#f5bd8f','#dc9a66','#b8733f','#8a5130','#5f3522']
 G={
  # pilotos contratáveis
- 'zero':dict(p=PELE[2],r='fino',cab='topete',h='#3b1d5e',o='',s='ironica',b='canto',c=['#ff4b4b','#c8ff2e'],a=['curativo'],i='#2a8f5a'),
+ 'zero':dict(p=PELE[2],r='fino',cab='topete',h='#4a2380',o='',s='ironica',b='dentes',c=['#ff4b4b','#c8ff2e'],a=['curativo'],i='#2a8f5a'),
  'tita':dict(p=PELE[4],r='redondo',cab='afro',h='#2b1430',s='alta',b='riso',c=['#ffc21a','#6b3bff'],a=['brinco'],cil=1,n='largo',m=1,g=4),
  'beto':dict(p=PELE[1],r='largo',cab='curto',h='#8a4a22',s='grossa',b='dentes',c=['#2f6bff','#ffc21a'],a=['bandana','barba'],n='largo',o='meia'),
  'duda':dict(p=PELE[0],r='fino',cab='rabo',h='#ff7a2f',s='reta',b='canto',c=['#17c9b8','#fff6e6'],a=['sardas'],cil=1,i='#1b8f6a',m=1,g=-5),

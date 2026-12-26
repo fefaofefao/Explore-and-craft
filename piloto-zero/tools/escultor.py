@@ -89,7 +89,7 @@ def esfera(n=140):
     return v,np.concatenate([np.stack([a,b,c],-1).reshape(-1,3),np.stack([b,d,c],-1).reshape(-1,3)])
 def luz(pos,alvo,e,tam,cor):
     l=bpy.data.lights.new('l','AREA'); l.energy=e; l.size=tam; l.color=cor; o=bpy.data.objects.new('l',l); bpy.context.scene.collection.objects.link(o); o.location=pos; o.rotation_euler=(Vector(alvo)-Vector(pos)).to_track_quat('-Z','Y').to_euler(); return o
-def estudio(tam,am,centro=(0,0,-.17),larg=4.12):
+def estudio(tam,am,centro=(0,0,.05),larg=3.66):
     s=bpy.context.scene; s.render.engine='CYCLES'; s.cycles.device='CPU'; s.cycles.samples=am; s.cycles.use_denoising=True; s.cycles.denoiser='OPENIMAGEDENOISE'; s.cycles.use_adaptive_sampling=True; s.cycles.max_bounces=6
     s.render.film_transparent=True; s.render.resolution_x=s.render.resolution_y=tam; s.render.image_settings.file_format='PNG'; s.render.image_settings.color_mode='RGBA'
     s.view_settings.view_transform='Standard'; s.view_settings.look='None'
@@ -98,14 +98,14 @@ def estudio(tam,am,centro=(0,0,-.17),larg=4.12):
     luz((-3.2,-4.6,3.6),(0,0,0),330,2.2,(1,.93,.84)); luz((3.8,-3.4,.4),(0,0,-.2),70,3,(.78,.82,1)); luz((3.0,2.6,2.2),(0,0,.1),430,1.4,(.75,.85,1)); luz((-3.2,2.8,1.0),(0,0,0),300,1.4,(1,.55,.75))
 
 # ---------------------------------------------------------------- pessoa
-OLHO=np.array([.365,-.665,.03]); RO=.262
+OLHO=np.array([.385,-.640,.03]); RO=.300
 class Pessoa:
     def __init__(s,q,semente=1):
         s.q=q; s.rng=np.random.default_rng(semente); s.pele=hexa(q['p']); s.hc=hexa(q.get('h','#2a1838')); s.c1,s.c2=[hexa(c) for c in q['c']]; s.a=q.get('a',[])
         s.fem=bool(q.get('cil')) ; g=q.get('g',-3)
         s.cab=bpy.data.objects.new('cab',None); bpy.context.scene.collection.objects.link(s.cab); s.cab.location=(0,.1,-.9); s.cab.rotation_euler=Euler((math.radians(-2),math.radians(-g*1.1),math.radians(g*4.2)))
         s.raiz=bpy.data.objects.new('r',None); bpy.context.scene.collection.objects.link(s.raiz); s.raiz.parent=s.cab; s.raiz.location=(0,-.1,.9)
-        s.M=dict(pele=mat('pele',.42,.28,verniz=.08),cab=mat('cab',.46,verniz=.10,sheen=.2),olho=mat('olho',.05,verniz=1.),suit=mat('suit',.62,tecido=.16,sheen=.25),brilho=mat('brilho',.18,verniz=1.),ouro=mat('ouro',.2,met=1.,cor=hexa('#ffb629')),metal=mat('metal',.25,met=1.,cor=hexa('#dfe4f2')),fosco=mat('fosco',.6),luz=mat('luz',.3,cor=(1,1,1),emi=2.2),vidro=mat('vidro',.03,verniz=1.,cor=hexa('#120a24')),lente=mat('lente',.02,verniz=1.,cor=(.8,.92,1),alfa=.07))
+        s.M=dict(pele=mat('pele',.62,.34),cab=mat('cab',.58,verniz=.0,sheen=.1),olho=mat('olho',.05,verniz=1.),suit=mat('suit',.62,tecido=.16,sheen=.25),brilho=mat('brilho',.18,verniz=1.),ouro=mat('ouro',.2,met=1.,cor=hexa('#ffb629')),metal=mat('metal',.25,met=1.,cor=hexa('#dfe4f2')),fosco=mat('fosco',.6),luz=mat('luz',.3,cor=(1,1,1),emi=2.2),vidro=mat('vidro',.03,verniz=1.,cor=hexa('#120a24')),lente=mat('lente',.02,verniz=1.,cor=(.8,.92,1),alfa=.07))
     def bota(s,vol,cor,m,cabeca=True):
         v,f=vol.malha(); c=cor(v) if callable(cor) else np.tile(cor,(len(v),1)); return objeto(v,f,c,s.M[m],s.raiz if cabeca else None)
     def surf(s,x,z,fora=0.):
@@ -138,12 +138,12 @@ class Pessoa:
             th=np.arctan2(z,-py+1e-6); rr=np.sqrt(py*py+z*z); mid=math.radians((ab-bx)/2); me=math.radians((ab+bx)/2); abert=rr*np.sin(np.clip(np.abs(th-mid)-me,-1.5,1.5))  # <0 dentro da abertura
             esf=np.sqrt(x*x+py*py+z*z)-(RO+.036); H.u(smax(esf,-abert,.022),np.where(pz<0,.13,.05))
         # nariz
-        n=q.get('n','reto'); lar,pon,cai={'reto':(.085,.105,0),'largo':(.13,.14,-.01),'fino':(.065,.078,.03),'gancho':(.09,.115,-.06)}[n]
+        n=q.get('n','reto'); lar,pon,cai={'reto':(.075,.092,.02),'largo':(.115,.125,.01),'fino':(.055,.068,.05),'gancho':(.085,.105,-.04)}[n]
         if s.fem: lar*=.86; pon*=.84; cai+=.03
         H.u(H.caps((0,-.80,.14),(0,-1.03 if n!='gancho' else -1.07,-.17+cai),.062,pon),.10)
         if n=='gancho': H.u(H.bola((0,-.98,.0),.075),.1)
         for m in(-1,1): H.u(H.bola((m*lar,-.93,-.20+cai),.07),.06)
-        for m in(-1,1): H.tira(H.bola((m*lar*.8,-.985,-.268+cai),.035),.03)
+        for m in(-1,1): H.tira(H.bola((m*lar*.8,-.985,-.268+cai),.022),.03)
         # orelhas
         for m in(-1,1):
             e=H.elip((m*.90,.06,-.04),(.10,.17,.23)); H.u(smax(e,-H.elip((m*1.0,-.02,-.03),(.07,.09,.13)),.05),.05)
@@ -181,7 +181,7 @@ class Pessoa:
         a,b,c=s.bc; return s.zm+a*x*x+b*x
     def boca(s):
         b=s.q.get('b','canto'); H=s.H; s.zm=-.50; s.tb=b
-        s.bw,s.bc,s.ba={'canto':(.24,(.75,.22,0),0),'riso':(.29,(.85,.02,0),.23),'reta':(.17,(-.3,.04,0),0),'serio':(.20,(-.9,0,0),0),'dentes':(.30,(.7,.05,0),.17),'batom':(.19,(.9,.10,0),0),'sopro':(.09,(0,0,0),.09)}[b]
+        s.bw,s.bc,s.ba={'canto':(.31,(.85,.24,0),0),'riso':(.35,(.85,.02,0),.25),'reta':(.21,(-.3,.04,0),0),'serio':(.20,(-.9,0,0),0),'dentes':(.31,(.95,.06,0),.17),'batom':(.19,(.9,.10,0),0),'sopro':(.09,(0,0,0),.09)}[b]
         x=np.linspace(-s.bw,s.bw,15); y0=float(s.surf(0,s.zm)[0]); s.y0=y0; z=s.curva(x); P=s.noRosto(x,z)
         gr=(.062 if s.fem else .05)*(1.2 if b in('batom','sopro') else 1); t=np.abs(x/s.bw)
         if not s.ba:
@@ -196,9 +196,8 @@ class Pessoa:
             H.tira(np.maximum(s.f2d(H.X,H.Z),H.Y-(y0+.30)),.03)
             T=Vol((-.45,y0-.08,s.zm-.45),(.45,y0+.5,s.zm+.3),.011); arco=np.abs(np.sqrt((T.X/1.15)**2+(T.Y-(y0+.50))**2)-.425)-.03
             f=s.f2d(T.X,T.Z)-.035; zc=s.zm+s.bc[0]*T.X**2+s.bc[1]*T.X
-            if b=='dentes': fr=np.minimum(np.abs(T.Z-(zc-.085)),9); d=np.maximum(np.maximum(arco,f),.006-fr)
-            else: d=np.maximum(np.maximum(arco,f),(zc-.085)-T.Z)
-            sul=np.abs(((T.X/.078)+.5)%1-.5)*.078; d=smax(d,-(np.maximum(sul-.002,0)+np.maximum(arco+.03,0)*0+ (T.Y-(y0+.055))*.0)+.0035,.012); T.u(d); s.bota(T,hexa('#fbf6ee'),'olho')
+            d=np.maximum(np.maximum(arco,f),(zc-(.115 if b=='dentes' else .085))-T.Z)  # faixa única e lisa: dente a dente fica assustador
+            T.u(d); s.bota(T,hexa('#fbf6ee'),'olho')
             if b=='riso': T=Vol((-.4,y0-.1,s.zm-.45),(.4,y0+.5,s.zm+.1),.016); T.u(np.maximum(T.elip((0,y0+.26,s.zm-s.ba*1.05),(.17,.2,.10)),s.f2d(T.X,T.Z)-.03)); s.bota(T,hexa('#e8566e'),'pele')
     def f2d(s,x,z):
         zc=s.zm+s.bc[0]*x*x+s.bc[1]*x; bx=s.ba*np.maximum(1-(x/s.bw)**2,0)**.8; return np.maximum(np.maximum(z-zc,(zc-bx)-z),np.abs(x)-s.bw)
@@ -207,23 +206,23 @@ class Pessoa:
         if s.ba: return np.maximum(s.f2d(x,z)-e*.95,np.abs(x)-s.bw-.03)
         k=np.maximum(1-t**2.2,0); cu=.018*np.exp(-(x/.035)**2); return np.maximum(np.maximum(z-zc-(e*.95*k-cu*(e/.08)),zc-z-e*1.25*k),(np.abs(x)-s.bw*.97)*.6)
     def dentro(s,v):
-        if not s.ba: return np.exp(-((v[:,2]-s.curva(v[:,0]))/.011)**2)*(np.abs(v[:,0])<s.bw)*(v[:,1]<-.4)*.75
+        if not s.ba: return np.exp(-((v[:,2]-s.curva(v[:,0]))/.019)**2)*(np.abs(v[:,0])<s.bw)*(v[:,1]<-.4)*.95
         return (s.f2d(v[:,0],v[:,2])<.004)*(v[:,1]>s.surf0(v)+.03)*1.
     def surf0(s,v): return s.y0+.35*v[:,0]**2
     def olhos(s):
         v,f=esfera(); iris=hexa(s.q.get('i','#3a1d12')); ang=np.degrees(np.arccos(np.clip(-v[:,1],-1,1))); az=np.arctan2(v[:,2],v[:,0]); fib=.5+.5*np.sin(az*23)*np.sin(az*37+1)
         c=np.tile(hexa('#f7f4f6'),(len(v),1)); ir=mist(iris*.6,np.minimum(iris*2.3+.02,1),passo(-.8,.9,-v[:,2]*4)*.8+.25*fib)
-        c=mist(c,iris*.12,passo(33.5,32,ang)); c=mist(c,ir,passo(30,28,ang)); c=mist(c,hexa('#07030e'),passo(15.5,14,ang))
+        c=mist(c,iris*.12,passo(41,39,ang)); c=mist(c,ir,passo(37,35,ang)); c=mist(c,hexa('#07030e'),passo(21,19.5,ang))
         ab,bx,inc=s.lid; olha=math.radians(2+ (4 if ab<12 else 0))
         for m in(-1,1):
             o=objeto(v*RO,f,c,s.M['olho'],s.raiz); o.location=(m*OLHO[0],OLHO[1],OLHO[2]); o.rotation_euler=Euler((olha,0,math.radians(-m*3-s.q.get('g',-3)*1.6)))
-            for (dx,dz,r) in((-.085,.085,.030),(.07,-.075,.014)):
+            for (dx,dz,r) in((-.085,.095,.050),(.08,-.085,.022)):
                 y=-math.sqrt(RO*RO-dx*dx-dz*dz); 
                 if ab<18 and dz>0: dz=.03; y=-math.sqrt(RO*RO-dx*dx-dz*dz)
                 b=objeto(v*np.array([r,r*.35,r]),f,None,s.M['luz'],s.raiz); b.location=(m*OLHO[0]+dx,OLHO[1]+y-.002,OLHO[2]+dz)
             # linha dos cílios
             L=Vol((m*OLHO[0]-.42,-1.12,-.3),(m*OLHO[0]+.42,-.5,.45),.010); i=math.radians(inc)*m; a=math.radians(ab); R=RO+.030; ph=np.radians(np.linspace(-80,80,19)); pts=np.stack([np.sin(ph)*R,-np.cos(ph)*math.cos(a)*R,np.cos(ph)*math.sin(a)*R],1); X=pts[:,0]*math.cos(i)+pts[:,2]*math.sin(i); Z=-pts[:,0]*math.sin(i)+pts[:,2]*math.cos(i); pts=np.stack([X+m*OLHO[0],pts[:,1]+OLHO[1],Z+OLHO[2]],1)
-            g=.024 if s.fem else .012; L.fio(pts,g*np.cos(ph*.95)**.6,.01)
+            g=.034 if s.fem else .026; L.fio(pts,g*np.cos(ph*.95)**.6,.01)
             if s.fem:
                 for k,am in((2,1.),(4,.85),(6,.6)) if m<0 else ((16,1.),(14,.85),(12,.6)): e=pts[k]; L.fio([e,e+np.array([m*.05*am,-.03,.03]),e+np.array([m*.085*am,-.03,.085*am])],[.016,.011,.003],.01)
             s.bota(L,hexa('#170b1c'),'fosco')
@@ -232,7 +231,7 @@ class Pessoa:
         for m in(-1,1):
             k='alta' if t=='ironica' and m>0 else 'reta' if t=='ironica' else t
             zi,zm,ze,g={'reta':(.36,.41,.35,.050),'brava':(.27,.40,.42,.055),'alta':(.42,.51,.40,.046),'grossa':(.33,.41,.35,.072)}[k]
-            if s.fem: g*=.72
+            g*=1.3*(.76 if s.fem else 1)
             x=np.linspace(.13,.62,12); u=(x-.13)/.49; z=(1-u)**2*zi+2*u*(1-u)*(zm+.05)+u*u*ze; r=g*(np.minimum(1,.55+u*3))*(1-u**3*.8)
             V=Vol((-.75 if m<0 else .05,-1.2,.1),(-.05 if m<0 else .75,-.3,.72),.011); P=s.noRosto(m*x,z,.005)
             for j in range(-1,2): V.fio(P+np.array([0,.012*abs(j),j*g*.45]),r*.62,.012)
@@ -472,9 +471,9 @@ def contorno(arq,larg,gama=1.,sat=1.):
     """traço de tinta em volta da figura, para casar com a interface de quadrinho"""
     from skimage import io; from scipy.ndimage import distance_transform_edt as dt
     im=io.imread(arq).astype(float)/255; a=im[...,3]; dn=dt(a<.5); b=np.clip(larg+.5-dn,0,1); b[a>.5]=1; ink=np.array([26,15,46])/255; o=np.zeros_like(im); al=np.maximum(a,b); o[...,:3]=(im[...,:3]*a[...,None]+ink*(al-a)[...,None])/np.maximum(al,1e-4)[...,None]; o[...,3]=al
-    c=o[...,:3]; l=c.mean(-1,keepdims=True); c=np.clip(l+(c-l)*1.12,0,1); o[...,:3]=np.where(a[...,None]>.5,c,o[...,:3]); c=o[...,:3]**(1/gama); l=c.mean(-1,keepdims=True); o[...,:3]=np.clip(l+(c-l)*sat,0,1); io.imsave(arq,(o*255+.5).astype(np.uint8),check_contrast=False)
+    c=o[...,:3]; l=c.mean(-1,keepdims=True); c=np.clip(l+(c-l)*1.12,0,1); o[...,:3]=np.where(a[...,None]>.5,c,o[...,:3]); c=np.clip(o[...,:3]**(1/gama)*np.array([1.05,.995,.93]),0,1); l=c.mean(-1,keepdims=True); o[...,:3]=np.clip(l+(c-l)*sat,0,1); io.imsave(arq,(o*255+.5).astype(np.uint8),check_contrast=False)
 def retrato(nome,saida,tam=512,am=96,q=None):
-    limpa(); estudio(tam,am); Pessoa(q or G[nome],sum(map(ord,nome))).faz(); arq=os.path.join(saida,nome+'.png'); bpy.context.scene.render.filepath=arq; bpy.ops.render.render(write_still=True); contorno(arq,tam*.008,1.07,1.05)
+    limpa(); estudio(tam,am,*(((0,0,.22),4.1) if nome=='conde' else ())); Pessoa(q or G[nome],sum(map(ord,nome))).faz(); arq=os.path.join(saida,nome+'.png'); bpy.context.scene.render.filepath=arq; bpy.ops.render.render(write_still=True); contorno(arq,tam*.008,1.07,1.13)
 if __name__=='__main__':
-    p=argparse.ArgumentParser(); p.add_argument('--tam',type=int,default=512); p.add_argument('--am',type=int,default=96); p.add_argument('--saida',default=os.path.join(AQ,'..','assets','retratos')); p.add_argument('nomes',nargs='*'); o=p.parse_args(); os.makedirs(o.saida,exist_ok=True)
+    p=argparse.ArgumentParser(); p.add_argument('--tam',type=int,default=560); p.add_argument('--am',type=int,default=96); p.add_argument('--saida',default=os.path.join(AQ,'..','assets','retratos')); p.add_argument('nomes',nargs='*'); o=p.parse_args(); os.makedirs(o.saida,exist_ok=True)
     for n in o.nomes or G: retrato(n,o.saida,o.tam,o.am)

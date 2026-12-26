@@ -99,6 +99,7 @@ static func quadro(id: String, cor: Color, tam := 96.0, raio := 16.0) -> Control
 	var e := est(cor, cor, raio, TINTA, larg); e.reticula = Color(cor.darkened(.16), 1) if tam > 70 else Color(0, 0, 0, 0)
 	c.add_theme_stylebox_override("panel", e)
 	var f := foto(id, 0); f.set_anchors_preset(Control.PRESET_FULL_RECT); f.offset_top = tam * .05; f.offset_left = larg; f.offset_right = -larg; f.offset_bottom = -larg; c.add_child(f)
+	if tam < 110.0: f.offset_left = -tam * .12; f.offset_right = tam * .12; f.offset_top = -tam * .17; f.offset_bottom = tam * .07   # pequeno: aproxima do rosto
 	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER; c.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	return c
 

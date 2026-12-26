@@ -499,6 +499,7 @@ func _espalhar(me: ArrayMesh, mat: Material, qtd: int, dmin: float, dmax: float,
 		# reta principal: reserva espaço para boxes e arquibancadas
 		if (s < 150.0 or s > p.L - 190.0) and absf(d) < 36.0: continue
 		var y := h.x
+		if h.y < 27.0 and absf(h.y - absf(d)) > 3.0: continue   # mais perto de outro trecho, que tem outra altura
 		if h.y < 27.0: y = _altura_fita(h.y, p.ponto(s).y)
 		q.y = y - .1
 		var e := rng.randf_range(esc.x, esc.y)

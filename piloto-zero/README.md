@@ -25,6 +25,8 @@ Precisam de `godot` 4.5.1 no PATH; o APK precisa também dos modelos de exporta�
 | `godot --headless --path . res://tests/acerto.tscn` | mede em segundos cada acerto por pista; com `-- <marca> <peças> [semente]`, a colocação média do conjunto |
 | `tools/macaco.sh [toques]` | toca botões ao acaso em todas as telas e na corrida, atrás de erros |
 | `godot --headless --path . res://tests/migra.tscn -- $PWD/tests/save_1.0.json` | abre um save da versão 1.0 |
+| `python tools/carroceiro.py` | modela o carro e grava `assets/carro/carro.glb`; `gera_decalque.py` faz os números e as letras do pneu |
+| `tools/tela.sh vitrine.tscn <pasta>` | fotos do carro de perto |
 | `python tools/escultor.py`, `joalheiro.py`, `ferreiro.py` | renderizam retratos, emblemas e itens (`pip install bpy numpy scipy scikit-image fonttools brotli`) |
 | `godot --headless --path . res://tests/salva.tscn` | confere salvar e carregar (apaga o progresso local) |
 

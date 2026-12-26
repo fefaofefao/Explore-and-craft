@@ -45,8 +45,9 @@ func montar(s: Corrida) -> void:
 		else:
 			v.cores(c.cor, c.cor2, c.cor2, 1 + (hash(c.nome) % 5))
 			var g := clampi(int(c.nota / 6.0) + 1, 1, 9)
-			v.formato(g, g)
+			v.rival(); v.formato(g, g); v.numero(10 + hash(c.nome) % 89)
 		v.pneu(Dados.COMPOSTOS[c.composto].cor)
+		v.noite(mundo._noite() != 0)
 		carros.append(v)
 		_giro[c.id] = 0.0
 		_adornos(c, v)
@@ -171,6 +172,7 @@ func _por(c: Corrida.Carro, v: Carro3D, s: float, d: float, vd: float, dt: float
 	v.position = pi.ponto(s, d) + Vector3.UP * (0.015 if absf(d) < 8 else 0.03)
 	v.basis = Basis.looking_at(fr, Vector3.UP) * Basis(Vector3.UP, -yaw + _giro[c.id])
 	if dt > 0.0: v.animar(dt, c.v, -clampf(k * 9.0 + yaw * 0.8, -0.45, 0.45), clampf(k * c.v * c.v * 0.0009, -0.06, 0.06), 0.02 if c.freando else (-0.012 if c.boost_t > 0 else 0.0))
+	if not c.jogador and cam: v.leve(cam.global_position.distance_to(v.global_position))
 	v.mat.set_shader_parameter("freio", 1.0 if c.freando or c.box_fase == 1 else 0.0)
 
 func trocar_pneu(c: Corrida.Carro) -> void:

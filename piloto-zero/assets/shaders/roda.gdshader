@@ -1,29 +1,44 @@
 shader_type spatial;
+// Partes: 0 borracha, 1 faixa, 2 aro, 3 fundo do aro, 4 porca. Verde do vértice = sombra gravada.
 uniform vec3 anel : source_color = vec3(1.0, 0.3, 0.3);
 uniform vec3 aro : source_color = vec3(0.7);
+uniform float reflexo = 1.0;
 uniform float giro = 0.0;   // 0 parado .. 1 borrado
+uniform sampler2D letras : filter_linear_mipmap, repeat_enable;
 varying vec3 lp;
+varying vec3 ln;
 varying flat int parte;
-void vertex() { lp = VERTEX; parte = int(COLOR.r * 16.0 + 0.5); }
+varying float oclui;
+void vertex() { lp = VERTEX; ln = NORMAL; parte = int(COLOR.r * 16.0 + 0.5); oclui = COLOR.g; }
 void fragment() {
-	vec3 a = vec3(0.028, 0.03, 0.036); float r = 0.85; float m = 0.0;
-	if (parte == 1) { a = anel; r = 0.7; }
-	else if (parte == 2) {
-		float raio = length(lp.yz);
-		float an = atan(lp.y, lp.z);
-		float br = smoothstep(0.25, 0.35, abs(sin(an * 2.5)));
-		br = mix(br, 0.65, giro);
-		a = mix(aro, vec3(0.04, 0.045, 0.06), br * step(0.07, raio) * step(raio, 0.20));
-		r = 0.3; m = 0.55;
+	float raio = length(lp.yz);
+	vec3 a = vec3(0.135, 0.124, 0.170); float brilha = 0.05; vec3 e = vec3(0.0);
+	if (parte == 0) {
+		if (abs(ln.x) > 0.45) { // lateral: letras e faixa na cor do composto
+			float an = atan(lp.y, lp.z) / 6.28318 * (lp.x > 0.0 ? -1.0 : 1.0);
+			float v = 1.0 - (raio - 0.279) / 0.046;
+			float k = 0.0;
+			if (v > 0.0 && v < 1.0) k = mix(texture(letras, vec2(an * 2.0, v)).r, 0.45, giro);
+			k = max(k, smoothstep(0.0035, 0.0015, abs(raio - 0.3375)) );
+			a = mix(a, anel, k); a *= 1.0 - 0.35 * smoothstep(0.004, 0.0, abs(raio - 0.270));
+		} else a = mix(a, vec3(0.215, 0.200, 0.250), 0.8 * smoothstep(0.02, 0.0, abs(lp.x) - 0.10)); // banda polida pelo asfalto
 	}
-	ALBEDO = a; ROUGHNESS = r; METALLIC = 0.0; SPECULAR = 0.1;
+	else if (parte == 1) a = anel;
+	else if (parte == 2) { a = mix(aro, vec3(0.80, 0.82, 0.90), 0.25); brilha = 0.8; }
+	else if (parte == 3) { a = mix(vec3(0.045, 0.040, 0.065), aro * 0.45, giro * 0.7); }
+	else if (parte == 4) { a = anel; brilha = 0.8; }
+	vec3 rf = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;
+	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.5);
+	vec3 amb = mix(vec3(0.10, 0.08, 0.16), vec3(0.86, 0.90, 1.0), smoothstep(-0.05, 0.25, rf.y));
+	ALBEDO = a * mix(0.45, 1.0, oclui);
+	EMISSION = a * oclui * max(reflexo - 1.0, 0.0) * 0.45 + amb * (brilha * (0.10 + 0.4 * f) + 0.045 * f) * oclui;
+	ROUGHNESS = parte == 0 ? 0.8 : 0.2; METALLIC = 0.0; SPECULAR = 0.0;
 }
-// Luz em dois tons, com um brilho recortado: traço de quadrinho.
 void light() {
-	float n = dot(NORMAL, LIGHT) * ATTENUATION;
-	float t = mix(0.34, 1.0, smoothstep(0.10, 0.16, n)) + 0.18 * smoothstep(0.80, 0.84, n);
-	if (!LIGHT_IS_DIRECTIONAL) t = smoothstep(0.15, 0.25, n) * 0.6;
+	float n = dot(NORMAL, LIGHT);
+	float t = 0.44 + 0.34 * smoothstep(-0.25, 0.75, n) * mix(0.55, 1.0, ATTENUATION) + 0.34 * smoothstep(0.05, 0.25, n) * ATTENUATION;
+	if (!LIGHT_IS_DIRECTIONAL) t = smoothstep(0.0, 0.6, n) * 0.6 * ATTENUATION;
 	DIFFUSE_LIGHT += LIGHT_COLOR * t / PI;
-	vec3 h = normalize(LIGHT + VIEW);
-	SPECULAR_LIGHT += LIGHT_COLOR * step(0.985 - ROUGHNESS * 0.03, dot(NORMAL, h)) * ATTENUATION * (1.0 - ROUGHNESS) * 0.35;
+	float h = max(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0);
+	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * (pow(h, 24.0) * 0.05 + (ROUGHNESS < 0.5 ? smoothstep(0.990, 0.996, h) * 0.7 : 0.0));
 }

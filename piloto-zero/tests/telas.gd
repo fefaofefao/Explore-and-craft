@@ -57,7 +57,7 @@ func corrida() -> void:
 			if eu.boost_t > 0.5 and h.sim.tempo > 9 and not tirou.has("nitro"): tirou.nitro = 1; await foto("impulso")
 			if not eu.fusoes.is_empty() and not tirou.has("fusao"): tirou.fusao = 1; await esp(.5); await foto("fusao")
 			if h.sim.chuva > .9 and not tirou.has("chuva"): tirou.chuva = 1; await foto("chuva")
-			if h.sim.tempo > 22 and not alvo_box and h.sim.pode_box(): alvo_box = true; h._abrir_box(); await esp(.4); await foto("escolha_box"); h.sim.pedir_box("macio"); h.camada.get_node("Comp").queue_free()
+			if h.sim.tempo > 22 and not alvo_box and h.sim.pode_box(): alvo_box = true; h._abrir_box(); await esp(.4); await foto("escolha_box"); h.sim.pedir_box("macio"); if h.camada.has_node("Comp"): h.camada.get_node("Comp").queue_free()
 			if h._box_no and not tirou.has("box"): tirou.box = 1; await esp(.3); await foto("box"); h._toque_pit()
 			if h.sim.tempo > 62 and not tirou.has("reb") and h.sim.pode_rebobinar(): tirou.reb = 1; h._rebobinar(); await esp(.5); await foto("rebobinar")
 			if h.sim.tempo > 50 and not tirou.has("meio"): tirou.meio = 1; await foto("meio")

@@ -90,7 +90,7 @@ func _fundo_pista() -> void:
 	ultima_pista = def.id
 	var p := Desenhos.Cartao.pista(def)
 	var mu := Mundo.new(); _troca_fundo(mu); add_child(mu); mu.montar(p)
-	var c := Carro3D.new(); c.name = "Carro"; mu.add_child(c); c.do_jogador(); c.pneu(Dados.COMPOSTOS.macio.cor)
+	var c := Carro3D.new(); c.name = "Carro"; mu.add_child(c); c.do_jogador(); c.noite(mu._noite() != 0); c.pneu(Dados.COMPOSTOS.macio.cor)
 	var s := p.L * .34
 	for i in 40: # procura uma reta para estacionar
 		if absf(p.curva_em(s)) + absf(p.curva_em(s + 25)) < .006: break
