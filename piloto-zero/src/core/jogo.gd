@@ -19,12 +19,12 @@ func novo() -> Dictionary:
 		"pintura": "equipe", "pinturas": ["equipe", "zero"],
 		"passe_xp": 0, "passe_pego": [],
 		"missoes": [], "nemesis": "", "rixa": {}, "ultimo": 0.0,
-		"som": true, "musica": true, "vibra": true, "replay": true, "vel2": false, "auto": false, "qualidade": 1,
+		"som": true, "musica": true, "vibra": true, "replay": true, "ordem": "grau", "fusao_modo": "equil", "vel2": false, "auto": false, "qualidade": 1,
 		"tutorial": false, "composto": "duro", "acerto": "meio", "cofre_t": Time.get_unix_time_from_system(), "recordes": {}, "parciais": {}, "gazetas": [],
 		"pilotos": {"zero": {"e": 1, "c": 0}}, "piloto": "zero", "garantia": 0, "fichas": 1,
 		"equipe": "pai", "contrato": {"r": 0, "ok": 0, "aum": 0}, "proposta": false,
 		"dia": {"k": "", "m": [], "bau": false}, "presente": {"n": 0, "k": ""}, "stats": {}, "conq": {}, "copa": {"k": "", "p": 0, "t": 0}, "copa_fim": {},
-		"sede": [], "proj_extra": 0, "titulo": "", "vol_som": 1.0, "vol_motor": 1.0, "vol_mus": 1.0, "pistas": {}, "rel": {}, "duelos": {}, "trofeus": [0, 0, 0, 0], "semana": {}, "jornal": {}, "vitrine": {"k": "", "p": [], "ok": []}, "qual_auto": true, "q_nivel": 2, "q_teto": 3, "q_versao": "", "fps": 0,
+		"sede": [], "proj_extra": 0, "titulo": "", "rosto": "", "rosto_cor": -1, "vol_som": 1.0, "vol_motor": 1.0, "vol_mus": 1.0, "pistas": {}, "rel": {}, "duelos": {}, "trofeus": [0, 0, 0, 0], "semana": {}, "jornal": {}, "vitrine": {"k": "", "p": [], "ok": []}, "qual_auto": true, "q_nivel": 2, "q_teto": 3, "q_versao": "", "fps": 0,
 		"final": false, "visto": [], "videos": 0, "videos_dia": "", "rota_vista": 0,
 	}
 
@@ -57,7 +57,8 @@ func carregar() -> void:
 	for q in [d.semana, d.jornal]: for z in ["riv", "pis"]: if q.has(z): for k in q[z]: q[z][k] = [int(q[z][k][0]), int(q[z][k][1])] if q[z][k] is Array else int(q[z][k])
 	for k in d.duelos: d.duelos[k] = int(d.duelos[k])
 	for i in 4: d.trofeus[i] = int(d.trofeus[i]) if i < d.trofeus.size() else 0
-	if d.titulo != "" and not Dados.CONQUISTAS.has(d.titulo) and not Dados.TITULOS_DUELO.has(d.titulo): d.titulo = ""
+	if Dados.TITULOS.has(d.titulo): d.titulo += ":1"   # até a 1.8.0 cada conquista tinha um título só
+	if titulo_nome() == "": d.titulo = ""
 	for k in d.conq: d.conq[k] = int(d.conq[k])
 	for q in [d.copa, d.presente]: for k in q: q[k] = _tipo(0 if k != "k" else "", q[k])
 	if d.trofeus.max() == 0: for i in int(d.copa.t): d.trofeus[i] = 1   # troféus da Copa em andamento, ganhos antes de existir a estante
@@ -308,20 +309,31 @@ func fundir(a: Dictionary, b: Dictionary, pj: Dictionary) -> Dictionary:
 	_arrumar(); salvar()
 	return nova
 
-## Atalho para as sobras: junta sozinho o que está abaixo da peça do carro, sem gastar nada que importa.
-func par_sobra() -> Array:
-	for p in pares():
-		var a: Dictionary = p[0]; var b: Dictionary = p[1]
-		if no_teto(a) or equipada(a) or equipada(b) or not d.equip.has(a.slot): continue
-		if a.g < d.equip[a.slot].g and maxi(a.v, b.v) < d.equip[a.slot].v: return p
-	return []
-func fundir_sobras() -> Array:
-	var feitas := []
+## Estilos do "Fundir tudo": quem escolhe o projeto de cada par.
+const FUSAO_MODOS := {"equil": ["Equilibrado", "Guarda talento e conjunto, força no resto"], "forca": ["Força", "Sempre a nota mais alta, sem talento"], "heranca": ["Herança", "Sempre mantém marca e talento"]}
+func projeto_auto(a: Dictionary, b: Dictionary, modo: String) -> Dictionary:
+	var ps := projetos(a, b)
+	if modo == "forca": return ps[0]
+	if modo == "heranca" or ps[1].tal != "": return ps[1]
+	if equipada(a) or equipada(b):   # a peça do carro só troca de marca se não fechar conjunto
+		var mk: String = d.equip[a.slot].mk
+		if ps[1].mk == mk and int(marcas().get(mk, 0)) >= 2: return ps[1]
+	return ps[0]
+## Funde todos os pares em cascata, do menor grau para o maior. O depósito fica de fora.
+func fundir_tudo(modo: String) -> Dictionary:
+	var uid0: int = d.uid; var usadas := 0; var antes := nota()
 	while true:
-		var p := par_sobra()
-		if p.is_empty(): break
-		feitas.append(fundir(p[0], p[1], projetos(p[0], p[1])[0]))
-	return feitas.filter(func(p): return p in d.inv)
+		var ps := pares().filter(func(p): return not no_teto(p[0]))
+		if ps.is_empty(): break
+		var q: Array = ps[-1]
+		for p in q: if p.uid < uid0: usadas += 1
+		if fundir(q[0], q[1], projeto_auto(q[0], q[1], modo)).is_empty(): break
+	var novas: Array = (d.equip.values() + d.inv).filter(func(p): return p.uid >= uid0)
+	novas.sort_custom(func(x, y): return x.g > y.g if x.g != y.g else x.v > y.v)
+	return {"usadas": usadas, "novas": novas, "antes": antes, "depois": nota()}
+## Volta ao retrato tirado antes da fusão (missões e contadores voltam junto).
+func desfazer(retrato: Dictionary) -> void:
+	d = retrato.duplicate(true); mudou.emit(); salvar()
 
 # ---------- corrida ----------
 func dados_piloto() -> Dictionary:
@@ -438,9 +450,35 @@ func selos_total() -> int:
 	return n
 
 # ---------- nome e título ----------
-func titulo_nome(k: String = d.titulo) -> String: return "" if k == "" else (Dados.TITULOS_DUELO[k] if Dados.TITULOS_DUELO.has(k) else Dados.CONQUISTAS[k].nome)
+func titulo_nome(k: String = d.titulo) -> String:
+	if Dados.TITULOS_EXTRA.has(k): return Dados.TITULOS_EXTRA[k][0]
+	var q := k.split(":"); return Dados.TITULOS[q[0]][int(q[1]) - 1] if q.size() == 2 and Dados.TITULOS.has(q[0]) and int(q[1]) in [1, 2, 3] else ""
+func titulo_nivel(k: String = d.titulo) -> int:   # 0 = nome da equipe
+	if titulo_nome(k) == "": return 0
+	return Dados.TITULOS_EXTRA[k][1] if Dados.TITULOS_EXTRA.has(k) else int(k.split(":")[1])
+func _tem_extra(k: String) -> bool:
+	var n := int(k.right(1))
+	if k.begins_with("liga"): return Dados.liga_idx(d.liga) >= n
+	if k.begins_with("selos"): return d.pistas.values().filter(func(x): return int(x) == 7).size() >= n
+	return duelos_feitos(n) == Dados.RIVAIS.size()
+## Títulos ganhos, do mais raro para o mais comum.
 func titulos() -> Array:
-	return Dados.CONQUISTAS.keys().filter(func(k): return int(d.conq.get(k, 0)) > 0) + range(1, 4).filter(func(n): return duelos_feitos(n) == Dados.RIVAIS.size()).map(func(n): return "duelo%d" % n)
+	var o := Dados.TITULOS_EXTRA.keys().filter(_tem_extra)
+	for k in Dados.TITULOS: for n in int(d.conq.get(k, 0)): o.append("%s:%d" % [k, n + 1])
+	o.sort_custom(func(a, b): return titulo_nivel(a) > titulo_nivel(b) if titulo_nivel(a) != titulo_nivel(b) else a < b); return o
+## Próximo título de cada caminho que ainda falta: [chave, como ganhar, quanto já fez 0..1]
+func titulos_faltam() -> Array:
+	var o := []
+	for k in Dados.TITULOS:
+		var n := int(d.conq.get(k, 0)); if n >= 3: continue
+		var me: int = Dados.CONQUISTAS[k].m[n]; var va := mini(conq_valor(k), me)
+		o.append(["%s:%d" % [k, n + 1], "Pegue a medalha em Desafios" if va >= me else "%s (%s/%s)" % [Dados.CONQUISTAS[k].txt % me, va, me], float(va) / me])
+	for k in Dados.TITULOS_EXTRA: if not _tem_extra(k): o.append([k, Dados.TITULOS_EXTRA[k][2], 0.0])
+	o.sort_custom(func(a, b): return a[2] > b[2]); return o
+func titulos_total() -> int: return Dados.TITULOS.size() * 3 + Dados.TITULOS_EXTRA.size()
+## O rosto que aparece no perfil, na classificação e no pódio. Não muda a habilidade: essa é do titular.
+func rosto() -> String: return d.rosto if d.rosto in Dados.ROSTOS else d.piloto
+func rosto_cor() -> Color: return Dados.ROSTO_CORES[d.rosto_cor] if d.rosto_cor >= 0 and d.rosto_cor < Dados.ROSTO_CORES.size() else Dados.EQUIPES[d.equipe].c1
 
 # ---------- duelos ----------
 func duelos_feitos(nv := 1) -> int: return d.duelos.values().filter(func(n): return n >= nv).size()

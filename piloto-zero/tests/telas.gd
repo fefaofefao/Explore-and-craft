@@ -27,7 +27,7 @@ func menus() -> void:
 func fusao() -> void:
 	Jogo.d.inv.append(Jogo.nova_peca(3, "motor")); Jogo.d.inv.append(Jogo.nova_peca(3, "motor")); Jogo.d.inv.append(Jogo.nova_peca(2, "motor")); Jogo.d.inv.append(Jogo.nova_peca(1, "motor")); Jogo.d.inv.append(Jogo.nova_peca(1, "motor"))
 	Jogo.d.equip.asa_t = Jogo.nova_peca(4, "asa_t"); Jogo.d.equip.asa_t.mk = "pluma"; Jogo.d.equip.pneus.mk = "pluma"; Jogo.d.inv.append(Jogo.nova_peca(4, "asa_t")); Jogo._arrumar()
-	m.mostrar("garagem"); await esp(1.2); await foto("f_garagem"); m.tela._fundir(); await esp(.6); await foto("f_lista"); var f = m.janelas.get_child(0); f.par = Jogo.pares().filter(func(p): return p[0].g == 3 and p[0].slot == "motor")[0]; f._m(); await esp(.6); await foto("f_projeto")
+	m.mostrar("garagem"); await esp(1.2); await foto("f_garagem"); m.popup(Telas.Fusao.new(m)); await esp(.6); await foto("f_lista"); var f = m.janelas.get_child(0); f.par = Jogo.pares().filter(func(p): return p[0].g == 3 and p[0].slot == "motor")[0]; f._m(); await esp(.6); await foto("f_projeto")
 	f._faz(Jogo.projetos(f.par[0], f.par[1])[1]); await esp(.8); await foto("f_ok"); m.janelas.get_child(-1).fechar(); m.popup(Telas.Conjuntos.new(m)); await esp(.6); await foto("f_conj"); m.janelas.get_child(-1).fechar(); m.popup(Telas.Ficha.new(m, Jogo.d.equip.asa_t, true)); await esp(.6); await foto("f_ficha"); m.janelas.get_child(-1).fechar()
 	m.forcar_pista = "serra"; await esp(.2); m.preparar(); await esp(3.4); await foto("f_preparar"); m.janelas.get_child(0).queue_free(); Jogo.d.liga = 9; Jogo.d.final = true; await esp(.2); m.preparar(); await esp(3.4); await foto("f_final")
 func desafios() -> void:
@@ -133,7 +133,7 @@ func sede() -> void:
 	m.fundo.atualizar(); m.tela._m(); await esp(1.4); await foto("s_tudo")
 	m.tela.visible = false; m.fundo.cam.v_offset = 0; await foto("s_zoom")
 func rodada3() -> void:
-	Jogo.dia_teste = "2026-12-26"; Jogo._copa_vira(); Jogo.d.conq = {"corridas": 1, "vitorias": 2, "passar": 1}; Jogo.d.titulo = "passar"; Jogo.d.pistas = {"baia": 7, "serra": 3, "canion": 1}; Jogo.d.recordes = {"serra": 31.24}; Jogo.d.corridas = 84; Jogo.d.vitorias = 21; Jogo.d.podios = 47; Jogo.d.stats = {"passar": 412}
+	Jogo.dia_teste = "2026-12-26"; Jogo._copa_vira(); Jogo.d.conq = {"corridas": 1, "vitorias": 2, "passar": 1}; Jogo.d.titulo = "passar:1"; Jogo.d.pistas = {"baia": 7, "serra": 3, "canion": 1}; Jogo.d.recordes = {"serra": 31.24}; Jogo.d.corridas = 84; Jogo.d.vitorias = 21; Jogo.d.podios = 47; Jogo.d.stats = {"passar": 412}
 	for q in ["pistas", "copa"]: m.aba_desafios = q; m.mostrar("desafios"); await esp(.8); await foto("t_" + q)
 	m.popup(Telas.Perfil.new(m)); await esp(.6); await foto("t_perfil"); m.janelas.get_child(0).queue_free(); await esp(.2)
 	m.mostrar("garagem"); await esp(1.0); var p: Dictionary = Jogo.d.inv.filter(func(x): return x.slot == "asa_t")[0]; m.popup(Telas.Ficha.new(m, p, false)); await esp(.5); await foto("t_ficha"); m.janelas.get_child(0).queue_free(); m.tela.provar(p); await esp(1.6); await foto("t_prova")
@@ -198,3 +198,25 @@ func replay() -> void:
 	while h._estado == "replay": await esp(.1)
 	var igual := true; for c in h.sim.carros: if c.s < s0[c.id] - .01: igual = false
 	print("estado devolvido ", igual, " pos final ", h.sim.eu.colocacao); await esp(1.4); await foto("y_depois"); await esp(6.0); await foto("y_res")
+func garagem() -> void: # estado parecido com o do print do jogador
+	if OS.has_environment("CURTA"): get_window().size = Vector2i(720, 1280); await esp(.3)   # celular 16:9
+	Jogo.d.liga = 2; Jogo.d.sort_nv = 9; Jogo.d.inv = []; Jogo.d.equip = {}; Jogo.d.moedas = 19990; Jogo.d.gemas = 37; Jogo.d.vagas = 25
+	for s in Dados.SLOTS: Jogo.d.equip[s] = Jogo.nova_peca(3 if s in ["asa_d", "motor"] else 4, s)
+	for q in [[4, "pneus"], [4, "asa_t"], [4, "motor"], [4, "carro"], [3, "asa_d"], [3, "asa_d"], [3, "motor"], [2, "pneus"], [2, "carro"], [2, "carro"], [2, "pneus"], [2, "asa_t"], [1, "motor"], [1, "motor"], [1, "carro"]]: Jogo.d.inv.append(Jogo.nova_peca(q[0], q[1]))
+	Jogo._arrumar(); m.mostrar("garagem"); await esp(1.2); await foto("g_grau"); Jogo.d.ordem = "tipo"; m.tela._zera(); await esp(.3); await foto("g_tipo"); Telas.Garagem.filtro = "motor"; m.tela._zera(); await esp(.3); await foto("g_filtro"); Telas.Garagem.filtro = ""; Jogo.d.ordem = "grau"; m.tela._zera()
+	var n0: int = Jogo.d.inv.size(); m.tela._fundir(); await esp(1.2); await foto("g_tudo"); var bs = m.janelas.get_child(0).find_children("*", "Button", true, false)
+	for b in bs: if b.has_node("H/L") and b.get_node("H/L").text == "Força": b.pressed.emit(); break
+	await esp(1.2); await foto("g_forca"); bs = m.janelas.get_child(0).find_children("*", "Button", true, false)
+	for b in bs: if b.has_node("H/L") and b.get_node("H/L").text == "Desfazer": b.pressed.emit(); break
+	await esp(.5); print("desfez ", Jogo.d.inv.size() == n0); m.tela._fundir(); await esp(.5); m.janelas.get_child(0).fechar(); await esp(.3); await foto("g_depois")
+	m.tela._sortear(10); await esp(1.4); await foto("g_sorteio")
+func perfil() -> void:
+	Jogo.d.conq = {"vitorias": 3, "podios": 2, "passar": 1, "box": 1, "pecas": 2, "corridas": 3}; Jogo.d.stats = {"vitorias": 120, "podios": 90, "corridas": 260, "nemesis": 2, "radio": 20}; Jogo.d.titulo = "vitorias:3"; Jogo.d.recordes = {"baia": 30.5, "serra": 31.4}; Jogo.d.corridas = 260; Jogo.d.vitorias = 120; Jogo.d.podios = 90; Jogo.d.rosto = "conde"; Jogo.d.rosto_cor = 7
+	m.mostrar("inicio"); await esp(.6)
+	for k in ["rosto", "titulo", "num"]: Telas.Perfil.aba = k; m.popup(Telas.Perfil.new(m)); await esp(.6); await foto("p_" + k); m.janelas.get_child(0).fechar(); await esp(.5)
+	await foto("p_inicio")
+## O mapa não pode sair do lugar quando entra uma notícia comprida.
+func mapa() -> void:
+	Jogo.d.auto = true; m.preparar(); await esp(3.4); m.janelas.get_child(0)._ir(); await esp(1.5); var h: Hud = m.tela; while h._estado != "corrida": await esp(.3)
+	await esp(1.0); for c in h.feed.get_children(): c.queue_free()
+	await esp(.1); var a := h.mapa.get_global_rect(); h.noticia("Zé Relâmpago", UI.TXT, "c_foguete", "TEMPESTADE PERFEITA", UI.LIMA); await esp(.4); var b := h.mapa.get_global_rect(); await foto("mapa"); print("mapa parado: ", a.is_equal_approx(b) and b.end.x <= 720.0, " ", a, " ", b)

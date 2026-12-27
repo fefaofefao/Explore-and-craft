@@ -11,10 +11,10 @@ class Base extends Control:
 	func barra_topo() -> void:
 		var h := UI.hb(8); h.set_anchors_preset(PRESET_TOP_WIDE); h.offset_left = 16; h.offset_right = -16; h.offset_top = topo + 6; add_child(h)
 		var eq: Dictionary = Dados.EQUIPES[Jogo.d.equipe]
-		var ft := UI.quadro(Jogo.d.piloto, eq.c1, 68, 14); ft.mouse_filter = MOUSE_FILTER_STOP; h.add_child(ft)
+		var ft := UI.quadro(Jogo.rosto(), Jogo.rosto_cor(), 68, 14); ft.mouse_filter = MOUSE_FILTER_STOP; h.add_child(ft)
 		ft.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed and e.button_index == 1: Som.toca("clique", -6); m.popup(Perfil.new(m)))
 		var vn := UI.vb(-6); vn.size_flags_horizontal = SIZE_EXPAND_FILL; vn.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(vn)
-		for q in [[Jogo.d.nome, 27, UI.TXT], [Jogo.titulo_nome() if Jogo.d.titulo != "" else eq.nome, 21, UI.LIMA]]:
+		for q in [[Jogo.d.nome, 27, UI.TXT], [Jogo.titulo_nome() if Jogo.d.titulo != "" else eq.nome, 21, [UI.LIMA, UI.LIMA, Color("dcb0ff"), UI.OURO][Jogo.titulo_nivel()]]]:
 			var l := UI.sombra(UI.rot(q[0], q[1], q[2], UI.F_FOR), 8); l.clip_text = true; vn.add_child(l)
 		for t in ["moedas", "gemas"]:
 			var b := UI.botao("", "escuro", (func(): m.gratis(t)) if Dados.MODO_TESTE else Callable(), "moeda" if t == "moedas" else "gema", 26, 58)
@@ -135,7 +135,8 @@ class Garagem extends Base:
 	var linhas: Control
 	var corpo: VBoxContainer
 	var aba := "inv"
-	var _cj: HBoxContainer
+	static var filtro := ""
+	var _sc: ScrollContainer
 	func _ready() -> void:
 		of = m.fundo
 		var ar := Control.new(); ar.set_anchors_preset(PRESET_FULL_RECT); ar.anchor_bottom = .44; add_child(ar)
@@ -143,83 +144,115 @@ class Garagem extends Base:
 			if e is InputEventScreenTouch or (e is InputEventMouseButton and e.button_index == 1): of.segurar(e.pressed)
 			elif e is InputEventMouseMotion and e.button_mask & 1: of.arrastar(e.relative.x))
 		barra_topo(); titulo("GARAGEM")
-		_cj = UI.hb(8); _cj.set_anchors_preset(PRESET_TOP_RIGHT); _cj.grow_horizontal = GROW_DIRECTION_BEGIN; _cj.offset_top = topo + 92; _cj.offset_right = -18; add_child(_cj)
+		var bp := UI.botao("Pintura", "azul", func(): m.popup(Pinturas.new(m)), "pincel", 25, 62); bp.set_anchors_preset(PRESET_TOP_RIGHT); bp.grow_horizontal = GROW_DIRECTION_BEGIN; bp.offset_top = topo + 92; bp.offset_right = -16; add_child(bp)
 		linhas = Control.new(); linhas.set_anchors_preset(PRESET_FULL_RECT); linhas.mouse_filter = MOUSE_FILTER_IGNORE; add_child(linhas); linhas.draw.connect(_fios)
 		var fd := Panel.new(); fd.set_anchors_preset(PRESET_FULL_RECT); fd.anchor_top = .425; fd.offset_top = 0; fd.offset_bottom = 60; fd.offset_left = -4; fd.offset_right = 4; fd.add_theme_stylebox_override("panel", UI.papel(UI.PAPEL, 26, 0, false)); add_child(fd)
-		corpo = UI.vb(12); corpo.set_anchors_preset(PRESET_FULL_RECT); corpo.anchor_top = .425; corpo.offset_top = 14; corpo.offset_left = 20; corpo.offset_right = -20; corpo.offset_bottom = -NAV_ALT - 12; add_child(corpo); barra_nav("garagem")
+		corpo = UI.vb(10); corpo.set_anchors_preset(PRESET_FULL_RECT); corpo.anchor_top = .425; corpo.offset_top = 14; corpo.offset_left = 20; corpo.offset_right = -20; corpo.offset_bottom = -NAV_ALT - 12; add_child(corpo); barra_nav("garagem")
 		_montar()
 	func _montar() -> void:
 		for k in chips: chips[k].queue_free()
 		chips = {}
-		var pos := {"motor": [.04, 0], "asa_t": [.62, 0], "asa_d": [.028, 1], "pneus": [.352, 1], "carro": [.676, 1]}
-		for s in Dados.SLOTS:
-			var p = Jogo.d.equip.get(s); var g: int = p.g if p else 0; var cor: Color = Dados.GRAU_COR[g]
-			var b := Button.new(); b.custom_minimum_size = Vector2(212, 78); b.size = Vector2(212, 78)
-			for k in ["normal", "hover", "pressed"]:
-				var e := UI.est(UI.PAPEL, UI.PAPEL, 14, UI.TINTA, 4); e.sombra = Vector2(3, 5)
-				b.add_theme_stylebox_override(k, e)
+		# três fichas de cada lado: o carro fica livre no meio e os fios não se cruzam
+		var passo := clampf((get_viewport_rect().size.y * .425 - topo - 176 - 108) * .5, 100.0, 116.0)   # celular mais curto: fichas mais juntas
+		for i in 6:
+			var sl: String = ["asa_t", "carro", "conj", "motor", "pneus", "asa_d"][i]; var esq := i < 3
+			var b := Button.new(); b.anchor_left = 0.0 if esq else 1.0; b.anchor_right = b.anchor_left
+			b.offset_left = 14 if esq else -188; b.offset_right = b.offset_left + 174; b.offset_top = topo + 176 + (i % 3) * passo; b.offset_bottom = b.offset_top + 98
+			var p = Jogo.d.equip.get(sl); var g: int = p.g if p else 0; var cor: Color = Dados.GRAU_COR[g]
+			for k in ["normal", "hover", "pressed"]: var e := UI.est(UI.PAPEL, UI.PAPEL, 14, UI.TINTA, 4); e.sombra = Vector2(3, 5); b.add_theme_stylebox_override(k, e)
 			b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-			var h := UI.hb(10); h.position = Vector2(12, 8); b.add_child(h); h.add_child(_ic(Dados.SLOT_INFO[s].icone, cor if g else Color("cbbfd6")))
-			var v := UI.vb(-4); h.add_child(v); v.add_child(UI.rot(Dados.SLOT_INFO[s].nome, 21, UI.INK if g else UI.INK2, UI.F_FOR))
-			v.add_child(UI.rot("Grau %d   +%d" % [g, p.v] if p else "Vazio", 24, cor.darkened(.3) if g else UI.INK2, UI.F_NUM))
-			var q: Array = pos[s]
-			b.anchor_left = q[0]; b.anchor_right = q[0]; b.anchor_top = .30 if q[1] else 0.0; b.anchor_bottom = b.anchor_top
-			b.position = Vector2(0, 0); b.offset_top = 38.0 if q[1] else topo + 166; b.offset_left = 0
-			b.offset_right = 212; b.offset_bottom = b.offset_top + 78
-			if p: b.pressed.connect(func(): Som.toca("clique", -6); m.popup(Ficha.new(m, p, true)))
-			else: b.pressed.connect(func(): m.toast("Sorteie uma peça para este espaço", UI.INK2))
-			add_child(b); chips[s] = b
-		for c in _cj.get_children(): _cj.remove_child(c); c.queue_free()
-		var mc := Jogo.marcas(); var bc := UI.botao("", "escuro", func(): m.popup(Conjuntos.new(m)), "", 24, 62); _cj.add_child(bc); var hc: HBoxContainer = bc.get_node("H"); hc.add_theme_constant_override("separation", 6)
-		if mc.values().all(func(x): return x < 2): hc.add_child(UI.rot("Conjuntos", 23, UI.INK, UI.F_FOR))
-		for k in mc:
-			if mc[k] >= 2: hc.add_child(marca(k, 40)); hc.add_child(UI.rot("%d/%d" % [mini(mc[k], 4), 4], 25, UI.INK, UI.F_NUM))
-		UI._largura(bc, hc)
+			var v := UI.vb(1); v.set_anchors_preset(PRESET_FULL_RECT); v.offset_left = 10; v.offset_right = -10; v.offset_top = 5; v.offset_bottom = -6; b.add_child(v)
+			v.add_child(_corta(UI.rot("Conjuntos" if sl == "conj" else Dados.SLOT_INFO[sl].nome, 20, UI.INK2, UI.F_FOR))); var h := UI.hb(8); v.add_child(h)
+			if sl == "conj":
+				var mc := Jogo.marcas(); var tem := false
+				for k in mc: if mc[k] >= 2: tem = true; var hm := UI.hb(3); h.add_child(hm); hm.add_child(marca(k, 34)); hm.add_child(UI.rot("%d/4" % mini(mc[k], 4), 23, UI.INK, UI.F_NUM))
+				if not tem: h.add_child(UI.rot("Nenhum ativo", 21, UI.INK, UI.F_FOR))
+				b.pressed.connect(func(): Som.toca("clique", -6); m.popup(Conjuntos.new(m)))
+			else:
+				h.add_child(_ic(Dados.SLOT_INFO[sl].icone, cor if g else Color("cbbfd6")))
+				if p:
+					var vv := UI.vb(-8); vv.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(vv); vv.add_child(UI.rot("+%d" % p.v, 29, UI.INK, UI.F_NUM)); vv.add_child(UI.rot("Grau %d" % g, 20, cor.darkened(.35), UI.F_FOR))
+					b.pressed.connect(func(): Som.toca("clique", -6); m.popup(Ficha.new(m, p, true)))
+				else:
+					h.add_child(UI.rot("Vazio", 23, UI.INK2, UI.F_FOR)); b.pressed.connect(func(): m.toast("Sorteie uma peça para este espaço", UI.INK2))
+			add_child(b); chips[sl] = b
+		var rola := _sc.scroll_vertical if is_instance_valid(_sc) else 0
 		for c in corpo.get_children(): corpo.remove_child(c); c.queue_free()
+		# nota e as duas ações do dia a dia
 		var h1 := UI.hb(10); corpo.add_child(h1)
-		var vn := UI.vb(-6); vn.size_flags_horizontal = SIZE_EXPAND_FILL; h1.add_child(vn)
-		vn.add_child(UI.rot("Nota do carro", 21, UI.INK2)); 
-		var hn := UI.hb(10); vn.add_child(hn); hn.add_child(UI.rot(UI.dec(Jogo.nota()), 44, UI.INK, UI.F_GRA))
-		var riv := Dados.forca_rivais(Jogo.d.liga); hn.add_child(UI.rot("rivais ~%s" % UI.dec(riv), 22, Color("168a45") if Jogo.nota() >= riv else Color("d02a3a"), UI.F_FOR))
+		var vn := UI.vb(-8); vn.size_flags_horizontal = SIZE_EXPAND_FILL; h1.add_child(vn); var riv := Dados.forca_rivais(Jogo.d.liga)
+		vn.add_child(UI.rot(UI.dec(Jogo.nota()), 46, UI.INK, UI.F_GRA)); vn.add_child(_corta(UI.rot("Nota · rivais %s" % UI.dec(riv), 21, Color("168a45") if Jogo.nota() >= riv else Color("d02a3a"), UI.F_FOR)))
 		h1.add_child(UI.botao("Melhores", "verde", func():
 			var n: int = Jogo.equipar_melhores()
-			if n > 0: Som.toca("pistola"); m.toast("%d peças equipadas" % n, UI.VERDE); of.atualizar(); _montar()
-			else: m.toast("Você já usa as melhores", UI.INK2), "equipar", 25, 68))
-		h1.add_child(UI.botao("Pintura", "azul", func(): m.popup(Pinturas.new(m)), "pincel", 25, 68))
+			if n > 0: Som.toca("pistola"); m.toast("%d peças equipadas" % n if n > 1 else "1 peça equipada", UI.VERDE); of.atualizar(); _montar()
+			else: m.toast("Você já usa as melhores", UI.INK2), "equipar", 25, 74))
+		h1.add_child(UI.botao("Fundir tudo", "roxo" if Jogo.pode_fundir() else "escuro", _fundir, "fundir", 25, 74))
+		# onde estou olhando
 		var ha := UI.hb(8); corpo.add_child(ha)
 		for q in [["inv", "Inventário %d/%d" % [Jogo.d.inv.size(), Jogo.d.vagas]], ["dep", "Depósito %d/10" % Jogo.d.dep.size()]]:
-			var b := UI.botao(q[1], "tinta" if aba == q[0] else "escuro", func(): aba = q[0]; _montar(), "", 25, 60); b.size_flags_horizontal = SIZE_EXPAND_FILL; ha.add_child(b)
-		var sc := ScrollContainer.new(); sc.size_flags_vertical = SIZE_EXPAND_FILL; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER; corpo.add_child(sc)
-		var g := GridContainer.new(); g.columns = 5; g.size_flags_horizontal = SIZE_EXPAND_FILL; g.add_theme_constant_override("h_separation", 9); g.add_theme_constant_override("v_separation", 9); sc.add_child(g)
-		var lista: Array = Jogo.d[aba]
-		for i in (Jogo.d.vagas if aba == "inv" else 10):
+			var b := UI.botao(q[1], "tinta" if aba == q[0] else "escuro", func(): aba = q[0]; _zera(), "", 23, 54); b.size_flags_horizontal = SIZE_EXPAND_FILL; ha.add_child(b)
+		ha.add_child(UI.botao("Por grau" if Jogo.d.ordem == "grau" else "Por tipo", "escuro", func(): Jogo.d.ordem = "tipo" if Jogo.d.ordem == "grau" else "grau"; Jogo.salvar(); _zera(), "ordenar", 23, 54))
+		var todas: Array = Jogo.d[aba]; var hf := UI.hb(7); corpo.add_child(hf)
+		for sl in [""] + Dados.SLOTS:
+			var n := todas.filter(func(p): return sl == "" or p.slot == sl).size(); var on: bool = filtro == sl
+			var b := UI.botao("Todas" if sl == "" else "", "lima" if on else "escuro", func(): filtro = sl; _zera(), "", 23, 56); b.size_flags_horizontal = SIZE_EXPAND_FILL; b.size_flags_stretch_ratio = 1.15 if sl == "" else 1.0
+			var hh: HBoxContainer = b.get_node("H"); hh.add_theme_constant_override("separation", 3); hh.offset_left = 4; hh.offset_right = -4
+			if sl != "": hh.add_child(UI.icone(Dados.SLOT_INFO[sl].icone, 44)); hh.add_child(UI.rot(str(n), 22, UI.INK if n else Color("b3a3bd"), UI.F_NUM))
+			hf.add_child(b)
+		_sc = ScrollContainer.new(); _sc.size_flags_vertical = SIZE_EXPAND_FILL; _sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; _sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER; corpo.add_child(_sc)
+		var vl := UI.vb(9); vl.size_flags_horizontal = SIZE_EXPAND_FILL; vl.mouse_filter = MOUSE_FILTER_PASS; _sc.add_child(vl)
+		if Jogo.d.ordem == "tipo" or filtro != "":
+			for sl in Dados.SLOTS:
+				var l := todas.filter(func(p): return p.slot == sl)
+				if (filtro != "" and filtro != sl) or (l.is_empty() and filtro == ""): continue
+				var eq = Jogo.d.equip.get(sl); var ht := UI.hb(8); vl.add_child(ht); ht.add_child(UI.rot(Dados.SLOT_INFO[sl].nome, 25, UI.INK, UI.F_GRA)); var fi := ColorRect.new(); fi.color = Color("e0cfb2"); fi.custom_minimum_size.y = 3; fi.size_flags_horizontal = SIZE_EXPAND_FILL; fi.size_flags_vertical = SIZE_SHRINK_CENTER; fi.mouse_filter = MOUSE_FILTER_IGNORE; ht.add_child(fi)
+				ht.add_child(UI.rot("no carro: grau %d  +%d" % [eq.g, eq.v] if eq else "nada no carro", 21, UI.INK2, UI.F_FOR))
+				if l.is_empty(): var av := UI.rot("Nenhuma peça deste tipo aqui", 23, UI.INK2, UI.F_TXT, 1); av.custom_minimum_size.y = 90; av.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; vl.add_child(av)
+				else: vl.add_child(_grade(l, 0))
+		else: vl.add_child(_grade(todas, Jogo.d.vagas if aba == "inv" else 10))
+		if rola > 0: _rola(rola)
+		# sorteio
+		var hb := UI.hb(10); corpo.add_child(hb)
+		for q in [["Sortear", "lima", 1], ["Sortear 10", "ouro", 10]]:
+			var b := UI.custo(UI.botao(q[0], q[1], _sortear.bind(q[2]), "", 30, 86), "moeda", UI.num(Jogo.custo_sorteio() * q[2]), UI.TINTA); b.size_flags_horizontal = SIZE_EXPAND_FILL; b.size_flags_stretch_ratio = 1.0 if q[2] == 1 else 1.2; hb.add_child(b)
+		var h4 := UI.hb(12); corpo.add_child(h4); var vx := UI.vb(3); vx.size_flags_horizontal = SIZE_EXPAND_FILL; vx.size_flags_vertical = SIZE_SHRINK_CENTER; h4.add_child(vx)
+		var need := Dados.sorteios_para_nivel(Jogo.d.sort_nv); var trav: bool = Jogo.d.sort_nv >= Dados.sorteio_max(Jogo.d.liga)
+		var hs := UI.hb(8); vx.add_child(hs); hs.add_child(UI.rot("Sorteio nível %d" % Jogo.sort_nivel(), 22, UI.INK, UI.F_FOR))
+		var ls := _corta(UI.rot("máximo por agora: suba na carreira" if trav else "faltam %d sorteios" % (need - Jogo.d.sort_xp), 20, UI.INK2, UI.F_TXT, 2)); ls.size_flags_horizontal = SIZE_EXPAND_FILL; hs.add_child(ls)
+		var ba := Desenhos.Barra.new(10); ba.v = 1.0 if trav else float(Jogo.d.sort_xp) / need; ba.cor = UI.OURO; vx.add_child(ba)
+		h4.add_child(UI.botao("Chances", "escuro", func(): m.popup(Chances.new(m)), "", 22, 52))
+	## Texto que encolhe com reticências em vez de empurrar o resto da tela.
+	static func _corta(l: Label) -> Label: l.clip_text = true; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; return l
+	func _zera() -> void: _sc.scroll_vertical = 0; _montar()
+	func _rola(y: int) -> void:
+		var sc := _sc; await get_tree().process_frame
+		if is_instance_valid(sc): sc.scroll_vertical = y
+	func _grade(lista: Array, vagas: int) -> GridContainer:
+		var g := GridContainer.new(); g.columns = 5; g.size_flags_horizontal = SIZE_EXPAND_FILL; g.mouse_filter = MOUSE_FILTER_PASS; g.add_theme_constant_override("h_separation", 9); g.add_theme_constant_override("v_separation", 9)
+		var mais: bool = vagas > 0 and aba == "inv" and Jogo.d.vagas < 40; var n := maxi(vagas, lista.size())
+		for i in n + (1 if mais else 0) + (0 if vagas else posmod(-lista.size(), 5)):
 			var t: Control
 			if i < lista.size():
-				var p: Dictionary = lista[i]; t = tile(p); t.mouse_filter = MOUSE_FILTER_PASS
-				t.pressed.connect(func(): Som.toca("clique", -6); m.popup(Ficha.new(m, p, false)))
-			else:
-				t = Panel.new(); t.add_theme_stylebox_override("panel", UI.est(UI.PAPEL2, UI.PAPEL2, 14, Color("d9c5a5"), 3)); t.mouse_filter = MOUSE_FILTER_PASS
-			t.custom_minimum_size = Vector2(0, 128); t.size_flags_horizontal = SIZE_EXPAND_FILL; g.add_child(t)
-		var hb := UI.hb(8); corpo.add_child(hb)
-		var b1 := UI.custo(UI.botao("Sortear", "lima", _sortear.bind(1), "", 32, 94), "moeda", UI.num(Jogo.custo_sorteio()), UI.TINTA); b1.size_flags_horizontal = SIZE_EXPAND_FILL; b1.size_flags_stretch_ratio = 1.3; hb.add_child(b1)
-		var b2 := UI.custo(UI.botao("×10", "ouro", _sortear.bind(10), "", 32, 94), "moeda", UI.num(Jogo.custo_sorteio() * 10), UI.TINTA); b2.size_flags_horizontal = SIZE_EXPAND_FILL; hb.add_child(b2)
-		var b3 := UI.botao("Fundir", "roxo", _fundir, "fundir", 28, 94); b3.disabled = Jogo.pares().is_empty(); b3.size_flags_horizontal = SIZE_EXPAND_FILL; hb.add_child(b3)
-		var h4 := UI.hb(12); corpo.add_child(h4); var vx := UI.vb(6); vx.size_flags_horizontal = SIZE_EXPAND_FILL; h4.add_child(vx)
-		var need := Dados.sorteios_para_nivel(Jogo.d.sort_nv)
-		var trav: bool = Jogo.d.sort_nv >= Dados.sorteio_max(Jogo.d.liga)
-		vx.add_child(UI.rot("Sorteio nível %d · suba na carreira para liberar mais" % Jogo.sort_nivel() if trav else "Sorteio nível %d · faltam %d para subir" % [Jogo.sort_nivel(), need - Jogo.d.sort_xp], 21, UI.INK2)); var ba := Desenhos.Barra.new(10); ba.v = 1.0 if trav else float(Jogo.d.sort_xp) / need; ba.cor = UI.OURO; vx.add_child(ba)
-		var bi := UI.botao("Chances", "escuro", func(): m.popup(Chances.new(m)), "", 22, 56); h4.add_child(bi)
-		if Jogo.d.vagas < 40: h4.add_child(UI.custo(UI.botao("+5", "escuro", func():
-			if Jogo.mais_vagas(): Som.toca("moeda"); _montar()
-			else: Som.toca("erro", -6); m.toast("Gemas insuficientes", UI.CORAL), "", 22, 56), "gema", str(Jogo.custo_vagas()), UI.INK, 22))
+				var p: Dictionary = lista[i]; t = tile(p); t.pressed.connect(func(): Som.toca("clique", -6); m.popup(Ficha.new(m, p, false)))
+			elif mais and i == n:
+				t = UI.botao("", "escuro", func():
+					if Jogo.mais_vagas(): Som.toca("moeda"); _montar()
+					else: Som.toca("erro", -6); m.toast("Gemas insuficientes", UI.CORAL), "", 22, 128); t.get_node("H").queue_free()
+				var v := UI.vb(0); v.set_anchors_preset(PRESET_FULL_RECT); v.alignment = BoxContainer.ALIGNMENT_CENTER; t.add_child(v); v.add_child(UI.rot("+5", 34, UI.INK, UI.F_GRA, 1)); v.add_child(UI.rot("espaços", 20, UI.INK2, UI.F_FOR, 1))
+				var hg := UI.hb(4, 1); v.add_child(hg); hg.add_child(UI.icone("gema", 26)); hg.add_child(UI.rot(str(Jogo.custo_vagas()), 23, UI.INK, UI.F_NUM))
+			elif vagas: t = Panel.new(); t.add_theme_stylebox_override("panel", UI.est(UI.PAPEL2, UI.PAPEL2, 14, Color("d9c5a5"), 3))
+			else: t = Control.new()   # completa a fileira, para as peças não esticarem
+			t.mouse_filter = MOUSE_FILTER_PASS; t.custom_minimum_size = Vector2(0, 128); t.size_flags_horizontal = SIZE_EXPAND_FILL; g.add_child(t)
+		return g
 	func _ic(n: String, cor: Color) -> Control:
 		var p := UI.painel(UI.est(cor, cor, 11, UI.TINTA, 3), 5, 5); p.mouse_filter = MOUSE_FILTER_IGNORE; p.size_flags_vertical = SIZE_SHRINK_CENTER; p.add_child(UI.icone(n, 44, UI.TINTA)); return p
 	func _fios() -> void:
-		for s in chips:
-			var b: Control = chips[s]; var q := of.ponto(s); var baixo: bool = b.position.y > q.y
-			var a := b.position + Vector2(b.size.x * .5, 0 if baixo else b.size.y); var me := a + Vector2(0, -16 if baixo else 16)
+		for s in Dados.SLOTS:
+			if not chips.has(s): continue
+			var b: Control = chips[s]; var q := of.ponto(s); var esq := b.position.x < size.x * .5
+			var a := b.position + Vector2(b.size.x if esq else 0.0, b.size.y * .5); var me := a + Vector2(16 if esq else -16, 0)
 			var cor: Color = Dados.GRAU_COR[Jogo.d.equip[s].g if Jogo.d.equip.has(s) else 0]
-			linhas.draw_polyline(PackedVector2Array([a, me, q]), UI.TINTA, 8, true); linhas.draw_polyline(PackedVector2Array([a, me, q]), cor, 3.5, true); linhas.draw_circle(q, 11, UI.TINTA, true, -1, true); linhas.draw_circle(q, 7, cor, true, -1, true)
+			linhas.draw_polyline(PackedVector2Array([a, me, q]), UI.TINTA, 7, true); linhas.draw_polyline(PackedVector2Array([a, me, q]), cor, 3, true); linhas.draw_circle(q, 10, UI.TINTA, true, -1, true); linhas.draw_circle(q, 6.5, cor, true, -1, true)
 	func _process(_dt: float) -> void: linhas.queue_redraw()
 	func _sortear(n: int) -> void:
 		if Jogo.inv_cheio(): Som.toca("erro", -6); m.toast("Inventário cheio: funda ou venda peças", UI.CORAL); return
@@ -246,7 +279,8 @@ class Garagem extends Base:
 				Som.toca("moeda"); sai.call(); _montar(); m.popup(Revelar.new(m, [Jogo.d.inv.filter(func(x): return x.uid == p.uid)[0]], "Vitrine do dia")), "", 34, 92), "gema", str(Dados.VITRINE[loja][1]), UI.TINTA, 34); bc.size_flags_horizontal = SIZE_EXPAND_FILL; bc.size_flags_stretch_ratio = 1.5; hb.add_child(bc); UI.pop.call_deferred(pn, 0.0, .9); return
 		var b2 := UI.botao("Equipar", "lima", func(): sai.call(); Jogo.equipar(p); Som.toca("pistola"); mudou(), "equipar", 34, 92); b2.size_flags_horizontal = SIZE_EXPAND_FILL; b2.size_flags_stretch_ratio = 1.5; hb.add_child(b2); UI.pop.call_deferred(pn, 0.0, .9)
 	func _fundir() -> void:
-		if not Jogo.pares().is_empty(): m.popup(Fusao.new(m))
+		if Jogo.pode_fundir(): m.popup(FusaoTudo.new(m)); return
+		Som.toca("erro", -6); m.toast("Grau %d é o máximo desta liga. Suba para fundir mais" % Dados.fusao_teto(Jogo.d.liga) if not Jogo.pares().is_empty() else "Nenhum par: precisa de 2 do mesmo tipo e grau", UI.INK2)
 	## Medalhinha da marca da peça.
 	static func marca(k: String, tam := 34.0) -> Control:
 		var i: Dictionary = Dados.MARCAS[k]; var c := Control.new(); c.custom_minimum_size = Vector2(tam, tam); c.size = Vector2(tam, tam); c.mouse_filter = MOUSE_FILTER_IGNORE; c.size_flags_vertical = SIZE_SHRINK_CENTER
@@ -266,7 +300,7 @@ class Garagem extends Base:
 		if p.tal != "": var s := UI.icone("estrela", 26, UI.PAPEL); s.set_anchors_preset(PRESET_TOP_RIGHT); s.offset_left = -34; s.offset_right = -10; s.offset_top = 14; s.offset_bottom = 38; b.add_child(s)
 		var mk := marca(p.mk, 34); mk.set_anchors_preset(PRESET_BOTTOM_LEFT); mk.position = Vector2(6, -40); b.add_child(mk)
 		if not Jogo.parceiras(p).is_empty() and not Jogo.no_teto(p):
-			var fu := UI.selo("×2", UI.LIMA, 18); fu.set_anchors_preset(PRESET_TOP_WIDE); fu.offset_left = 44; fu.offset_right = -38; fu.offset_top = 6; fu.size_flags_horizontal = 0; fu.mouse_filter = MOUSE_FILTER_IGNORE; b.add_child(fu)
+			var fu := UI.painel(UI.est(UI.LIMA, UI.LIMA, 9, UI.TINTA, 3), 7, 0); fu.add_child(UI.rot("×2", 17, UI.TINTA, UI.F_FOR, 1)); fu.set_anchors_preset(PRESET_CENTER_TOP); fu.grow_horizontal = GROW_DIRECTION_BOTH; fu.offset_left = 0; fu.offset_right = 0; fu.offset_top = 7; fu.mouse_filter = MOUSE_FILTER_IGNORE; b.add_child(fu)
 		var eq = Jogo.d.equip.get(p.slot)
 		if (eq == null or p.v > eq.v) and p in Jogo.d.inv: var s := UI.icone("seta_cima", 24, UI.TINTA); s.set_anchors_preset(PRESET_BOTTOM_RIGHT); s.offset_left = -30; s.offset_right = -8; s.offset_top = -30; s.offset_bottom = -8; b.add_child(s)
 		return b
@@ -286,32 +320,94 @@ class Janela extends Control:
 		UI.pop.call_deferred(pn, 0.0, .85)
 	func fechar() -> void: queue_free()
 
-## Quem você é: nome, título e números da carreira.
+## Quem você é: um cartão que já mostra a escolha, e três abas (rosto, título, números).
 class Perfil extends Janela:
+	const ALT := 640.0
+	static var aba := "rosto"
+	var _le: LineEdit; var _av: Label; var _y := 0; var _sc: ScrollContainer
 	func _init(main) -> void: super(main); _m()
+	func _nome() -> void:
+		if not is_instance_valid(_le) or _le.text == Jogo.d.nome: return
+		var er := Jogo.batizar(_le.text); _av.text = er if er != "" else "Nome salvo!"; _av.add_theme_color_override("font_color", Color("ffb3b3") if er != "" else UI.LIMA)
+		if er != "": _le.text = Jogo.d.nome
+	func _troca() -> void: _nome(); _y = _sc.scroll_vertical; Jogo.salvar(); _m()
 	func _m() -> void:
+		var antes := get_child_count() > 0
 		for c in get_children(): remove_child(c); c.queue_free()
-		abrir("Seu piloto", 36); var d: Dictionary = Jogo.d; var eq: Dictionary = Dados.EQUIPES[d.equipe]
-		var h := UI.hb(18); vb.add_child(h); h.add_child(UI.quadro(d.piloto, eq.c1, 168, 24)); var v := UI.vb(8); v.size_flags_horizontal = SIZE_EXPAND_FILL; v.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(v)
-		var le := LineEdit.new(); le.text = d.nome; le.max_length = 14; le.custom_minimum_size.y = 70; le.add_theme_font_override("font", UI.F_GRA); le.add_theme_font_size_override("font_size", 34); le.add_theme_color_override("font_color", UI.INK); le.add_theme_color_override("caret_color", UI.INK); le.select_all_on_focus = true
-		for k in ["normal", "focus"]: var e := UI.est(Color.WHITE, Color.WHITE, 12, UI.TINTA if k == "normal" else UI.AZUL, 4); e.margens(14, 6); le.add_theme_stylebox_override(k, e)
-		v.add_child(le); var av := UI.rot("Toque no nome para mudar", 20, UI.INK2, UI.F_FOR); v.add_child(av)
-		var ok := func(_t = ""):
-			if le.text == Jogo.d.nome: return
-			var er := Jogo.batizar(le.text); av.text = er if er != "" else "Nome salvo!"; av.add_theme_color_override("font_color", Color("d02a3a") if er != "" else Color("168a45"))
-			if er != "": le.text = Jogo.d.nome
-		le.text_submitted.connect(ok); le.focus_exited.connect(ok)
-		var tt := UI.selo(Jogo.titulo_nome() if d.titulo != "" else eq.nome, UI.LIMA, 25); tt.size_flags_horizontal = SIZE_SHRINK_BEGIN; v.add_child(tt)
-		var g := GridContainer.new(); g.columns = 3; g.add_theme_constant_override("h_separation", 8); g.add_theme_constant_override("v_separation", 8); vb.add_child(g)
-		for q in [["Corridas", UI.num(d.corridas)], ["Vitórias", UI.num(d.vitorias)], ["Pódios", UI.num(d.podios)], ["Vence", "%d%%" % roundi(100.0 * d.vitorias / maxi(1, d.corridas))], ["Passou", "%s carros" % UI.num(int(d.stats.get("passar", 0)))], ["Selos", "%d/18" % Jogo.selos_total()], ["Duelos", "%d/36" % (Jogo.duelos_feitos(1) + Jogo.duelos_feitos(2) + Jogo.duelos_feitos(3))], ["Troféus", str(Jogo.d.trofeus.reduce(func(a, b): return a + b, 0))], ["Pinturas", str(Jogo.d.pinturas.size())]]:
-			var p := UI.painel(UI.est(UI.PAPEL2, UI.PAPEL2, 12, UI.TINTA, 3), 8, 6); p.size_flags_horizontal = SIZE_EXPAND_FILL; g.add_child(p); var x := UI.vb(-4); p.add_child(x); x.add_child(UI.rot(q[0], 20, UI.INK2, UI.F_FOR, 1)); x.add_child(UI.rot(q[1], 31, UI.INK, UI.F_NUM, 1))
-		if not d.gazetas.is_empty(): vb.add_child(UI.botao("Gazeta do Grid: %d %s" % [d.gazetas.size(), "edição" if d.gazetas.size() == 1 else "edições"], "ouro", func(): m.popup(Desafios.Jornal.new(m, 0)), "", 27, 74))
-		vb.add_child(UI.rot("Título ao lado do nome", 26, UI.INK, UI.F_GRA)); var fl := HFlowContainer.new(); fl.add_theme_constant_override("h_separation", 8); fl.add_theme_constant_override("v_separation", 8); vb.add_child(fl)
+		abrir("Seu piloto", 30); var d: Dictionary = Jogo.d; var eq: Dictionary = Dados.EQUIPES[d.equipe]
+		if antes: pn.scale = Vector2.ONE
+		# cartão
+		var ca := Panel.new(); var cor := Jogo.rosto_cor(); var e := UI.est(cor, cor.darkened(.22), 20, UI.TINTA, 5); e.reticula = Color(cor.darkened(.2), 1); ca.add_theme_stylebox_override("panel", e); ca.custom_minimum_size.y = 226; ca.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW; vb.add_child(ca)
+		var ft := UI.foto(Jogo.rosto(), 236); ft.position = Vector2(2, -6); ft.size = Vector2(236, 236); ca.add_child(ft)
+		var v := UI.vb(9); v.set_anchors_preset(PRESET_FULL_RECT); v.offset_left = 244; v.offset_right = -18; v.offset_top = 14; v.offset_bottom = -12; v.alignment = BoxContainer.ALIGNMENT_CENTER; ca.add_child(v)
+		_le = LineEdit.new(); _le.text = d.nome; _le.max_length = 14; _le.custom_minimum_size.y = 68; _le.add_theme_font_override("font", UI.F_GRA); _le.add_theme_font_size_override("font_size", 34); _le.add_theme_color_override("font_color", UI.INK); _le.add_theme_color_override("caret_color", UI.INK); _le.select_all_on_focus = true
+		for k in ["normal", "focus"]: var es := UI.est(Color.WHITE, Color.WHITE, 12, UI.TINTA if k == "normal" else UI.AZUL, 4); es.margens(14, 6); _le.add_theme_stylebox_override(k, es)
+		v.add_child(_le); _av = UI.sombra(UI.rot("Toque no nome para mudar", 20, UI.TXT, UI.F_FOR), 8); v.add_child(_av)
+		_le.text_submitted.connect(func(_t): _nome()); _le.focus_exited.connect(_nome)
+		var nv := Jogo.titulo_nivel(); var tt := UI.placa(Jogo.titulo_nome() if nv else eq.nome, nv, 26); tt.size_flags_horizontal = SIZE_SHRINK_BEGIN; v.add_child(tt)
+		var lg := UI.sombra(UI.rot("%s · %s" % [Dados.liga_nome(d.liga), eq.nome], 20, UI.TXT, UI.F_FOR), 8); lg.clip_text = true; v.add_child(lg)
+		# abas
+		var ha := UI.hb(8); vb.add_child(ha)
+		for q in [["rosto", "Rosto"], ["titulo", "Títulos %d/%d" % [Jogo.titulos().size(), Jogo.titulos_total()]], ["num", "Números"]]:
+			var b := UI.botao(q[1], "tinta" if aba == q[0] else "escuro", func(): _troca_aba(q[0]), "", 25, 62); b.size_flags_horizontal = SIZE_EXPAND_FILL; b.size_flags_stretch_ratio = 1.3 if q[0] == "titulo" else 1.0; ha.add_child(b)
+		_sc = ScrollContainer.new(); _sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; _sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER; _sc.custom_minimum_size.y = minf(ALT, Jogo.get_viewport().get_visible_rect().size.y - 640.0); vb.add_child(_sc)
+		var x := UI.vb(12); x.size_flags_horizontal = SIZE_EXPAND_FILL; x.mouse_filter = MOUSE_FILTER_PASS; _sc.add_child(x)
+		match aba:
+			"rosto": _rosto(x)
+			"titulo": _titulos(x)
+			"num": _numeros(x)
+		if _y > 0: _rola(_sc, _y)
+	func _troca_aba(k: String) -> void: aba = k; _troca(); _y = 0; _sc.scroll_vertical = 0
+	func _rola(sc: ScrollContainer, y: int) -> void:
+		await Jogo.get_tree().process_frame
+		if is_instance_valid(sc): sc.scroll_vertical = y
+	func _sub(x: Control, t: String, nota := "") -> void:
+		var h := UI.hb(8); h.mouse_filter = MOUSE_FILTER_PASS; x.add_child(h); h.add_child(UI.rot(t, 25, UI.INK, UI.F_GRA)); h.add_child(UI.mola()); if nota != "": h.add_child(UI.rot(nota, 20, UI.INK2, UI.F_TXT))
+	func _rosto(x: VBoxContainer) -> void:
+		_sub(x, "Cor de fundo"); var hc := UI.hb(6); x.add_child(hc)
+		for i in range(-1, Dados.ROSTO_CORES.size()):
+			var c: Color = Dados.EQUIPES[Jogo.d.equipe].c1 if i < 0 else Dados.ROSTO_CORES[i]; var on: bool = Jogo.d.rosto_cor == i; var b := Button.new(); b.custom_minimum_size.y = 54; b.size_flags_horizontal = SIZE_EXPAND_FILL
+			for k in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(k, UI.est(c, c, 12, UI.TINTA, 6 if on else 3))
+			b.add_theme_stylebox_override("focus", StyleBoxEmpty.new()); b.mouse_filter = MOUSE_FILTER_PASS
+			if i < 0: var ch := UI.icone("chave", 26, UI.TINTA); ch.set_anchors_preset(PRESET_FULL_RECT); b.add_child(ch)
+			if on: var ck := UI.icone("check", 30, UI.TXT if c.get_luminance() < .3 else UI.TINTA); ck.set_anchors_preset(PRESET_FULL_RECT); if i >= 0: b.add_child(ck)
+			b.pressed.connect(func(): Som.toca("clique", -6); Jogo.d.rosto_cor = i; _troca()); hc.add_child(b)
+		_sub(x, "Escolha seu rosto", "não muda a habilidade"); var g := GridContainer.new(); g.columns = 5; g.mouse_filter = MOUSE_FILTER_PASS; g.add_theme_constant_override("h_separation", 9); g.add_theme_constant_override("v_separation", 9); x.add_child(g)
+		for id in [""] + Dados.ROSTOS:
+			var on: bool = Jogo.d.rosto == id; var c := Jogo.rosto_cor(); var b := Button.new(); b.custom_minimum_size = Vector2(0, 118); b.size_flags_horizontal = SIZE_EXPAND_FILL; b.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW; b.mouse_filter = MOUSE_FILTER_PASS
+			for k in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(k, UI.est(c if on else UI.PAPEL2, c if on else UI.PAPEL2, 16, UI.TINTA, 7 if on else 3))
+			b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+			var f := UI.foto(id if id != "" else Jogo.d.piloto, 0); f.set_anchors_preset(PRESET_FULL_RECT); f.offset_left = 4; f.offset_right = -4; f.offset_top = 6; f.offset_bottom = -4; b.add_child(f)
+			if id == "": var s := UI.selo("TITULAR", UI.LIMA, 16); s.set_anchors_preset(PRESET_CENTER_BOTTOM); s.grow_horizontal = GROW_DIRECTION_BOTH; s.grow_vertical = GROW_DIRECTION_BEGIN; s.offset_bottom = -7; b.add_child(s)
+			b.pressed.connect(func(): Som.toca("carta", -6); Jogo.d.rosto = id; _troca()); g.add_child(b)
+	func _titulos(x: VBoxContainer) -> void:
+		_sub(x, "Seus títulos", "toque para usar"); var fl := HFlowContainer.new(); fl.mouse_filter = MOUSE_FILTER_PASS; fl.add_theme_constant_override("h_separation", 9); fl.add_theme_constant_override("v_separation", 9); x.add_child(fl)
 		for k in [""] + Jogo.titulos():
-			fl.add_child(UI.botao(eq.nome if k == "" else Jogo.titulo_nome(k), "lima" if d.titulo == k else "escuro", func(): Jogo.d.titulo = k; Jogo.salvar(); _m(), "", 24, 62))
-		if Jogo.titulos().is_empty(): var l := UI.rot("Cada medalha de Desafios libera um título.", 22, UI.INK2, UI.F_FOR); vb.add_child(l)
+			var nv := Jogo.titulo_nivel(k); var b := Button.new(); var on: bool = Jogo.d.titulo == k; b.mouse_filter = MOUSE_FILTER_PASS
+			for z in ["normal", "hover", "pressed", "focus"]: b.add_theme_stylebox_override(z, StyleBoxEmpty.new())
+			var pl := UI.placa(Jogo.titulo_nome(k) if nv else Dados.EQUIPES[Jogo.d.equipe].nome, nv, 26); b.add_child(pl); pl.position = Vector2(4, 4)
+			if on: var ek: Estilo = pl.get_theme_stylebox("panel"); ek.brilho = UI.AZUL; ek.brilho_t = 5
+			var aj := func(): b.custom_minimum_size = pl.get_combined_minimum_size() + Vector2(8, 10)
+			pl.minimum_size_changed.connect(aj); aj.call(); b.pressed.connect(func(): Som.toca("perfeito" if nv == 3 else "clique", -6); Jogo.d.titulo = k; _troca()); fl.add_child(b)
+		_sub(x, "Para conquistar", "Comum · Épico · Lendário")
+		for q in Jogo.titulos_faltam():
+			var nv := Jogo.titulo_nivel(q[0]); var c: Color = Dados.TITULO_COR[nv]; var p := UI.painel(UI.est(UI.PAPEL2, UI.PAPEL2, 14, UI.TINTA, 3), 12, 8); p.mouse_filter = MOUSE_FILTER_PASS; x.add_child(p); var h := UI.hb(12); p.add_child(h)
+			var pt := Panel.new(); pt.add_theme_stylebox_override("panel", UI.est(c, c, 9, UI.TINTA, 3)); pt.custom_minimum_size = Vector2(46, 46); pt.size_flags_vertical = SIZE_SHRINK_CENTER; pt.mouse_filter = MOUSE_FILTER_IGNORE; h.add_child(pt); var ic := UI.icone("cadeado" if q[2] < 1.0 else "check", 26, UI.TINTA); ic.set_anchors_preset(PRESET_FULL_RECT); pt.add_child(ic)
+			var v := UI.vb(-1); v.size_flags_horizontal = SIZE_EXPAND_FILL; h.add_child(v); var h2 := UI.hb(8); v.add_child(h2); h2.add_child(UI.rot(Jogo.titulo_nome(q[0]), 26, UI.INK, UI.F_GRA)); h2.add_child(UI.mola()); h2.add_child(UI.rot(Dados.TITULO_NIVEL[nv], 19, c.darkened(.45) if nv != 2 else c.darkened(.2), UI.F_FOR))
+			var l := UI.rot(q[1], 21, UI.INK2, UI.F_FOR); l.clip_text = true; v.add_child(l)
+			if q[2] > 0.0: var ba := Desenhos.Barra.new(8); ba.v = q[2]; ba.cor = c; v.add_child(ba)
+	func _numeros(x: VBoxContainer) -> void:
+		var d: Dictionary = Jogo.d; var g := GridContainer.new(); g.columns = 3; g.mouse_filter = MOUSE_FILTER_PASS; g.add_theme_constant_override("h_separation", 8); g.add_theme_constant_override("v_separation", 8); x.add_child(g)
+		for q in [["Corridas", UI.num(d.corridas)], ["Vitórias", UI.num(d.vitorias)], ["Pódios", UI.num(d.podios)], ["Vence", "%d%%" % roundi(100.0 * d.vitorias / maxi(1, d.corridas))], ["Passou", "%s carros" % UI.num(int(d.stats.get("passar", 0)))], ["Selos", "%d/18" % Jogo.selos_total()], ["Duelos", "%d/36" % (Jogo.duelos_feitos(1) + Jogo.duelos_feitos(2) + Jogo.duelos_feitos(3))], ["Troféus", str(Jogo.d.trofeus.reduce(func(a, b): return a + b, 0))], ["Pinturas", str(Jogo.d.pinturas.size())]]:
+			var p := UI.painel(UI.est(UI.PAPEL2, UI.PAPEL2, 12, UI.TINTA, 3), 8, 6); p.size_flags_horizontal = SIZE_EXPAND_FILL; g.add_child(p); var y := UI.vb(-4); p.add_child(y); y.add_child(UI.rot(q[0], 20, UI.INK2, UI.F_FOR, 1)); y.add_child(UI.rot(q[1], 31, UI.INK, UI.F_NUM, 1))
+		if not d.recordes.is_empty():
+			_sub(x, "Voltas recordes"); var gr := GridContainer.new(); gr.columns = 2; gr.mouse_filter = MOUSE_FILTER_PASS; gr.add_theme_constant_override("h_separation", 18); gr.add_theme_constant_override("v_separation", 6); x.add_child(gr)
+			for pi in Dados.PISTAS:
+				if not d.recordes.has(pi.id): continue
+				var h := UI.hb(6); h.size_flags_horizontal = SIZE_EXPAND_FILL; gr.add_child(h); var l := UI.rot(pi.nome, 23, UI.INK2, UI.F_FOR); l.clip_text = true; l.size_flags_horizontal = SIZE_EXPAND_FILL; h.add_child(l); h.add_child(UI.rot(UI.tempo(d.recordes[pi.id]).replace(".", ","), 25, UI.INK, UI.F_NUM))
+		if not d.gazetas.is_empty(): x.add_child(UI.botao("Gazeta do Grid: %d %s" % [d.gazetas.size(), "edição" if d.gazetas.size() == 1 else "edições"], "ouro", func(): m.popup(Desafios.Jornal.new(m, 0)), "", 27, 74))
 	func fechar() -> void:
-		super(); if m.nome_tela != "corrida": m.refaz_topo()
+		_nome(); super(); if m.nome_tela != "corrida": m.refaz_topo()
 
 class Ficha extends Janela:
 	func _init(main, p: Dictionary, equipada: bool) -> void:
@@ -368,10 +464,7 @@ class Fusao extends Janela:
 			tx.add_child(UI.rot("Suba de liga" if trava else "Grau %d → %d" % [q[0].g, q[0].g + 1], 23, UI.INK2, UI.F_NUM))
 			if Jogo.equipada(q[0]) or Jogo.equipada(q[1]): tx.add_child(UI.rot("usa a do carro", 19, Color("168a45"), UI.F_FOR))
 			var b := UI.botao("" if trava else "Fundir", "escuro" if trava else "lima", func(): par = q; Som.toca("clique"); _m(), "cadeado" if trava else "", 25, 76); b.disabled = trava; b.size_flags_vertical = SIZE_SHRINK_CENTER; b.mouse_filter = MOUSE_FILTER_PASS; h.add_child(b)
-		if not Jogo.par_sobra().is_empty():
-			vb.add_child(UI.botao("Fundir todas as sobras", "roxo", func():
-				var r: Array = Jogo.fundir_sobras(); m.tela_mudou(); fechar(); if not r.is_empty(): m.popup(Revelar.new(m, r, "Sobras fundidas")), "fundir", 27, 84))
-			vb.add_child(UI.rot("Sobras são peças mais fracas que as do carro", 20, UI.INK2, UI.F_TXT, 1))
+		if Jogo.pode_fundir(): vb.add_child(UI.botao("Fundir tudo", "roxo", func(): fechar(); m.popup(FusaoTudo.new(m)), "fundir", 27, 84))
 	func _projetos() -> void:
 		var a: Dictionary = par[0]; var b: Dictionary = par[1]
 		abrir("Qual projeto?", 36); vb.add_child(UI.rot("%s grau %d: escolha como ela sai da oficina" % [Dados.SLOT_INFO[a.slot].nome, a.g + 1], 23, UI.INK2))
@@ -397,6 +490,43 @@ class Fusao extends Janela:
 		var n: Dictionary = Jogo.fundir(par[0], par[1], pj); par = []
 		if n.is_empty(): return
 		m.tela_mudou(); fechar(); m.popup(Revelar.new(m, [n], "Fusão concluída"))
+
+## Fundir tudo: já entra fundido. Trocar o estilo refaz na hora, a partir do retrato de antes.
+class FusaoTudo extends Janela:
+	var _antes: Dictionary
+	func _init(main) -> void:
+		super(main); _antes = Jogo.d.duplicate(true); _faz()
+	func _faz() -> void:
+		var r := Jogo.fundir_tudo(Jogo.d.fusao_modo); var mx := 0; for p in r.novas: mx = maxi(mx, p.g)
+		Som.toca("fusao"); Som.vibra(120 if mx >= 4 else 50); _m(r); m.tela_mudou.call_deferred()
+	func _m(r: Dictionary) -> void:
+		for c in get_children(): remove_child(c); c.queue_free()
+		abrir("Tudo fundido!", 32); var ns: Array = r.novas
+		vb.add_child(UI.rot("%d peças viraram %d" % [r.usadas, ns.size()], 25, UI.INK2, UI.F_FOR))
+		var sc := ScrollContainer.new(); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER; vb.add_child(sc)
+		var col := clampi(ns.size(), 1, 4); var g := GridContainer.new(); g.columns = col; g.size_flags_horizontal = SIZE_EXPAND_FILL | SIZE_SHRINK_CENTER; g.mouse_filter = MOUSE_FILTER_PASS; g.add_theme_constant_override("h_separation", 10); g.add_theme_constant_override("v_separation", 10); sc.add_child(g)
+		sc.custom_minimum_size.y = minf(ceilf(ns.size() / float(col)) * 176 - 10, 518)
+		for i in ns.size():
+			var v := UI.vb(2); v.mouse_filter = MOUSE_FILTER_PASS; g.add_child(v); var t := Garagem.tile(ns[i]); t.custom_minimum_size = Vector2(140, 134); t.mouse_filter = MOUSE_FILTER_IGNORE; v.add_child(t); UI.pop.call_deferred(t, minf(.05 * i, .6), .2)
+			var no: bool = Jogo.equipada(ns[i]); v.add_child(UI.rot("no carro" if no else Dados.SLOT_INFO[ns[i].slot].nome, 20, Color("168a45") if no else UI.INK2, UI.F_FOR, 1))
+		if r.depois > r.antes + .04:
+			var pn2 := UI.painel(UI.est(Color("d9f7c4"), Color("d9f7c4"), 14, UI.TINTA, 3), 14, 6); vb.add_child(pn2); var h := UI.hb(10, 1); pn2.add_child(h)
+			h.add_child(UI.rot("Nota do carro", 24, UI.INK, UI.F_FOR)); h.add_child(UI.rot(UI.dec(r.antes), 28, UI.INK2, UI.F_NUM)); h.add_child(UI.icone("seta_cima", 24, Color("168a45"))); h.add_child(UI.rot(UI.dec(r.depois), 32, Color("168a45"), UI.F_NUM))
+		vb.add_child(UI.rot("Estilo da fusão", 25, UI.INK, UI.F_GRA)); var he := UI.hb(8); vb.add_child(he)
+		for k in Jogo.FUSAO_MODOS:
+			var b := UI.botao(Jogo.FUSAO_MODOS[k][0], "lima" if Jogo.d.fusao_modo == k else "escuro", func():
+				if Jogo.d.fusao_modo == k: return
+				_volta(); Jogo.d.fusao_modo = k; _faz(), "", 23, 62); b.size_flags_horizontal = SIZE_EXPAND_FILL; he.add_child(b)
+		vb.add_child(UI.rot(Jogo.FUSAO_MODOS[Jogo.d.fusao_modo][1], 21, UI.INK2, UI.F_TXT, 1))
+		var hb := UI.hb(10); vb.add_child(hb)
+		for q in [["Desfazer", func(): _volta(); m.tela_mudou(); fechar(); m.toast("Fusão desfeita", UI.INK2)], ["Uma a uma", func(): _volta(); m.tela_mudou(); fechar(); m.popup(Fusao.new(m))]]:
+			var b := UI.botao(q[0], "escuro", q[1], "", 25, 70); b.size_flags_horizontal = SIZE_EXPAND_FILL; hb.add_child(b)
+		var falta: bool = Jogo.d.inv.any(func(p): return not Jogo.d.equip.has(p.slot) or p.v > Jogo.d.equip[p.slot].v)
+		vb.add_child(UI.botao("Equipar melhores" if falta else "Pronto", "lima", func():
+			if falta: Jogo.equipar_melhores(); Som.toca("pistola"); m.tela_mudou()
+			fechar(), "equipar" if falta else "", 34, 92))
+	func _volta() -> void:
+		var k: String = Jogo.d.fusao_modo; Jogo.desfazer(_antes); Jogo.d.fusao_modo = k
 
 class Conjuntos extends Janela:
 	func _init(main) -> void:
@@ -428,6 +558,7 @@ class Revelar extends Janela:
 		var hb := UI.hb(10); vb.add_child(hb)
 		if tem: var b := UI.botao("Equipar" if ps.size() == 1 else "Equipar melhores", "lima", func(): (Jogo.equipar(ps[0]) if ps.size() == 1 else Jogo.equipar_melhores()); Som.toca("pistola"); m.tela_mudou(); fechar(), "", 28, 88); b.size_flags_horizontal = SIZE_EXPAND_FILL; hb.add_child(b)
 		var c := UI.botao("Continuar", "azul", fechar, "", 28, 88); c.size_flags_horizontal = SIZE_EXPAND_FILL; hb.add_child(c)
+		if ps.size() > 1 and Jogo.pode_fundir(): vb.add_child(UI.botao("Fundir tudo", "roxo", func(): fechar(); m.popup(FusaoTudo.new(m)), "fundir", 30, 84))
 
 class Chances extends Janela:
 	func _init(main) -> void:
@@ -663,7 +794,7 @@ class Preparar extends Control:
 			var ch2: bool = c.nome == sim.chefe and sim.chefe != "" and not c.jogador; var eh: bool = c.nome == sim.nemesis and not c.jogador
 			var fc: Color = UI.LIMA if c.jogador else (Color("ffb3ae") if eh or ch2 else UI.PAPEL2)
 			var p := UI.painel(UI.est(fc, fc, 12, UI.TINTA, 3), 5, 4); p.size_flags_horizontal = SIZE_EXPAND_FILL; g.add_child(p); var h := UI.hb(8); p.add_child(h)
-			h.add_child(UI.quadro(Jogo.d.piloto if c.jogador else Dados.rival(c.nome).foto, c.cor, 48, 9))
+			h.add_child(UI.quadro(Jogo.rosto() if c.jogador else Dados.rival(c.nome).foto, c.cor, 48, 9))
 			var l := UI.rot(c.nome, 23, UI.INK, UI.F_FOR); l.size_flags_horizontal = SIZE_EXPAND_FILL; l.clip_text = true; h.add_child(l)
 			if eh or ch2: h.add_child(UI.icone("nemesis", 28, UI.CORAL.darkened(.2)))
 			var hu: int = sim.humor.get(c.nome, 0)
@@ -685,7 +816,7 @@ class Preparar extends Control:
 		var inf: Dictionary = Dados.LIGA_INFO[Dados.liga_idx(Jogo.d.liga)]; var v := UI.vb(6); var du := not due.is_empty()
 		if du: inf = {"chefe": due.nome, "fala": Dados.FALAS[due.nome][0 if int(sim.humor.get(due.nome, 0)) < 1 else 1]}
 		v.add_child(UI.rot("DUELO · %s" % Dados.DUELOS[due.nv - 1].nome.to_upper() if du else "FINAL DA LIGA %s" % Dados.LIGAS[Dados.liga_idx(Jogo.d.liga)].to_upper(), 32, UI.CORAL.darkened(.1), UI.F_GRA, 1))
-		var h := UI.hb(14, 1); v.add_child(h); h.add_child(UI.quadro(Jogo.d.piloto, UI.LIMA, 150)); var x := UI.sombra(UI.rot("VS", 62, UI.OURO, UI.F_GRA), 18); x.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(x); h.add_child(UI.quadro(Dados.rival(inf.chefe).foto, UI.CORAL, 150)); UI.pulsa(x, 1.1, .4)
+		var h := UI.hb(14, 1); v.add_child(h); h.add_child(UI.quadro(Jogo.rosto(), UI.LIMA, 150)); var x := UI.sombra(UI.rot("VS", 62, UI.OURO, UI.F_GRA), 18); x.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(x); h.add_child(UI.quadro(Dados.rival(inf.chefe).foto, UI.CORAL, 150)); UI.pulsa(x, 1.1, .4)
 		v.add_child(UI.rot("“%s”" % inf.fala, 24, UI.INK, UI.F_FOR, 1)); (v.get_child(-1) as Label).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		v.add_child(UI.rot("%s de %s" % [["Chegue na frente", "Chegue ao pódio na frente", "Vença a corrida na casa"][due.nv - 1], inf.chefe] if du else "Chegue na frente de %s para subir de liga" % inf.chefe, 23, UI.INK2, UI.F_FOR, 1)); return v
 	func _pneus(h: HBoxContainer) -> void:

@@ -36,7 +36,7 @@ func _ready() -> void:
 		for k in 2:
 			var c := UI.TINTA if k == 0 else UI.LIMA; var g := 0.0 if k == 0 else 6.0
 			pino.draw_colored_polygon(PackedVector2Array([Vector2(-26 + g, -34), Vector2(26 - g, -34), Vector2(0, 4 - g * 1.4)]), c))
-	var q := UI.quadro(Jogo.d.piloto, UI.LIMA, 108, 24); q.position = Vector2(-54, -138); pino.add_child(q)
+	var q := UI.quadro(Jogo.rosto(), UI.LIMA, 108, 24); q.position = Vector2(-54, -138); pino.add_child(q)
 	var f := UI.est(UI.TINTA, UI.TINTA, 0, UI.TINTA, 0); var ft := UI.painel(f, 0, 0); ft.set_anchors_preset(PRESET_TOP_WIDE); ft.offset_bottom = topo + 82; ft.mouse_filter = MOUSE_FILTER_IGNORE; add_child(ft)
 	barra_topo(); barra_nav("carreira")
 	var de: int = clampi(Jogo.d.rota_vista, 0, Jogo.d.liga); _pos = de

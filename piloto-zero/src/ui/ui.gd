@@ -146,7 +146,14 @@ const TIPOS := { # cor, lábio, texto
 	"verde": ["2ecf6b", "168a45", "0a2414"], "roxo": ["6b3bff", "4319c4", "ffffff"], "ciano": ["17d4c2", "0a9488", "0a2424"], "rosa": ["ff4b8b", "c0205c", "ffffff"],
 }
 
-## Botão completo: texto, ícone opcional, valor opcional (moeda/gema).
+## Placa de título: a cor diz a raridade. O lendário tem estrelas e brilha.
+static func placa(t: String, nivel: int, tam := 26) -> PanelContainer:
+	var p := selo(t, Dados.TITULO_COR[nivel], tam, TXT if nivel == 2 else TINTA, F_GRA if nivel > 1 else F_FOR)
+	if nivel == 3:
+		var l := p.get_child(0); p.remove_child(l); var h := hb(7, 1); p.add_child(h)
+		h.add_child(icone("estrela", tam * .8, TINTA)); h.add_child(l); h.add_child(icone("estrela", tam * .8, TINTA))
+		p.ready.connect(func(): var tw := p.create_tween().set_loops(); tw.tween_property(p, "self_modulate", Color(1.0, 1.0, .62), .7); tw.tween_property(p, "self_modulate", Color.WHITE, .7))
+	return p
 static func botao(txt: String, tipo := "escuro", acao := Callable(), icon := "", tam := 30, alt := 84.0) -> Button:
 	var b := Button.new()
 	var c: Array = TIPOS[tipo]

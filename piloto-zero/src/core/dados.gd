@@ -427,7 +427,34 @@ const DUELOS := [
 	{"nome": "Lenda", "meta": "Vença a corrida", "gemas": 40, "liga": 25, "f": 1.4, "cor": Color("ffc21a")},
 ]
 const DUELO_ENCONTROS := 3   # corridas juntos antes do primeiro duelo
-const TITULOS_DUELO := {"duelo1": "Bom de briga", "duelo2": "Caça-rivais", "duelo3": "Dono do Salão"}   # todos os rivais vencidos naquele nível
+## Títulos do perfil. Cada medalha de conquista (bronze, prata, ouro) libera um: comum, épico e lendário.
+const TITULOS := {
+	"vitorias": ["Faro de Vitória", "Máquina de Vencer", "O Inevitável"],
+	"podios": ["Banho de Champanhe", "Rei do Pódio", "Deus do Olimpo"],
+	"corridas": ["Sangue de Gasolina", "Cria do Asfalto", "Imortal das Pistas"],
+	"passar": ["Sai da Frente!", "Tsunami", "Passou, Nem Vi"],
+	"largadas": ["Gatilho Rápido", "Raio Humano", "Antes da Luz Verde"],
+	"box": ["Dois Segundos", "Bruxo do Box", "Senhor do Tempo"],
+	"fusoes": ["Cientista Maluco", "Alquimista Sombrio", "Big Bang"],
+	"pecas": ["Mão na Graxa", "Doutor Motor", "Frankenstein"],
+	"nemesis": ["Acerto de Contas", "Pesadelo do Nêmesis", "Sem Piedade"],
+	"molhada": ["Filho da Tempestade", "Tubarão", "Netuno"],
+	"radio": ["Na Escuta", "Voz do Comando", "Cérebro da Equipe"],
+	"pilotos": ["Olheiro", "Chefe da Gangue", "Poderoso Chefão"],
+	"copas": ["Terror do Sábado", "Papa-Taças", "Lenda da Copa"],
+}
+## Fora das medalhas: [nome, nível, como ganhar]
+const TITULOS_EXTRA := {
+	"liga1": ["Fera da Região", 1, "Chegue à liga Prata"], "liga2": ["Moleque de Ouro", 1, "Chegue à liga Ouro"], "liga3": ["Titã Continental", 2, "Chegue à liga Platina"],
+	"liga4": ["Astro Mundial", 2, "Chegue à liga Diamante"], "liga5": ["Lenda Viva", 3, "Chegue à liga Mestre"],
+	"selos1": ["Cria da Pista", 1, "Domine 1 pista (3 selos)"], "selos6": ["Dono do Mapa", 3, "Domine as 6 pistas"],
+	"duelo1": ["Bom de Briga", 2, "Vença o Amistoso dos 12 rivais"], "duelo2": ["Caçador de Cabeças", 3, "Vença a Rixa dos 12 rivais"], "duelo3": ["Dono do Salão", 3, "Vença a Lenda dos 12 rivais"],
+}
+const TITULO_NIVEL := ["Equipe", "Comum", "Épico", "Lendário"]
+const TITULO_COR := [Color("fff6e6"), Color("c8ff2e"), Color("a64bff"), Color("ffc21a")]
+## Rostos do perfil: todos livres. Vazio = acompanha o piloto titular.
+const ROSTOS := ["zero", "tita", "beto", "duda", "yuki", "marta", "chico", "lola", "dante", "nara", "iris", "aurora", "otto", "fantasma", "pai", "livia", "fagundes", "kira", "ferraz", "petrov", "mare", "bigode", "okafor", "ze", "lindqvist", "rocha", "nina", "conde"]
+const ROSTO_CORES := [Color("ff4b4b"), Color("ff8a1f"), Color("ffc21a"), Color("c8ff2e"), Color("1faa59"), Color("17d4c2"), Color("2f7bff"), Color("6b3bff"), Color("ff4b8b"), Color("2a1c44")]
 const ESTILO_TXT := {"agressivo": ["Agressivo", "Usa cartas de ataque e arrisca na freada"], "tecnico": ["Técnico", "Forte nas curvas, erra pouco"], "frio": ["Frio", "Poupa pneu e cresce no fim"]}
 const FICHA := {
 	"V. Fagundes": ["serra", "Aprendeu a dirigir no caminhão da família. Ainda freia como se levasse carga."],

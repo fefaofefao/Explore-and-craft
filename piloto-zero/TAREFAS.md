@@ -42,6 +42,14 @@ Fora do ciclo (só com decisão do dono do jogo): publicação na Play Store, an
 - Recorde da pista aparece antes da corrida, a diferença para ele é mostrada ao vivo e cada volta é comparada. Volta desfeita pelo Rebobinar não conta mais como recorde.
 - Vinhetas próprias para duelo, pódio e jornal (`tools/gera_audio.py vinhetas`).
 
+## Feito na 1.9.0 (pedido do jogador)
+- Fundir tudo num toque, em cascata, com três estilos (Equilibrado, Força, Herança), Desfazer e a opção de fazer uma a uma. Também aparece depois de sortear 10.
+- Garagem reorganizada: peças do carro dos lados, filtro por tipo com contagem, ordem por grau ou por tipo, +5 espaços dentro da grade.
+- Corrigido o texto do sorteio que empurrava Pintura, Fundir e a quinta coluna para fora da tela.
+- Perfil refeito: 28 rostos livres com cor de fundo (não muda a habilidade do titular), 49 títulos em três níveis (Comum, Épico, Lendário) com o progresso do que falta, e números com voltas recordes.
+- Corrigido o mapa que saía da tela na corrida: uma notícia comprida esticava a coluna da direita para fora. Roteiro `telas mapa` confere.
+- Teste `tools/cabe.sh`: mede em 4 momentos da carreira se algo passa da largura da tela.
+
 ## Próximas (em ordem)
 1. Conferir no celular: quadros por segundo em Ajustes, volumes que o jogador escolheu e tamanho dos textos.
 2. Tamanho do APK (63 MB): 48 MB são o motor em duas versões, 32 e 64 bits. Tirar a de 32 cortaria uns 25 MB, mas não abre em celulares antigos: decisão do dono do jogo.

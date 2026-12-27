@@ -112,14 +112,14 @@ func mostrar(n: String) -> void:
 	if n == "garagem" and not "oficina" in Jogo.d.visto and not Jogo.sem_salvar:
 		Jogo.d.visto.append("oficina"); Jogo.salvar()
 		popup(Carreira.Dialogo.new([["livia", "LÍVIA", "Oficina nova! Agora 2 peças do mesmo tipo e grau já se fundem, e a que está no carro também vale."],
-			["livia", "LÍVIA", "Em cada fusão você escolhe um de 3 projetos. E de olho na marca: 2 ou 4 peças iguais ligam um bônus de conjunto."]]))
+			["livia", "LÍVIA", "Fundir tudo junta os pares num toque; para escolher o projeto, toque na peça. E de olho na marca: 2 ou 4 peças iguais ligam um bônus de conjunto."]]))
 	if TUTOR.has(n) and not n in Jogo.d.visto and not Jogo.sem_salvar:
 		Jogo.d.visto.append(n); Jogo.salvar(); popup(Carreira.Dialogo.new(TUTOR[n]))
 	if n == "inicio":
 		var cf := Jogo.copa_resultado()
 		if not cf.is_empty():
 			var top: bool = cf.pos <= 3
-			popup(Carreira.Dialogo.new([["livia" if not top else Jogo.d.piloto, "FIM DA " + cf.nome.to_upper(), ("Você fechou a Copa em %dº! Pódio de fim de semana. " if top else "Você fechou a Copa em %dº. ") % cf.pos + "Prêmio: %d gemas." % cf.g]])); Som.toca("vitoria" if top else "moeda", -4)
+			popup(Carreira.Dialogo.new([["livia" if not top else Jogo.rosto(), "FIM DA " + cf.nome.to_upper(), ("Você fechou a Copa em %dº! Pódio de fim de semana. " if top else "Você fechou a Copa em %dº. ") % cf.pos + "Prêmio: %d gemas." % cf.g]])); Som.toca("vitoria" if top else "moeda", -4)
 	if n == "inicio":
 		Jogo.virar_semana()
 		if not Jogo.d.jornal.is_empty(): popup(Desafios.Jornal.new(self))

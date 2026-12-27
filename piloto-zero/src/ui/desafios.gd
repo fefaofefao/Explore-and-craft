@@ -108,7 +108,7 @@ func _copa(v: VBoxContainer) -> void:
 	for q in Jogo.copa_tabela():
 		i2 += 1; var fc: Color = UI.LIMA if q.eu else (Color("ffe9b0") if i2 <= 3 else UI.PAPEL2)
 		var li := UI.painel(UI.est(fc, fc, 9, Color(0, 0, 0, 0), 0), 10, 3); vt.add_child(li); var hl := UI.hb(10); li.add_child(hl)
-		var np := UI.rot(str(i2), 25, UI.INK, UI.F_NUM, 1); np.custom_minimum_size.x = 34; hl.add_child(np); hl.add_child(UI.quadro(Jogo.d.piloto if q.eu else Dados.rival(q.nome).foto, UI.LIMA if q.eu else Dados.rival(q.nome).cor, 42, 9))
+		var np := UI.rot(str(i2), 25, UI.INK, UI.F_NUM, 1); np.custom_minimum_size.x = 34; hl.add_child(np); hl.add_child(UI.quadro(Jogo.rosto() if q.eu else Dados.rival(q.nome).foto, UI.LIMA if q.eu else Dados.rival(q.nome).cor, 42, 9))
 		var nn := UI.rot(q.nome, 25, UI.INK, UI.F_FOR); nn.size_flags_horizontal = SIZE_EXPAND_FILL; nn.clip_text = true; hl.add_child(nn); hl.add_child(UI.rot("%d pts" % q.p, 25, UI.INK, UI.F_NUM))
 
 # ---------- pistas ----------
@@ -248,7 +248,7 @@ class Jornal extends Control:
 		# foto: a pista mais corrida, com você na frente
 		var pi := "baia"; for k in Dados.PISTAS.map(func(q): return q.id): if int(j.pis.get(k, 0)) > int(j.pis.get(pi, 0)): pi = k
 		var ft := Control.new(); ft.custom_minimum_size = Vector2(0, 300); ft.clip_contents = true; v.add_child(ft); var arq := "res://assets/capas/p_%s.webp" % pi; ft.draw.connect(func(): Desenhos.cobre(ft, arq); ft.draw_rect(Rect2(Vector2.ZERO, ft.size), Color(.95, .8, .5, .16)); ft.draw_rect(Rect2(Vector2(2, 2), ft.size - Vector2(4, 4)), TINTA_J, false, 5))
-		var eu := UI.foto(Jogo.d.piloto, 290); eu.position = Vector2(18, 20); eu.size = Vector2(290, 290); ft.add_child(eu)
+		var eu := UI.foto(Jogo.rosto(), 290); eu.position = Vector2(18, 20); eu.size = Vector2(290, 290); ft.add_child(eu)
 		var lg := UI.selo(Dados.pista(pi).nome, UI.LIMA, 22); lg.set_anchors_preset(PRESET_BOTTOM_RIGHT); lg.grow_horizontal = GROW_DIRECTION_BEGIN; lg.grow_vertical = GROW_DIRECTION_BEGIN; lg.offset_right = -14; lg.offset_bottom = -14; ft.add_child(lg)
 		var g := UI.hb(8); v.add_child(g)
 		for q in [["Corridas", j.n], ["Vitórias", j.v], ["Pódios", j.p], ["Passou", j.u], ["Moedas", j.moedas]]:

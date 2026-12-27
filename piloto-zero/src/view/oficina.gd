@@ -4,7 +4,7 @@ extends Node3D
 var cam: Camera3D
 var carro: Carro3D
 var base: Node3D
-var ang := 2.45
+var ang := 2.85
 var _toque := false
 var _vel := 0.25
 const ANCORA := {"motor": Vector3(0, 1.05, .7), "asa_t": Vector3(.55, 1.05, 2.05), "asa_d": Vector3(-.8, .25, -2.5), "pneus": Vector3(-.9, .55, -1.62), "carro": Vector3(.72, .6, .1)}
@@ -135,13 +135,15 @@ func _salao(g: Malha, lu: Malha) -> void: # colunas, estandartes e a parede de t
 
 func _process(dt: float) -> void:
 	if not _toque:
-		_vel = lerpf(_vel, .18, dt * 1.5)
-		ang += _vel * dt
+		_vel = lerpf(_vel, 0.0, dt * 1.5); ang += _vel * dt; _quieto += dt
+		if _quieto > 3.0: _bal += dt; ang = lerp_angle(ang, PI + sin(_bal * .5 - .9) * .36, 1.0 - exp(-1.3 * dt))   # balança de frente, sem sumir atrás das fichas
+	else: _quieto = 0.0
 	var q := ""if _foco == "" else _foco
 	if q != "": var a: Vector3 = ANCORA[q]; ang = lerp_angle(ang, atan2(-a.x, a.z) + .55 + sin(Time.get_ticks_msec() * .0007) * .25, minf(1.0, dt * 4.0)); _vel = 0.0
 	_zoom = move_toward(_zoom, 1.0 if q != "" else 0.0, dt * 2.2); var z := smoothstep(0.0, 1.0, _zoom); cam.position = Vector3(0, 4.2, 10.6).lerp(Vector3(0, 3.05, 7.6), z)
 	base.rotation.y = ang
 
+var _quieto := 9.0; var _bal := 0.0
 var _foco := ""; var _zoom := 0.0
 ## Mostra a peça no carro sem equipar; vazio volta ao normal.
 func provar(p := {}) -> void: _foco = p.get("slot", ""); carro.do_jogador(p)

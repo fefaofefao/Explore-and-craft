@@ -21,7 +21,7 @@ func _ready() -> void:
 	c = nova("neon"); c.fusoes_feitas = 2; ok("neon", termina(c, 8).selos == [2]); c = nova("neve"); c.largada_boa = true; ok("neve", termina(c, 3).selos == [0, 2]); c = nova("selva"); c.choveu = true; ok("selva", termina(c, 3).selos == [0, 2])
 	ok("total de selos", Jogo.selos_total() == 1 + 3 + 1 + 1 + 2 + 2)
 	ok("nome de rival recusado", Jogo.batizar("bigode") != "" and Jogo.d.nome == "Piloto Zero"); ok("nome curto recusado", Jogo.batizar(" a ") != ""); ok("nome aceito", Jogo.batizar("  Ana Turbo ") == "" and Jogo.d.nome == "Ana Turbo")
-	Jogo.d.conq = {"box": 1}; ok("título só de medalha ganha", Jogo.titulos() == ["box"])
+	Jogo.d.conq = {"box": 1}; ok("título só de medalha ganha", Jogo.titulos().filter(func(k): return ":" in k) == ["box:1"])
 	# presente do parceiro, dos dois jeitos
 	for sim in [true, false]:
 		c = nova("baia"); c.largar(.5); c.usa_radio = true; for i in 60 * 14: c.passo(1 / 60.0); if not c.oferta.is_empty(): c.escolher(0)
@@ -68,8 +68,25 @@ func _ready() -> void:
 	Jogo.dia_teste = "2026-12-28"; Jogo.virar_semana(); ok("segunda sai o jornal", Jogo.d.jornal.n == 3 and Jogo.d.semana.n == 0 and Desafios.Jornal.manchete(Jogo.d.jornal, na).size() == 2)
 	var js = JSON.parse_string(JSON.stringify(Jogo.d.jornal)); ok("jornal lido do arquivo", Desafios.Jornal.manchete(js, na) == Desafios.Jornal.manchete(Jogo.d.jornal, na) and Desafios.Jornal.rivais(js) == Desafios.Jornal.rivais(Jogo.d.jornal))
 	var gj: int = Jogo.d.gemas; Jogo.ler_jornal(); Jogo.ler_jornal(); ok("edição vai para a coleção", Jogo.d.gazetas.size() == 1); ok("jornal paga uma vez", Jogo.d.gemas == gj + Jogo.JORNAL_GEMAS); termina(nova("baia"), 1); Jogo.dia_teste = "2027-01-04"; Jogo.virar_semana(); ok("menos de 3 corridas: sem jornal", Jogo.d.jornal.is_empty()); Jogo.dia_teste = ""
+	# fundir tudo: cascata, teto da liga, depósito de fora, estilos e desfazer
+	Jogo.d.liga = 0; Jogo.d.inv = []; Jogo.d.dep = []; Jogo.d.equip = {"motor": Jogo.nova_peca(2, "motor"), "pneus": Jogo.nova_peca(4, "pneus")}; Jogo.d.fusao_modo = "equil"
+	for i in 8: Jogo.d.inv.append(Jogo.nova_peca(1, "asa_t"))
+	for i in 3: Jogo.d.inv.append(Jogo.nova_peca(2, "motor"))
+	Jogo.d.inv.append(Jogo.nova_peca(4, "pneus")); for i in 2: Jogo.d.dep.append(Jogo.nova_peca(1, "carro"))
+	var re: Dictionary = Jogo.d.duplicate(true); var ft := Jogo.fundir_tudo("forca")
+	ok("8 de grau 1 viram 1 de grau 4", Jogo.d.inv.filter(func(p): return p.slot == "asa_t").map(func(p): return p.g) == [4]); ok("4 motores viram 1 no carro", Jogo.d.equip.motor.g == 4 and Jogo.d.inv.filter(func(p): return p.slot == "motor").is_empty())
+	ok("teto e depósito respeitados", Jogo.d.equip.pneus.g == 4 and Jogo.d.inv.filter(func(p): return p.slot == "pneus").size() == 1 and Jogo.d.dep.size() == 2); ok("conta certa", ft.usadas == 12 and ft.novas.size() == 2 and ft.depois > ft.antes and not Jogo.pode_fundir())
+	var v1: int = Jogo.d.equip.motor.v; Jogo.desfazer(re); ok("desfazer volta tudo", Jogo.d == re and Jogo.pode_fundir()); Jogo.fundir_tudo("forca"); ok("refazer dá o mesmo", Jogo.d.equip.motor.v == v1); Jogo.desfazer(re)
+	Jogo.d.equip.asa_d = Jogo.nova_peca(3, "asa_d"); Jogo.d.equip.asa_d.tal = "sorte"; Jogo.d.equip.asa_d.v = 40; var ou := Jogo.nova_peca(3, "asa_d"); ou.tal = ""; ou.v = 3; Jogo.d.inv.append(ou); Jogo.fundir_tudo("equil"); ok("equilibrado guarda o talento", Jogo.d.equip.asa_d.tal == "sorte" and Jogo.d.equip.asa_d.v > 40)
+	# perfil: rosto livre, níveis de título e nomes sem repetição
+	Jogo.d.conq = {"vitorias": 3, "box": 1}; Jogo.d.duelos = {}; Jogo.d.pistas = {}; Jogo.d.liga = 11; ok("3 medalhas, 3 títulos, mais raro primeiro", Jogo.titulos()[0] == "vitorias:3" and Jogo.titulos().size() == 6)
+	var nms := []; for k in Dados.TITULOS: nms.append_array(Dados.TITULOS[k])
+	for k in Dados.TITULOS_EXTRA: nms.append(Dados.TITULOS_EXTRA[k][0])
+	var unicos := {}; for k in nms: unicos[k] = 1
+	ok("%d títulos, nenhum repetido" % nms.size(), unicos.size() == nms.size() and nms.size() == Jogo.titulos_total())
+	Jogo.d.piloto = "zero"; Jogo.d.rosto = "kira"; ok("rosto escolhido não troca o titular", Jogo.rosto() == "kira" and Jogo.d.piloto == "zero"); Jogo.d.rosto = "xx"; ok("rosto inválido volta ao titular", Jogo.rosto() == "zero"); Jogo.d.rosto = ""
 	# ida e volta pelo arquivo (números viram decimais no JSON)
-	Jogo.d.titulo = "box"; Jogo.d.pistas = {"baia": 7}; var j = JSON.parse_string(JSON.stringify(Jogo.d)); Jogo.d = Jogo.novo(); for k in j: Jogo.d[k] = Jogo._tipo(Jogo.d.get(k), j[k])
+	Jogo.d.titulo = "box:1"; Jogo.d.pistas = {"baia": 7}; var j = JSON.parse_string(JSON.stringify(Jogo.d)); Jogo.d = Jogo.novo(); for k in j: Jogo.d[k] = Jogo._tipo(Jogo.d.get(k), j[k])
 	for k in Jogo.d.pistas: Jogo.d.pistas[k] = int(Jogo.d.pistas[k])
-	ok("selos sobrevivem ao salvar", Jogo.dados_piloto().dominadas == ["baia"] and Jogo.titulo_nome() == "Relojoeiro")
+	ok("selos sobrevivem ao salvar", Jogo.dados_piloto().dominadas == ["baia"] and Jogo.titulo_nome() == "Dois Segundos")
 	print("TUDO CERTO" if ruins == 0 else "%d RUINS" % ruins); get_tree().quit()

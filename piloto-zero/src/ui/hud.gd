@@ -80,7 +80,7 @@ func _esquerda() -> void:
 		linhas.append({"p": li, "cor": cr, "n": a, "nome": b, "gap": c, "ft": ft})
 
 func _direita() -> void:
-	dir = UI.vb(8); dir.set_anchors_preset(PRESET_TOP_RIGHT); dir.offset_left = -290; dir.offset_right = -20; dir.offset_top = topo + 10; add_child(dir)
+	dir = UI.vb(8); dir.set_anchors_preset(PRESET_TOP_RIGHT); dir.offset_left = -290; dir.offset_right = -20; dir.grow_horizontal = GROW_DIRECTION_BEGIN; dir.offset_top = topo + 10; add_child(dir)
 	mapa = Desenhos.Mapa.new(sim.pista, 6.0); mapa.custom_minimum_size = Vector2(230, 170); mapa.size_flags_horizontal = SIZE_SHRINK_END; dir.add_child(mapa)
 	var l := UI.sombra(UI.rot(sim.pista.info.nome, 27, UI.TXT, UI.F_FOR, 2), 9); dir.add_child(l)
 	l_aposta = UI.sombra(UI.rot("", 26, UI.OURO, UI.F_FOR, 2)); l_aposta.visible = false; dir.add_child(l_aposta)
@@ -252,7 +252,7 @@ func _pintar(dt: float) -> void:
 		for i in 8:
 			var c := sim.ordem[i]; var li: Dictionary = linhas[i]
 			li.cor.color = c.cor; li.nome.text = c.nome
-			if li.get("q", "") != c.nome: li.q = c.nome; li.ft.texture = load("res://assets/retratos/%s.png" % (Jogo.d.piloto if c.jogador else Dados.rival(c.nome).foto))
+			if li.get("q", "") != c.nome: li.q = c.nome; li.ft.texture = load("res://assets/retratos/%s.png" % (Jogo.rosto() if c.jogador else Dados.rival(c.nome).foto))
 			li.gap.text = "LÍDER" if i == 0 else ("BOX" if c.box_fase > 0 else "+" + UI.dec(sim.diferenca(c)))
 			var est: StyleBox
 			if c.jogador: est = UI.est(UI.LIMA, UI.LIMA, 8, Color(0, 0, 0, 0), 0)
@@ -614,7 +614,7 @@ func _podio() -> void:
 		var g := Control.new(); g.position = Vector2(x, alt); g.size = Vector2(228, h); g.mouse_filter = MOUSE_FILTER_IGNORE; _pod.add_child(g)
 		var b := UI.painel(UI.papel(cor, 18, 8), 8, 14); b.set_anchors_preset(PRESET_FULL_RECT); b.offset_bottom = 40; b.mouse_filter = MOUSE_FILTER_IGNORE; g.add_child(b); var vb := UI.vb(-6); b.add_child(vb)
 		vb.add_child(UI.sombra(UI.rot("%dº" % c.colocacao, 104 if k == 0 else 84, UI.TXT, UI.F_GRA, 1), 24)); var n := UI.rot(c.nome, 27, UI.INK, UI.F_FOR, 1); n.clip_text = true; vb.add_child(n)
-		var f := UI.quadro(Jogo.d.piloto if c.jogador else Dados.rival(c.nome).foto, UI.LIMA if c.jogador else c.cor, 176 if k == 0 else 152, 26); var lf := 176.0 if k == 0 else 152.0; f.position = Vector2(114 - lf * .5, -lf + 6); g.add_child(f)
+		var f := UI.quadro(Jogo.rosto() if c.jogador else Dados.rival(c.nome).foto, UI.LIMA if c.jogador else c.cor, 176 if k == 0 else 152, 26); var lf := 176.0 if k == 0 else 152.0; f.position = Vector2(114 - lf * .5, -lf + 6); g.add_child(f)
 		if k == 0: var t := UI.icone("trofeu", 84, UI.OURO); t.position = Vector2(72, -lf - 82); g.add_child(t)
 		var tw := g.create_tween(); tw.tween_interval([.75, .4, .1][k]); tw.tween_callback(func(): Som.toca("peca", -6, [1.3, 1.12, 1.0][k])); tw.tween_property(g, "position:y", alt - h, .38).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		if c.jogador: tw.tween_callback(func(): UI.pop(f, 0.0, 1.35); v.confete())
@@ -636,7 +636,7 @@ func _resultado() -> void:
 	var p := UI.painel(null, 22, 16); p.set_anchors_preset(PRESET_BOTTOM_WIDE); p.offset_left = 16; p.offset_right = -24; p.offset_bottom = -26; p.grow_vertical = GROW_DIRECTION_BEGIN; _res.add_child(p)
 	var vb := UI.vb(10); p.add_child(vb)
 	var cab := UI.hb(16); vb.add_child(cab)
-	cab.add_child(UI.quadro(Jogo.d.piloto, UI.LIMA if r.pos <= 3 else UI.PAPEL2, 118, 20))
+	cab.add_child(UI.quadro(Jogo.rosto(), UI.LIMA if r.pos <= 3 else UI.PAPEL2, 118, 20))
 	cab.add_child(UI.sombra(UI.rot("%dº" % r.pos, 92, UI.OURO if r.pos <= 3 else UI.TXT, UI.F_GRA), 24))
 	var ct := UI.vb(-2); ct.size_flags_horizontal = SIZE_EXPAND_FILL; ct.size_flags_vertical = SIZE_SHRINK_CENTER; cab.add_child(ct)
 	ct.add_child(UI.rot(sim.pista.info.nome, 28, UI.INK, UI.F_FOR)); ct.add_child(UI.rot("Melhor volta " + UI.tempo(maxf(0, r.volta)).replace(".", ","), 23, UI.INK2, UI.F_FOR))
@@ -654,7 +654,7 @@ func _resultado() -> void:
 		var c: Corrida.Carro = sim.ordem[k / 2 + (4 if k % 2 else 0)]; var ruim: bool = c.nome in [r.nem_nome, r.chefe] and not c.jogador
 		var fc := UI.LIMA if c.jogador else (Color("ffb3ae") if ruim else UI.PAPEL2)
 		var q := UI.painel(UI.est(fc, fc, 9, Color(0, 0, 0, 0), 0), 6, 2); q.size_flags_horizontal = SIZE_EXPAND_FILL; g.add_child(q); var h := UI.hb(8); q.add_child(h)
-		h.add_child(UI.rot(str(c.colocacao), 24, UI.INK, UI.F_NUM)); h.add_child(UI.quadro(Jogo.d.piloto if c.jogador else Dados.rival(c.nome).foto, c.cor, 34, 7)); var ln := UI.rot(c.nome, 22, UI.INK, UI.F_FOR); ln.size_flags_horizontal = SIZE_EXPAND_FILL; ln.clip_text = true; h.add_child(ln)
+		h.add_child(UI.rot(str(c.colocacao), 24, UI.INK, UI.F_NUM)); h.add_child(UI.quadro(Jogo.rosto() if c.jogador else Dados.rival(c.nome).foto, c.cor, 34, 7)); var ln := UI.rot(c.nome, 22, UI.INK, UI.F_FOR); ln.size_flags_horizontal = SIZE_EXPAND_FILL; ln.clip_text = true; h.add_child(ln)
 		h.add_child(UI.rot(UI.tempo(c.fim).replace(".", ",") if k == 0 else "+" + UI.dec(sim.diferenca(c)), 21, UI.INK2 if not c.jogador else UI.INK, UI.F_NUM))
 	if not r.copa.is_empty():
 		var c0: Dictionary = Jogo.d.copa; var tx := "%s  +%d  ·  %d pontos" % [Jogo.copa_info().nome, r.copa.p, c0.p]
