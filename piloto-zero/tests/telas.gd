@@ -273,3 +273,18 @@ func barra() -> void:
 	for q in ["inicio", "loja", "garagem", "pilotos", "carreira", "desafios"]: m.mostrar(q); await esp(1.0); await foto("b_" + q)
 func travou() -> void:
 	m.popup(Telas.Travou.new(m, "1.10.3 · Android 15 · Modelo\nAdreno (TM) 830 · tela 1440x3200 · nível 3 · baia · 2x false · auto true\nCongelou na etapa: simulação, aos 41 s\n" + "\n".join(range(14).map(func(i): return "%3d s · 58 q/s · uso 612 · livre 3900 · vídeo 140 · nós 560 · nível 3" % (i * 3))))); await esp(.6); await foto("travou")
+
+## Pausa, volta de ligação, prêmio garantido no pódio e o botão Voltar.
+func pausa() -> void:
+	m.popup(Telas.Perfil.new(m)); await esp(.5); m.janelas.get_child(-1)._le.text = "Teste Um"; m.notification(NOTIFICATION_WM_GO_BACK_REQUEST); await esp(.6); print("nome pelo Voltar: ", Jogo.d.nome == "Teste Um", " janelas ", m.janelas.get_child_count())
+	m.forcar_pista = "baia"; m.preparar(); await esp(3.4); m.janelas.get_child(0)._ir(); await esp(3.0); var h: Hud = m.tela
+	while h._estado != "corrida": await get_tree().process_frame
+	await esp(1.0); await foto("sem_pausa"); m.propagate_notification(NOTIFICATION_APPLICATION_PAUSED); m.propagate_notification(NOTIFICATION_APPLICATION_RESUMED)
+	await get_tree().process_frame; var t := h.sim.tempo; await foto("pausa"); print("janela de pausa: ", h._pausa != null and h._pausa.is_inside_tree()); for i in 60: await get_tree().process_frame
+	print("parou: ", h.sim.tempo == t and get_tree().paused); h._continuar(); await esp(.5); print("seguiu: ", h.sim.tempo > t)
+	var n: int = Jogo.d.corridas; Jogo.d.auto = true; h.sim.auto = true; h.sim.eu.s = h.sim.pista.L * h.sim.voltas - 60.0; for c in h.sim.carros: if not c.jogador: c.s = h.sim.eu.s - 40.0 - c.id * 8.0
+	while h._estado != "fim": await get_tree().process_frame
+	await esp(.3); m.propagate_notification(NOTIFICATION_APPLICATION_PAUSED); print("prêmio na hora: ", Jogo.d.corridas == n + 1, " pausada ", get_tree().paused); m.propagate_notification(NOTIFICATION_APPLICATION_RESUMED)
+	var g := 0
+	while h._res == null and g < 3000: g += 1; await get_tree().process_frame
+	await esp(1.5); await foto("depois"); print("uma vez só: ", Jogo.d.corridas == n + 1, " pos ", h.sim.eu.colocacao)

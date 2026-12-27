@@ -3,6 +3,7 @@ extends Control
 ## Interface da corrida: classificação, mapa, cartas, rádio, box, rebobinar, resultado.
 
 signal sair(destino: String)
+signal pausou(on: bool)
 var v: Corrida3D
 var sim: Corrida
 var topo := 0.0
@@ -56,7 +57,35 @@ func montar(vista: Corrida3D, margem: float) -> void:
 	aviso_box = UI.vb(8); aviso_box.set_anchors_preset(PRESET_TOP_WIDE); aviso_box.offset_top = topo + 584; aviso_box.alignment = BoxContainer.ALIGNMENT_BEGIN; add_child(aviso_box)
 	camada = Control.new(); camada.set_anchors_preset(PRESET_FULL_RECT); camada.mouse_filter = MOUSE_FILTER_IGNORE; add_child(camada)
 	v.terminou_filme.connect(_filme_fim)
+	b_pausa = UI.botao("", "escuro", pausar, "", 24, 58); b_pausa.custom_minimum_size.x = 60; b_pausa.position = Vector2(372, topo + 14); add_child(b_pausa); move_child(b_pausa, camada.get_index())
+	for i in 2:
+		var x := ColorRect.new(); x.color = UI.TINTA; x.mouse_filter = MOUSE_FILTER_IGNORE; x.position = Vector2(18 + i * 15, 15); x.size = Vector2(9, 26); b_pausa.add_child(x)
 	_contagem()
+
+# ---------- pausa ----------
+var b_pausa: Button; var _pausa: Control
+func pausar() -> void:
+	if _pausa or _res or _pod or _estado in ["fim", "replay"]: return
+	_pausa = Control.new(); _pausa.process_mode = Node.PROCESS_MODE_ALWAYS; _pausa.set_anchors_preset(PRESET_FULL_RECT); _pausa.mouse_filter = MOUSE_FILTER_STOP; add_child(_pausa)
+	var f := ColorRect.new(); f.color = Color(.10, .06, .18, .82); f.set_anchors_preset(PRESET_FULL_RECT); f.mouse_filter = MOUSE_FILTER_IGNORE; _pausa.add_child(f)
+	var p := UI.painel(null, 26, 24); p.set_anchors_preset(PRESET_HCENTER_WIDE); p.anchor_top = .5; p.anchor_bottom = .5; p.offset_left = 70; p.offset_right = -70; p.grow_vertical = GROW_DIRECTION_BOTH; _pausa.add_child(p)
+	var vb := UI.vb(16); p.add_child(vb); vb.add_child(UI.rot("PAUSA", 60, UI.INK, UI.F_GRA, 1))
+	vb.add_child(UI.rot("%s  ·  %dº  ·  volta %d de %d" % [sim.pista.info.nome, sim.eu.colocacao, clampi(int(maxf(sim.eu.s, 0) / sim.pista.L) + 1, 1, sim.voltas), sim.voltas], 25, UI.INK2, UI.F_FOR, 1))
+	vb.add_child(UI.botao("Continuar", "lima", _continuar, "", 40, 116))
+	get_tree().paused = true; pausou.emit(true)
+func _continuar() -> void:
+	if _pausa == null: return
+	_pausa.queue_free(); _pausa = null; get_tree().paused = false; pausou.emit(false)
+## Ligação ou troca de app: a corrida espera. Se ela já acabou, o prêmio entra agora (o Android pode fechar o jogo).
+func _notification(q: int) -> void:
+	if q != NOTIFICATION_APPLICATION_PAUSED or sim == null or not is_inside_tree(): return
+	if sim.eu.fim >= 0.0: _fecha_conta()
+	else: pausar.call_deferred()   # durante o aviso do sistema a árvore está travada: a janela não entraria
+
+var _conta := {}
+func _fecha_conta() -> Dictionary:
+	if _conta.is_empty(): sim.encerrar(); Jogo.d.tutorial = true; _conta = Jogo.concluir_corrida(sim)
+	return _conta
 
 func _esquerda() -> void:
 	esq = UI.vb(10); esq.position = Vector2(20, topo + 8); add_child(esq)
@@ -290,7 +319,7 @@ func _pintar(dt: float) -> void:
 	var m: ShaderMaterial = tela_fx.material
 	m.set_shader_parameter("vel", (1.0 if eu.boost_t > 0.0 else 0.0) if not v.pausado and _estado == "corrida" else 0.0)
 	m.set_shader_parameter("tinta", Color(_tinta, _vinheta * 0.6) if _vinheta > 0 else (Color("e02040", 0.0) if eu.modo != 2 or _estado != "corrida" else Color("ff5a20", 0.16)))
-	l_vel.text = str(int(eu.v * 3.6))
+	l_vel.text = str(int(eu.v * 3.6)); b_pausa.visible = _estado in ["contagem", "corrida"] and esq.visible
 	b_bat.v = eu.bateria; b_pneu.v = eu.pneu
 	b_pneu.cor = UI.VERDE if eu.pneu > 0.5 else (UI.OURO if eu.pneu > 0.25 else UI.CORAL)
 	l_pneu.text = "%d%%" % int(eu.pneu * 100)
@@ -676,7 +705,7 @@ func _linha(txt: String, val: int, icon := "moeda") -> HBoxContainer:
 ## Pódio: os degraus sobem do 3º para o 1º. Passa sozinho ou com um toque.
 var _pod: Control
 func _podio() -> void:
-	sim.encerrar()
+	_fecha_conta()
 	_pod = Control.new(); _pod.set_anchors_preset(PRESET_FULL_RECT); _pod.mouse_filter = MOUSE_FILTER_STOP; add_child(_pod); esq.visible = false; dir.visible = false
 	_pod.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed: _sai_podio())
 	var alt := size.y; Som.toca("podio", -3)
@@ -699,9 +728,7 @@ func _sai_podio() -> void:
 	_pod.visible = false; _resultado()
 
 func _resultado() -> void:
-	sim.encerrar()
-	var r := Jogo.concluir_corrida(sim)
-	Jogo.d.tutorial = true
+	var r := _fecha_conta()
 	esq.visible = false; dir.visible = false
 	_res = Control.new(); _res.set_anchors_preset(PRESET_FULL_RECT); add_child(_res)
 	var p := UI.painel(null, 22, 16); p.set_anchors_preset(PRESET_BOTTOM_WIDE); p.offset_left = 16; p.offset_right = -24; p.offset_bottom = -26; p.grow_vertical = GROW_DIRECTION_BEGIN; _res.add_child(p)

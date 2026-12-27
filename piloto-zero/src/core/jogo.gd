@@ -2,6 +2,7 @@ extends Node
 ## Estado salvo do jogador e regras da garagem, liga, passe e missões.
 
 signal mudou
+signal nao_salvou   # disco cheio ou arquivo negado
 
 const ARQ := "user://piloto_zero.json"
 var d := {}
@@ -30,9 +31,9 @@ func novo() -> Dictionary:
 
 func carregar() -> void:
 	d = novo()
-	for arq in [ARQ, ARQ + ".bak"]:
+	for arq in [ARQ, ARQ + ".tmp", ARQ + ".bak"]:   # o .tmp só sobra inteiro se o jogo caiu entre as duas trocas de nome
 		if FileAccess.file_exists(arq):
-			var j = JSON.parse_string(FileAccess.get_file_as_string(arq))
+			var j = _ler(arq)
 			if j is Dictionary and j.has("moedas"):
 				for k in j:
 					if d.has(k): d[k] = _tipo(d[k], j[k])
@@ -76,14 +77,19 @@ func _tipo(modelo, v):
 	if modelo is int and v is float: return int(v)
 	return v
 
+static func _ler(arq: String):
+	var j := JSON.new(); return j.data if j.parse(FileAccess.get_file_as_string(arq)) == OK else null
+
 func salvar() -> void:
 	if sem_salvar: return
 	d.ultimo = Time.get_unix_time_from_system()
 	# grava em arquivo novo e troca: uma queda no meio não perde o progresso
 	var f := FileAccess.open(ARQ + ".tmp", FileAccess.WRITE)
-	if f == null: return
-	f.store_string(JSON.stringify(d))
-	f.close()
+	if f == null: nao_salvou.emit(); return
+	# só troca o arquivo bom depois de conferir que o novo está inteiro: com o disco cheio ele sai cortado
+	var tx := JSON.stringify(d); var foi := f.store_string(tx); f.flush(); foi = foi and f.get_error() == OK; f.close()
+	if not foi or FileAccess.get_file_as_string(ARQ + ".tmp") != tx:
+		DirAccess.remove_absolute(ARQ + ".tmp"); nao_salvou.emit(); return
 	if FileAccess.file_exists(ARQ):
 		DirAccess.rename_absolute(ARQ, ARQ + ".bak")
 	DirAccess.rename_absolute(ARQ + ".tmp", ARQ)
@@ -109,6 +115,7 @@ func renda_min() -> float:
 func cofre_max() -> int:
 	return int(renda_min() * 60 * 8)
 func cofre() -> int:
+	if float(d.cofre_t) > Time.get_unix_time_from_system() + 60.0: d.cofre_t = Time.get_unix_time_from_system()   # o relógio do celular voltou
 	var min_pass: float = maxf(0.0, Time.get_unix_time_from_system() - float(d.cofre_t)) / 60.0
 	return mini(cofre_max(), int(min_pass * renda_min()))
 func coletar_cofre() -> int:
@@ -707,6 +714,7 @@ func seq_viva() -> int:
 	return maxi(0, d.seq.n - 2 * maxi(0, _dias() - d.seq.k - 1)) if d.seq.n > 0 else 0
 ## Conta o dia na primeira corrida dele. Devolve os dias seguidos, ou 0 se hoje já tinha contado.
 func _dia_seguido() -> int:
+	if d.seq.k > _dias() + 1: d.seq.k = _dias() - 1   # o relógio esteve adiantado: não deixa a sequência presa no futuro
 	if d.seq.k >= _dias(): return 0
 	d.seq.n = seq_viva() + 1; d.seq.k = _dias(); d.seq.max = maxi(d.seq.max, d.seq.n)
 	return d.seq.n

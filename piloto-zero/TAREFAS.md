@@ -42,6 +42,13 @@ Fora do ciclo (só com decisão do dono do jogo): publicação na Play Store, an
 - Recorde da pista aparece antes da corrida, a diferença para ele é mostrada ao vivo e cada volta é comparada. Volta desfeita pelo Rebobinar não conta mais como recorde.
 - Vinhetas próprias para duelo, pódio e jornal (`tools/gera_audio.py vinhetas`).
 
+## Feito na 1.10.4 (ronda de bugs)
+- Armazenamento cheio apagava o progresso ao salvar duas vezes: agora o arquivo novo é conferido antes de trocar, e o jogo avisa (`tools/disco.sh`).
+- Pausa na corrida: botão, Voltar do Android e automática ao sair do app (roteiro `pausa` em `telas.tscn`).
+- Prêmio entra assim que a corrida acaba, se o app for para segundo plano, ou no começo do pódio.
+- Voltar fecha janelas pelo mesmo caminho do X (perfil perdia o nome digitado).
+- Relógio do celular que volta no tempo não prende mais o cofre nem a sequência de dias.
+
 ## Feito na 1.10.3 (o jogador relatou: "lag e travou no meio da partida", na 1.10.2)
 - Causa NÃO confirmada: 30 corridas simuladas sem crescimento de memória, nós ou tempo por quadro. Só um relatório do aparelho diz.
 - Caixa-preta (`src/core/diario.gd`): se a corrida cair ou congelar, a abertura seguinte mostra o relatório com "Copiar". Teste `diario.tscn`.
@@ -83,3 +90,7 @@ Fora do ciclo (só com decisão do dono do jogo): publicação na Play Store, an
 ## Próximas (em ordem)
 1. Conferir em um celular comum (Android de entrada, 64 bits): quadros por segundo em Ajustes e temperatura depois de 10 minutos.
 2. Ouvir do jogador: frequência do safety car, força das cartas novas, volumes escolhidos e tamanho dos textos.
+3. Se o jogador mandar um relatório de travamento, ler antes de qualquer outra coisa.
+
+## Ideias à espera da escolha do jogador
+Sair da corrida contando como último lugar; retomar corrida interrompida; faixas decoradas em tablet e celular 16:9; cópia do progresso para trocar de celular; metas longas depois do Mestre; clima e trechos que mudam a pista; treino guiado das primeiras corridas; textos maiores e modo para daltônicos.

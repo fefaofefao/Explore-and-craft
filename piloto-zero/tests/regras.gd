@@ -105,4 +105,7 @@ func _ready() -> void:
 	Jogo.d.titulo = "box:1"; Jogo.d.pistas = {"baia": 7}; var j = JSON.parse_string(JSON.stringify(Jogo.d)); Jogo.d = Jogo.novo(); for k in j: Jogo.d[k] = Jogo._tipo(Jogo.d.get(k), j[k])
 	for k in Jogo.d.pistas: Jogo.d.pistas[k] = int(Jogo.d.pistas[k])
 	ok("selos sobrevivem ao salvar", Jogo.dados_piloto().dominadas == ["baia"] and Jogo.titulo_nome() == "Dois Segundos")
+	# relógio do celular que voltou no tempo
+	Jogo.d.cofre_t = Time.get_unix_time_from_system() + 86400.0 * 30; Jogo.cofre(); ok("cofre não fica preso no futuro", float(Jogo.d.cofre_t) <= Time.get_unix_time_from_system() + 1.0)
+	Jogo.dia_teste = "2027-05-01"; Jogo._dia_seguido(); Jogo.dia_teste = "2027-03-20"; ok("sequência não fica presa no futuro", Jogo._dia_seguido() > 0)
 	print("TUDO CERTO" if ruins == 0 else "%d RUINS" % ruins); get_tree().quit()

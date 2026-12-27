@@ -28,6 +28,7 @@ func _ready() -> void:
 	_toasts = UI.vb(8); _toasts.set_anchors_preset(Control.PRESET_TOP_WIDE); _toasts.offset_top = margem + 160
 	veu = ColorRect.new(); veu.color = UI.TINTA; veu.set_anchors_preset(Control.PRESET_FULL_RECT); veu.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(janelas); ui.add_child(_toasts); ui.add_child(veu)
+	Jogo.nao_salvou.connect(_nao_salvou)
 	await mostrar("inicio")   # a troca de tela fecha as janelas: o relatório só pode abrir depois dela
 	if not Jogo.sem_salvar:
 		var r := Diario.relatorio(); Diario.ligar()
@@ -35,10 +36,15 @@ func _ready() -> void:
 			if Jogo.d.qual_auto and Jogo.d.q_nivel > 0: Jogo.d.q_nivel -= 1; Jogo.d.q_teto = Jogo.d.q_nivel; Jogo.d.q_dia = Jogo.hoje(); Jogo.salvar(); qualidade()
 			popup(Telas.Travou.new(self, r))
 
+var _aviso_t := -60000
+func _nao_salvou() -> void:
+	if Time.get_ticks_msec() - _aviso_t < 60000: return
+	_aviso_t = Time.get_ticks_msec(); toast.call_deferred("Sem espaço no celular: não deu para salvar", UI.CORAL)
+
 func _margens() -> void:
 	var j := get_window().size; var s := DisplayServer.get_display_safe_area()
 	margem = 14.0
-	if OS.has_feature("mobile") and j.x > 0: margem = maxf(14.0, s.position.y * 720.0 / j.x + 6.0)
+	if OS.has_feature("mobile") and j.x > 0: margem = maxf(14.0, s.position.y / minf(j.x / 720.0, j.y / 1600.0) + 6.0)   # tela larga tem faixas ao lado: aí quem manda é a altura
 
 ## Primeira vez neste aparelho: placa de vídeo modesta já começa no nível leve, sem esperar engasgar.
 static func nivel_da_gpu(g: String) -> int:
@@ -244,7 +250,7 @@ func correr(sim: Corrida) -> void:
 	_limpa()
 	var v := Corrida3D.new(); v.set_meta("g", "corrida"); _troca_fundo(v); add_child(v); v.montar(sim)
 	Som.musica("")
-	var h := Hud.new(); tela = h; ui.add_child(h); ui.move_child(h, 0); h.montar(v, margem); h.sair.connect(_sair)
+	var h := Hud.new(); tela = h; ui.add_child(h); ui.move_child(h, 0); h.montar(v, margem); h.sair.connect(_sair); h.pausou.connect(func(on): Diario.pausar(on); _jan_t = 0)
 	nome_tela = "corrida"; _ocupado = false
 	if not Jogo.sem_salvar:
 		var j := get_window().size
@@ -264,10 +270,15 @@ func _ir_para(n: String) -> void:
 
 func _notification(q: int) -> void:
 	if q == NOTIFICATION_APPLICATION_PAUSED: Diario.pausar(true); _jan_t = 0
-	elif q == NOTIFICATION_APPLICATION_RESUMED: Diario.pausar(false); _jan_t = 0
+	elif q == NOTIFICATION_APPLICATION_RESUMED:
+		if not get_tree().paused: Diario.pausar(false)   # em pausa, quem religa é o botão Continuar
+		_jan_t = 0
 	elif q == NOTIFICATION_EXIT_TREE: Diario.desligar()
 	if q == NOTIFICATION_WM_GO_BACK_REQUEST:
-		if janelas and janelas.get_child_count() > 0: janelas.get_child(-1).queue_free()
+		if janelas and janelas.get_child_count() > 0:
+			var j := janelas.get_child(-1)
+			if j.has_method("fechar"): j.fechar()   # o mesmo caminho do X: guarda o nome digitado e respeita a proposta
+			elif not (j is Telas.Preparar and j._g): j.queue_free()
 		elif nome_tela in ["garagem", "loja", "passe", "pilotos", "carreira", "desafios", "sede"]: mostrar("inicio")
 		elif nome_tela == "inicio": Jogo.salvar(); get_tree().quit()
-		elif nome_tela == "corrida": toast("Termine a corrida para sair", UI.TXT2)
+		elif nome_tela == "corrida" and tela is Hud: tela.pausar()
