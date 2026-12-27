@@ -111,6 +111,14 @@ func rival() -> void:
 	for q in [corpo, asa_d, asa_t] + rodas: q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var so := MeshInstance3D.new(); so.mesh = _pecas["sombra"]; so.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; so.scale = Vector3.ONE * .95; so.position.y = .01; caixa.add_child(so)
 
+## Vira o holograma da volta recorde.
+var _holo: ShaderMaterial
+func fantasma() -> void:
+	_holo = ShaderMaterial.new(); _holo.shader = preload("res://assets/shaders/fantasma.gdshader")
+	_leve = true; formato(5, 5); _malhas()
+	for q in [corpo, asa_d, asa_t] + rodas: q.material_override = _holo; q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+func some(f: float) -> void: _holo.set_shader_parameter("forca", f)
+
 ## À noite o carro ganha luz própria para não sumir no asfalto.
 func noite(on: bool) -> void:
 	for q in [mat, mat_roda]: q.set_shader_parameter("reflexo", 1.5 if on else 1.0)

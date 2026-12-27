@@ -35,7 +35,18 @@ func _margens() -> void:
 	margem = 14.0
 	if OS.has_feature("mobile") and j.x > 0: margem = maxf(14.0, s.position.y * 720.0 / j.x + 6.0)
 
+## Primeira vez neste aparelho: placa de vídeo modesta já começa no nível leve, sem esperar engasgar.
+static func nivel_da_gpu(g: String) -> int:
+	var s := g.to_lower(); var r := RegEx.new(); r.compile("(\\d{2,4})"); var x := r.search(s); var n := int(x.get_string(1)) if x else 0
+	if "powervr" in s or "mali-t" in s or "mali-4" in s: return 0 if "mali" in s or "ge8" in s else 1
+	if "adreno" in s: return 0 if n < 612 else (1 if n < 642 else 2)
+	if "mali-g" in s: return 0 if n < 57 else (1 if n in [57, 68, 610, 615] else 2)
+	return 2
 func qualidade() -> void:
+	var gpu := RenderingServer.get_video_adapter_name()
+	if Jogo.d.gpu != gpu and gpu != "":
+		if Jogo.d.qual_auto and (Jogo.d.gpu != "" or Jogo.d.fps == 0): Jogo.d.q_nivel = nivel_da_gpu(gpu); Jogo.d.q_teto = 3
+		Jogo.d.gpu = gpu
 	var q := nivel()
 	get_viewport().scaling_3d_scale = [0.55, 0.68, 0.85, 1.0][q]
 	get_viewport().msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][q]
@@ -131,6 +142,11 @@ func mostrar(n: String) -> void:
 		Jogo.d.visto.append("n170"); Jogo.salvar()
 		popup(Carreira.Dialogo.new([["livia", "LÍVIA", "Tem rival querendo te enfrentar! Em Desafios, na aba Rivais, toque em quem tiver a etiqueta Duelo."],
 			["livia", "LÍVIA", "É sempre na pista de casa do rival. Se perder, nada sai da carreira. Se ganhar a Rixa, a pintura do carro é sua."]]))
+	elif n == "inicio" and Jogo.d.corridas >= 4 and "inicio" in Jogo.d.visto and not "n1100" in Jogo.d.visto and not Jogo.sem_salvar:
+		Jogo.d.visto.append("n1100"); Jogo.salvar()
+		popup(Carreira.Dialogo.new([["livia", "LÍVIA", "Agora pode entrar o safety car! Ninguém passa, o box fica barato e, na relargada, você toca quando ficar verde."],
+			["livia", "LÍVIA", "E a sua volta recorde corre com você, como um carro transparente. Dá para desligar em Ajustes."],
+			["pai", "SEU PAI", "Cada pista tem um desafio por semana. E correr todo dia aumenta sua sequência. Olha em Desafios!"]]))
 	if n == "inicio" and not "inicio" in Jogo.d.visto and not Jogo.sem_salvar: _abertura()
 
 ## Explicação curta na primeira visita de cada tela.

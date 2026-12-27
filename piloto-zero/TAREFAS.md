@@ -42,6 +42,17 @@ Fora do ciclo (só com decisão do dono do jogo): publicação na Play Store, an
 - Recorde da pista aparece antes da corrida, a diferença para ele é mostrada ao vivo e cada volta é comparada. Volta desfeita pelo Rebobinar não conta mais como recorde.
 - Vinhetas próprias para duelo, pódio e jornal (`tools/gera_audio.py vinhetas`).
 
+## Feito na 1.10.0
+- Safety car: entra em cerca de 3 de cada 10 corridas (a partir da 5ª), sem ultrapassar, com box barato e relargada no toque. Teste `safety.tscn`.
+- Carro fantasma: a volta recorde de cada pista corre com o jogador da 2ª volta em diante. O primeiro fantasma nasce na próxima corrida em cada pista (os recordes antigos não guardavam o trajeto).
+- Quatro cartas (Mergulho, Volta final, Chupa-cabra, Remendo) e duas fusões (Vampiro, Grande final), com ícone e som próprios.
+- Narrador em texto na última volta, na troca de líder, no safety car e no replay.
+- Pilotos: "Subir todas as estrelas" e quanto falta para a próxima estrela no resumo do sorteio.
+- Sequência de dias (3, 7, 14, 30 e depois a cada 30) e desafio da semana por pista, com baú.
+- Telas: ícone próprio em cada obra da Sede, abas dos Desafios com ícone, contagem em bolinha vermelha, Ajustes compacto, números II e III dos emblemas legíveis.
+- Leveza: a primeira abertura escolhe o nível de gráficos pela placa de vídeo do aparelho (`Main.nivel_da_gpu`).
+- APK só de 64 bits: de 63 para 39 MB. Para voltar com 32 bits, `architectures/armeabi-v7a=true` em `export_presets.cfg`.
+
 ## Feito na 1.9.1 (pedido do jogador)
 - Sorteio de pilotos: repetido no nível máximo mostra o valor com a moeda e o selo NÍVEL MÁX; figurinha tem ícone e cor próprios; o resumo soma os dois.
 
@@ -54,7 +65,5 @@ Fora do ciclo (só com decisão do dono do jogo): publicação na Play Store, an
 - Teste `tools/cabe.sh`: mede em 4 momentos da carreira se algo passa da largura da tela.
 
 ## Próximas (em ordem)
-1. Conferir no celular: quadros por segundo em Ajustes, volumes que o jogador escolheu e tamanho dos textos.
-2. Tamanho do APK (63 MB): 48 MB são o motor em duas versões, 32 e 64 bits. Tirar a de 32 cortaria uns 25 MB, mas não abre em celulares antigos: decisão do dono do jogo.
-3. Narrador curto no replay e na última volta.
-4. Carro fantasma da volta recorde.
+1. Conferir em um celular comum (Android de entrada, 64 bits): quadros por segundo em Ajustes e temperatura depois de 10 minutos.
+2. Ouvir do jogador: frequência do safety car, força das cartas novas, volumes escolhidos e tamanho dos textos.

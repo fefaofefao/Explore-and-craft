@@ -51,6 +51,7 @@ func montar(vista: Corrida3D, margem: float) -> void:
 		if c.nome == sim.nemesis: h.add_child(UI.icone("nemesis", 24, UI.CORAL))
 		h.add_child(UI.rot(c.nome, 22, UI.INK, UI.F_FOR))
 		et.add_child(p); etiquetas[c.id] = p; p.visible = false
+	_et_f = UI.painel(UI.est(Color("bff4ff"), Color("bff4ff"), 9, UI.TINTA, 3), 10, 2); _et_f.mouse_filter = MOUSE_FILTER_IGNORE; _et_f.add_child(UI.rot("Seu recorde", 20, UI.INK, UI.F_FOR)); et.add_child(_et_f); _et_f.visible = false
 	_esquerda(); _direita(); _baixo()
 	aviso_box = UI.vb(8); aviso_box.set_anchors_preset(PRESET_TOP_WIDE); aviso_box.offset_top = topo + 584; aviso_box.alignment = BoxContainer.ALIGNMENT_BEGIN; add_child(aviso_box)
 	camada = Control.new(); camada.set_anchors_preset(PRESET_FULL_RECT); camada.mouse_filter = MOUSE_FILTER_IGNORE; add_child(camada)
@@ -66,6 +67,7 @@ func _esquerda() -> void:
 	l_volta = UI.sombra(UI.rot("VOLTA 1/3", 32, UI.TXT, UI.F_NUM), 10); vv.add_child(l_volta)
 	l_tempo = UI.sombra(UI.rot("0:00,00", 32, UI.TXT, UI.F_NUM), 10); var ht := UI.hb(10); vv.add_child(ht); ht.add_child(l_tempo); l_tempo.custom_minimum_size.x = 100
 	sim.volta_alvo = Jogo.d.recordes.get(sim.pista.info.id, -1.0); sim.parc_alvo = Jogo.d.parciais.get(sim.pista.info.id, [])
+	var fa: Dictionary = Jogo.d.fantasmas.get(sim.pista.info.id, {}); if not fa.is_empty(): sim.fantasma = fa.q; sim.fantasma_t = fa.t
 	l_dif = UI.sombra(UI.rot(" ", 28, UI.TXT, UI.F_NUM), 10); ht.add_child(l_dif)
 	var e := UI.est(Color(UI.TINTA, .86), Color(UI.TINTA, .86), 16, UI.TINTA, 4)
 	var p := UI.painel(e, 6, 6); p.custom_minimum_size.x = 284; p.size_flags_horizontal = SIZE_SHRINK_BEGIN; esq.add_child(p); p.mouse_filter = MOUSE_FILTER_IGNORE
@@ -151,6 +153,52 @@ func noticia(a: String, ca: Color, icon: String, b: String, cb: Color) -> void:
 	feed.add_child(p)
 	var tw := p.create_tween(); tw.tween_property(p, "modulate:a", 1.0, .15).from(0.0); tw.tween_interval(3.2); tw.tween_property(p, "modulate:a", 0.0, .3); tw.tween_callback(p.queue_free)
 
+## Narrador: legenda amarela de quadrinho, no lugar do balão dos rivais. Uma por vez.
+var _narra_t := 0.0; var _narrou := {}; var _et_f: Control
+static func frase(k: String, nome := "") -> String:
+	var t: String = Dados.NARRA[k].pick_random(); return t % nome if "%s" in t else t
+static func legenda(t: String, tam := 25) -> PanelContainer:
+	var p := UI.painel(UI.papel(UI.OURO, 6, 5), 16, 9); p.mouse_filter = MOUSE_FILTER_IGNORE; var h := UI.hb(10); p.add_child(h); h.add_child(UI.icone("microfone", 34, UI.TINTA))
+	var l := UI.rot(t, tam, UI.INK, UI.F_FOR); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.size_flags_horizontal = SIZE_EXPAND_FILL; l.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(l); return p
+func narra(k: String, nome := "", forte := false) -> void:
+	if not Jogo.d.narrador or (_narra_t > 0.0 and not forte): return
+	_narra_t = 5.0
+	if is_instance_valid(_balao): _balao.queue_free()
+	_balao = legenda(frase(k, nome)); _balao.position = Vector2(18, topo + 474); _balao.size = Vector2(430, 0); camada.add_child(_balao); camada.move_child(_balao, 0)
+	var b := _balao; b.modulate.a = 0.0; var tw := b.create_tween(); tw.tween_property(b, "modulate:a", 1.0, .12); tw.tween_interval(3.0); tw.tween_property(b, "modulate:a", 0.0, .3); tw.tween_callback(b.queue_free)
+	UI.pop.call_deferred(b, 0.0, .85)
+## Momentos que ninguém dispara: chegada apertada ou folgada.
+func _narrador(dt: float) -> void:
+	_narra_t -= dt; var eu := sim.eu
+	if _estado != "corrida" or _narrou.has("reta") or eu.s < sim.voltas * sim.pista.L - 520.0: return
+	_narrou.reta = 1; var i := eu.colocacao - 1
+	if i > 0 and sim.ordem[i - 1].s - eu.s < 30.0: narra("cola", sim.ordem[i - 1].nome, true)
+	elif i == 0 and eu.s - sim.ordem[1].s > 90.0: narra("folga", "", true)
+
+# ---------- safety car ----------
+var _faixa: Control; var _b_rel: Button
+func _seguranca() -> void:
+	var on := sim.safety() and _estado in ["corrida", "cartas"]
+	if on and _faixa == null:
+		_faixa = UI.painel(UI.papel(Color("ff8a1f"), 10, 5), 18, 7); _faixa.mouse_filter = MOUSE_FILTER_IGNORE; _faixa.set_anchors_preset(PRESET_CENTER_TOP); _faixa.grow_horizontal = GROW_DIRECTION_BOTH; _faixa.offset_left = 0; _faixa.offset_right = 0; _faixa.offset_top = topo + 584
+		var h := UI.hb(12); _faixa.add_child(h); h.add_child(UI.icone("sirene", 44, UI.TINTA)); var x := UI.vb(-6); h.add_child(x); x.add_child(UI.rot("SAFETY CAR", 34, UI.INK, UI.F_GRA)); x.add_child(UI.rot("Sem ultrapassar · box mais barato", 21, UI.INK, UI.F_FOR)); camada.add_child(_faixa); camada.move_child(_faixa, 0); UI.pop.call_deferred(_faixa)
+		aviso_box.offset_top = topo + 684
+	elif not on and _faixa: _faixa.queue_free(); _faixa = null; aviso_box.offset_top = topo + 584
+	var passou := sim.tempo - sim.sc_t if sim.sc_fase == 3 else 0.0
+	var quer := _estado in ["corrida", "cartas"] and not sim.auto and sim.eu.box_fase == 0 and not sim._relargou and (sim.sc_fase == 2 or (sim.sc_fase == 3 and passou < 1.3))
+	if quer and _b_rel == null:
+		if camada.has_node("Comp"): camada.get_node("Comp").queue_free()
+		painel.visible = false; _b_rel = UI.botao("ESPERE A VERDE", "coral", _relargada, "", 44, 150); _b_rel.set_anchors_preset(PRESET_BOTTOM_WIDE); _b_rel.offset_left = 40; _b_rel.offset_right = -40; _b_rel.offset_top = -240; _b_rel.offset_bottom = -90; camada.add_child(_b_rel); camada.move_child(_b_rel, 0); UI.pop.call_deferred(_b_rel)
+	elif quer and sim.sc_fase == 3 and not _b_rel.has_meta("v"): _b_rel.set_meta("v", 1); _liga(_b_rel, true, UI.VERDE); UI.texto(_b_rel, "ACELERA!")
+	elif not quer and _b_rel:
+		_b_rel.queue_free(); _b_rel = null; painel.visible = _estado in ["corrida", "cartas"]
+		if sim.sc_fase == 3 and not sim._relargou: sim.relargar(.15)
+func _relargada() -> void:
+	if sim.sc_fase == 2: sim.relargar(0.0); Som.toca("erro"); avisar("Queimou a relargada!", UI.CORAL); return
+	var r := sim.tempo - sim.sc_t; sim.relargar(clampf(1.15 - r * 1.3, .15, 1.0)); Som.toca("nitro", -4); Som.vibra(60)
+	avisar("RELARGADA PERFEITA  %s s" % UI.dec(r, 2) if r < .42 else "Reação %s s" % UI.dec(r, 2), UI.LIMA if r < .42 else UI.TXT)
+	if r < .42: Som.toca("perfeito")
+
 ## Balãozinho de um rival, embaixo da classificação.
 var _balao: Control
 func falar(nome: String, txt: String) -> void:
@@ -218,11 +266,11 @@ func _process(dt: float) -> void:
 				if _auto_t <= 0.0: _pegar(sim.oferta_auto())
 	_eventos()
 	_radio(dt)
-	_boxe(dt)
+	_boxe(dt); _seguranca(); _narrador(dt)
 	var esc := 2.0 if Jogo.d.vel2 else 1.0
 	if not sim.radio.is_empty() and _radio_no: esc = 0.35
 	if _estado == "fim": esc = 0.4 if _t < 1.2 else 1.0
-	if sim.eu.box_fase == 2: esc = 1.0
+	if sim.eu.box_fase == 2 or _b_rel: esc = 1.0
 	v.escala = esc
 	if _estado == "fim":
 		_t += dt
@@ -262,7 +310,7 @@ func _pintar(dt: float) -> void:
 				for k in ["n", "nome", "gap"]: li[k].add_theme_color_override("font_color", UI.TINTA if c.jogador else (UI.TXT if k != "gap" else UI.TXT2))
 			if c.nome == sim.nemesis: li.nome.add_theme_color_override("font_color", UI.CORAL)
 			elif not c.jogador: li.nome.add_theme_color_override("font_color", UI.TXT)
-		_ver_ativas()
+		_ver_ativas(); ativas.modulate.a = .45 if sim.safety() else 1.0
 		b_reb.disabled = not sim.pode_rebobinar() or _estado != "corrida"
 		b_reb.modulate.a = 0.45 if b_reb.disabled else 1.0
 		UI.texto(b_reb, "Rebobinar" + (" ×%d" % sim.rebobinas if sim.rebobinas != 1 else ""))
@@ -278,7 +326,14 @@ func _pintar(dt: float) -> void:
 		for i in range(7, -1, -1):
 			var c := sim.ordem[i]
 			if not c.jogador: mapa.carros.append([v.carros[c.id].position, c.cor, 5.0])
+		mapa.vazados = []
+		if v.fant and v.fant.visible: mapa.vazados.append([v.fant.position, Color("8ff0ff"), 7.0])
+		if sim.safety(): mapa.carros.append([sim.pista.ponto(sim.sc_s, 0.0), Color("ff8a1f"), 7.0])
 		mapa.carros.append([v.carros[eu.id].position, UI.LIMA, 8.0]); mapa.queue_redraw()
+	if _et_f:
+		var gf := sim.fantasma_em().x - eu.s; var wf := v.fant.global_position + Vector3.UP * 1.5 if v.fant else Vector3.ZERO
+		_et_f.visible = v.fant != null and v.fant.visible and _estado == "corrida" and gf > 6.0 and gf < 90.0 and not v.cam.is_position_behind(wf)
+		if _et_f.visible: var ef := clampf(1.1 - gf / 110.0, .5, 1.0); _et_f.scale = Vector2(ef, ef); _et_f.position = v.cam.unproject_position(wf) - Vector2(_et_f.size.x * .5, _et_f.size.y) * ef; _et_f.modulate.a = clampf((90.0 - gf) / 25.0, 0.0, 1.0)
 	# etiquetas sobre os rivais
 	var mostra := _estado in ["corrida", "contagem"] and v.filme.is_empty()
 	var usados: Array[Rect2] = []
@@ -320,6 +375,12 @@ func _ver_ativas() -> void:
 			var eh: Estilo = a.no.get_theme_stylebox("hover"); eh.brilho = e.brilho; eh.a = e.a; eh.b = e.b; a.no.queue_redraw()
 			if pronto: UI._aperta(a.no)
 
+## Só vira narração o que decide: a troca de líder e o que acontece na última volta.
+func _passou(o: Corrida.Carro, eu_passei: bool) -> void:
+	var fim := int(maxf(sim.eu.s, 0.0) / sim.pista.L) >= sim.voltas - 1
+	if eu_passei and sim.eu.colocacao == 1: narra("ponta", o.nome, fim)
+	elif not eu_passei and sim.eu.colocacao == 2: narra("perdeu", o.nome, fim)
+	elif fim: narra("passou" if eu_passei else "levou", o.nome)
 func _nome(c: Corrida.Carro) -> String: return "VOCÊ" if c.jogador else c.nome
 func _cn(c: Corrida.Carro) -> Color: return UI.LIMA if c.jogador else UI.TXT
 
@@ -337,11 +398,12 @@ func _eventos() -> void:
 			"usou":
 				var perto := absf(e.c.s - sim.eu.s) < 90.0
 				if e.c.jogador or perto:
-					var som := {"nitro": "nitro", "foguete": "vento", "emp": "emp", "oleo": "oleo", "escudo": "escudo", "ima": "ima"}
+					var som := {"nitro": "nitro", "foguete": "vento", "emp": "emp", "oleo": "oleo", "escudo": "escudo", "ima": "ima", "ladrao": "carta_ladrao", "remendo": "carta_remendo"}
 					Som.toca(som[e.id], 0.0 if e.c.jogador else -12.0)
 					if e.id == "emp": v.onda(e.c, Color("b15cff"))
 					if e.id == "ima": v.onda(e.c, Color("ff4b5f"), 9)
-					if e.c.jogador: onoma({"nitro": "VRUUUM!", "foguete": "FSSST!", "emp": "ZAP!", "oleo": "SPLOT!", "escudo": "TUM!", "ima": "VUPT!"}[e.id], e.c, {"nitro": UI.CORAL, "emp": UI.ROXO, "escudo": UI.CIANO, "ima": UI.ROSA}.get(e.id, UI.OURO), 46)
+					if e.id == "ladrao": v.onda(e.c, Color("a04bff"), 7)
+					if e.c.jogador: onoma({"nitro": "VRUUUM!", "foguete": "FSSST!", "emp": "ZAP!", "oleo": "SPLOT!", "escudo": "TUM!", "ima": "VUPT!", "ladrao": "CHUPA!", "remendo": "PLAC!"}[e.id], e.c, {"nitro": UI.CORAL, "emp": UI.ROXO, "escudo": UI.CIANO, "ima": UI.ROSA, "ladrao": UI.ROXO, "remendo": UI.VERDE}.get(e.id, UI.OURO), 46)
 				if e.c.jogador:
 					if e.manual: avisar(Dados.CARTAS[e.id].nome + "  +%d%%" % roundi((sim.bonus_toque() - 1.0) * 100), UI.LIMA, "c_" + e.id, 30)
 					if e.id == "nitro": Som.vibra(60); v.tremor = 0.35
@@ -363,13 +425,19 @@ func _eventos() -> void:
 			"bloqueou":
 				v.onda(e.em, UI.CIANO, 5); Som.toca("escudo", 0.0 if e.em.jogador else -14.0, 1.4)
 				if e.em.jogador: avisar("BLOQUEADO!", UI.CIANO, "c_escudo"); onoma("TÓIM!", e.em, UI.CIANO)
-			"passei": Som.toca("vento", -5, 1.2); onoma("ZUM!", e.o, UI.LIMA.darkened(.1), 44); noticia("VOCÊ", UI.LIMA, "seta_cima", e.o.nome, UI.TXT)
+			"passei": Som.toca("vento", -5, 1.2); onoma("ZUM!", e.o, UI.LIMA.darkened(.1), 44); noticia("VOCÊ", UI.LIMA, "seta_cima", e.o.nome, UI.TXT); _passou(e.o, true)
+			"levei": _passou(e.o, false)
+			"safety": Som.toca("safety", -4); Som.vibra(120); _narrou.erase("rel"); avisar("%s rodou!" % e.c.nome, UI.OURO, "sirene", 30); narra("safety", e.c.nome, true)
+			"safety_sai": Som.toca("bip"); avisar("Safety car sai. Prepare-se!", Color("ffb060"), "sirene", 30)
+			"relarga": Som.toca("largada", -3); Som.vibra(40); narra("relarga", "", true); v.mundo.festa(.8)
+			"sem_safety": Som.toca("erro", -8); avisar("Cartas travadas com o safety car", UI.TXT2)
 			"fala": if e.c.box_fase == 0: falar(e.c.nome, e.txt)
 			"faisca": v.faisca(e.a); Som.toca("batida", -10)
 			"poder": Som.toca("vento", -8, 1.5)
 			"volta":
 				if e.n <= sim.voltas: _compara(e.n, e.tempo, e.dif)
 				Som.toca("torcida", -6); v.mundo.festa(1.0)
+				if e.n == sim.voltas: _narra_t = 0.0; get_tree().create_timer(1.2).timeout.connect(func(): if is_instance_valid(self) and _estado in ["corrida", "cartas"]: narra("ultima", "", true))
 			"chuva": avisar("Começou a chover!" if e.on else "A pista está secando", UI.CIANO, "chuva" if e.on else "sol")
 			"sem_bateria": avisar("Bateria esgotada", UI.CORAL, "raio"); _marca_modo()
 			"sem_alvo": avisar("Ninguém ao alcance", UI.TXT2)
@@ -585,6 +653,7 @@ func _replay() -> void:
 	vb.add_child(UI.rot("ÚLTIMA VOLTA" if l.volta == sim.voltas else "VOLTA %d" % l.volta, 28, UI.LIMA, UI.F_FOR))
 	var t := UI.rot("Você passa %s" % l.nome, 50, UI.TXT, UI.F_GRA); t.clip_text = true; vb.add_child(t)
 	vb.add_child(UI.rot("e assume a ponta!" if l.pos == 1 else "e sobe para %dº" % l.pos, 34, UI.OURO, UI.F_GRA)); vb.add_child(UI.rot("Toque para pular", 21, UI.TXT2, UI.F_TXT, 2))
+	if Jogo.d.narrador: var lg := legenda(frase("replay", l.nome), 29); lg.set_anchors_preset(PRESET_BOTTOM_WIDE); lg.offset_left = 26; lg.offset_right = -60; lg.offset_top = -430; lg.offset_bottom = -350; lg.grow_vertical = GROW_DIRECTION_BEGIN; r.add_child(lg); UI.pop.call_deferred(lg, .25, .8)
 	Som.toca("rebobina", -10, 1.4)
 	v.terminou_replay.connect(func(): r.queue_free(); camada.visible = true; tela_fx.visible = true; esq.visible = true; dir.visible = true; _estado = "fim"; _t = 1.8; (v.confete() if sim.eu.colocacao <= 3 else null), CONNECT_ONE_SHOT)
 	v.repetir(l)
@@ -669,6 +738,8 @@ func _resultado() -> void:
 		var id: String = sim.pista.info.id; var gs := 0; for i in r.selos: gs += Dados.SELO_GEMAS[i]
 		var ps := UI.painel(UI.est(Color("b06bff"), Color("b06bff"), 12, UI.TINTA, 3), 12, 4); vb.add_child(ps); var hs := UI.hb(8); ps.add_child(hs); for i in r.selos: hs.add_child(Desafios.Selo.new(i, true, 36))
 		var ls := UI.rot("Pista dominada!" if Jogo.d.pistas[id] == 7 else ("Selo novo: " + Dados.selo_nome(id, r.selos[0]) if r.selos.size() == 1 else "%d selos novos desta pista" % r.selos.size()), 23, UI.TXT, UI.F_FOR); ls.size_flags_horizontal = SIZE_EXPAND_FILL; ls.clip_text = true; hs.add_child(ls); hs.add_child(UI.rot("+%d" % gs, 25, UI.TXT, UI.F_NUM)); hs.add_child(UI.icone("gema", 30))
+	if not r.dsem.is_empty(): vb.add_child(Desafios.semana_pill(r.dsem))
+	if r.dseq > 1: var sq := UI.selo("%d dias seguidos correndo!" % r.dseq, Color("ff8a1f"), 24); sq.size_flags_horizontal = SIZE_SHRINK_CENTER; vb.add_child(sq)
 	# prêmios
 	var vp := UI.vb(0); vb.add_child(vp)
 	vp.add_child(_linha("Prêmio da pista", r.moedas))

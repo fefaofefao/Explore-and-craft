@@ -56,7 +56,7 @@ class Joia:
         me=bpy.data.meshes.new('t'); me.from_pydata(v.tolist(),[],f); bm=bmesh.new(); bm.from_mesh(me); bmesh.ops.recalc_face_normals(bm,faces=bm.faces); bm.to_mesh(me); bm.free(); return s.poe(me,m,c)
     def texto(s,t,x,z,tam,y,m,esp=.05,chan=.014,borda=None):
         for k in((1,0) if borda else (0,)):
-            c=bpy.data.curves.new('t','FONT'); c.body=t; c.font=s.f; c.size=tam; c.align_x='CENTER'; c.extrude=esp*(1 if not k else .7); c.bevel_depth=chan; c.bevel_resolution=3; c.offset=.05*tam if k else 0; o=bpy.data.objects.new('t',c); bpy.context.scene.collection.objects.link(o); c.materials.append(s.mt(borda if k else m)); o.rotation_euler=(math.pi/2,0,0); o.location=(x-.03*tam,y+(.03 if k else 0),z-.265*tam); o.parent=s.r
+            c=bpy.data.curves.new('t','FONT'); c.body=t; c.font=s.f; c.size=tam; c.space_character=1.34 if set(t)=={'I'} and len(t)>1 else 1.; c.align_x='CENTER'; c.extrude=esp*(1 if not k else .7); c.bevel_depth=chan; c.bevel_resolution=3; c.offset=.05*tam if k else 0; o=bpy.data.objects.new('t',c); bpy.context.scene.collection.objects.link(o); c.materials.append(s.mt(borda if k else m)); o.rotation_euler=(math.pi/2,0,0); o.location=(x-.03*tam,y+(.03 if k else 0),z-.265*tam); o.parent=s.r
     def pedra(s,c,r,m,n=8,base='#ffb629'): # lapidação simples em garra
         s.toro((c[0],c[1]+.01,c[2]),r*1.08,r*.24,base); v=[(0,-r*.55,0)]; 
         bm=bmesh.new(); a=[bm.verts.new((math.cos(2*math.pi*i/n)*r*.55,-r*.62,math.sin(2*math.pi*i/n)*r*.55)) for i in range(n)]; b=[bm.verts.new((math.cos(2*math.pi*(i+.5)/n)*r,-r*.12,math.sin(2*math.pi*(i+.5)/n)*r)) for i in range(n)]; bm.faces.new(a)
@@ -114,7 +114,7 @@ def liga(j,i,d):
         for x,z in((-.60,.92),(0,1.02),(.60,.92)): j.esfera((x,-.14,z*.98),.065,B,1)
         for x,c in((-.26,'#17e0c6/pedra'),(0,'#ff2f5a/pedra'),(.26,'#17e0c6/pedra')): j.pedra((x,-.21,.535),.062,c,6)
         tz=-.12; tt=1.15
-    j.texto(q,0,tz,tt*(.86 if q=='III' else 1.05 if q in('V','I','0') else .95),yf-.02,'#fff4dc/esm',.05,.016,'#1a0f2e/borr')
+    j.texto(q,0,tz,tt*(.80 if q=='III' else 1.05 if q in('V','I','0') else .95),yf-.02,'#fff4dc/esm',.05,.016,'#1a0f2e/borr')
     if i<5:
         for k in range(5):
             x=(k-2)*.215; z=-.86-.05*(1-abs(k-2)/2)+.03; j.pedra((x,-.24,z),.082,'#a8ff1f/pedra' if k<=d else '#3a2c55/apagada',8,B)

@@ -26,7 +26,7 @@ func _ready() -> void:
 	var a := OS.get_cmdline_user_args(); var ests := [[0, 0, 1], [2, 19990, 9], [14, 987654, 17], [27, 12345678, 60]]
 	if a.size() > 0: ests = [ests[int(a[0])]]
 	for est in ests:
-		Jogo.d.liga = est[0]; Jogo.d.moedas = est[1]; Jogo.d.gemas = est[1] / 7; Jogo.d.sort_nv = est[2]; Jogo.d.inv = []; Jogo.d.visto = ["inicio", "oficina", "desafios", "sede", "n160", "n170"]; Jogo.d.corridas = est[0] * 40; for k in Dados.CONQUISTAS: Jogo.d.conq[k] = mini(est[0] / 5, 3)
+		Jogo.d.liga = est[0]; Jogo.d.moedas = est[1]; Jogo.d.gemas = est[1] / 7; Jogo.d.sort_nv = est[2]; Jogo.d.inv = []; Jogo.d.visto = ["inicio", "oficina", "desafios", "sede", "n160", "n170", "n1100"]; Jogo.d.seq = {"n": 28, "k": Jogo._dias(), "max": 88, "pego": 5}; Jogo.d.semanal = {"k": -1, "m": {}, "bau": false}; Jogo.d.nemesis = "Zé Relâmpago" if est[0] else ""; Jogo.d.corridas = est[0] * 40; for k in Dados.CONQUISTAS: Jogo.d.conq[k] = mini(est[0] / 5, 3)
 		Jogo.d.titulo = "nemesis:2" if est[0] else ""; Jogo.d.vitorias = est[0] * 15; Jogo.d.nome = "WWWWWWWWWWWWWW" if est[0] else "Piloto Zero"
 		var te := Dados.fusao_teto(est[0])
 		if est[0]: for s in Dados.SLOTS: Jogo.d.equip[s] = Jogo.nova_peca(te, s); for i in 3: Jogo.d.inv.append(Jogo.nova_peca(maxi(1, te - i), s)); Jogo.d.inv.append(Jogo.nova_peca(maxi(1, te - i), s))
@@ -41,4 +41,17 @@ func _ready() -> void:
 				for k in js.size():
 					m.popup(js[k].call()); for i in 40: await get_tree().process_frame
 					await _mede(m, "janela %d liga %d" % [k, est[0]]); for j in m.janelas.get_children(): j.queue_free()
+		for ab in ["copa", "metas", "pistas", "rivais"]:
+			m.aba_desafios = ab; m.mostrar("desafios"); for i in 14: await get_tree().process_frame
+			await _mede(m, "desafios %s liga %d" % [ab, est[0]])
+		m.aba_desafios = "hoje"; Jogo.d.moedas = 99999; var ls := []; var ids := Dados.PILOTOS.keys()
+		for i in 10: Jogo.d.pilotos[ids[i]] = {"e": 1 + i % 5, "c": 18}; ls.append({"id": ids[i], "novo": i == 0, "troco": 100 if i % 5 == 4 else 0})
+		m.mostrar("pilotos"); for i in 14: await get_tree().process_frame
+		await _mede(m, "pilotos com lote liga %d" % est[0]); var cr := Carreira.Contratado.new(ls, m); m.popup(cr); cr._i = 9; cr._prox(); for i in 60: await get_tree().process_frame
+		await _mede(m, "resumo liga %d" % est[0]); cr.queue_free(); Carreira.Pilotos.subir_tudo(m); for i in 60: await get_tree().process_frame
+		await _mede(m, "subiram liga %d" % est[0]); for j in m.janelas.get_children(): j.queue_free()
+		for cp in ["", "noite"]:
+			var pre := Telas.Preparar.new(m, cp); m.popup(pre); if cp == "": pre._pronto()
+			for i in 20: await get_tree().process_frame
+			await _mede(m, "preparar %s liga %d" % [cp, est[0]]); pre.queue_free()
 	print("TUDO CABE" if ruins == 0 else "%d PASSAM" % ruins); get_tree().quit()

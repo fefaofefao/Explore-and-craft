@@ -72,6 +72,7 @@ class Nivel extends Control:
 		draw_line(Vector2(a + w / 1.5, y - 16), Vector2(a + w / 1.5, y + 16), UI.TINTA, 4); draw_circle(Vector2(x, y), 20, UI.TINTA, true, -1, true); draw_circle(Vector2(x, y), 15, UI.LIMA, true, -1, true)
 
 class Mapa extends Control:
+	var vazados := []        # [ponto, cor, raio]: só o contorno (fantasma)
 	var pts := PackedVector2Array()
 	var portoes := PackedVector2Array()
 	var larg := 7.0
@@ -109,6 +110,7 @@ class Mapa extends Control:
 			var q := pt(c[0])
 			draw_circle(q, c[2] + 2.5, UI.TINTA, true, -1, true)
 			draw_circle(q, c[2], c[1], true, -1, true)
+		for c in vazados: draw_arc(pt(c[0]), c[2], 0, TAU, 20, UI.TINTA, 6.0, true); draw_arc(pt(c[0]), c[2], 0, TAU, 20, c[1], 3.0, true)
 
 ## Miniatura da pista: céu, montanhas e traçado.
 class Cartao extends Control:

@@ -20,7 +20,7 @@ func novo() -> Dictionary:
 		"passe_xp": 0, "passe_pego": [],
 		"missoes": [], "nemesis": "", "rixa": {}, "ultimo": 0.0,
 		"som": true, "musica": true, "vibra": true, "replay": true, "ordem": "grau", "fusao_modo": "equil", "vel2": false, "auto": false, "qualidade": 1,
-		"tutorial": false, "composto": "duro", "acerto": "meio", "cofre_t": Time.get_unix_time_from_system(), "recordes": {}, "parciais": {}, "gazetas": [],
+		"tutorial": false, "composto": "duro", "acerto": "meio", "cofre_t": Time.get_unix_time_from_system(), "recordes": {}, "parciais": {}, "seq": {"n": 0, "k": 0, "max": 0, "pego": 0}, "semanal": {"k": -1, "m": {}, "bau": false}, "gpu": "", "fantasmas": {}, "fantasma": true, "narrador": true, "gazetas": [],
 		"pilotos": {"zero": {"e": 1, "c": 0}}, "piloto": "zero", "garantia": 0, "fichas": 1,
 		"equipe": "pai", "contrato": {"r": 0, "ok": 0, "aum": 0}, "proposta": false,
 		"dia": {"k": "", "m": [], "bau": false}, "presente": {"n": 0, "k": ""}, "stats": {}, "conq": {}, "copa": {"k": "", "p": 0, "t": 0}, "copa_fim": {},
@@ -52,6 +52,8 @@ func carregar() -> void:
 	if not d.pilotos.has(d.piloto): d.piloto = "zero"
 	for k in d.rel: for q in d.rel[k]: d.rel[k][q] = int(d.rel[k][q])
 	for k in d.stats: d.stats[k] = int(d.stats[k])
+	for k in d.seq: d.seq[k] = int(d.seq[k])
+	d.semanal.k = int(d.semanal.k); for k in d.semanal.m: d.semanal.m[k].i = int(d.semanal.m[k].i); d.semanal.m[k].p = int(d.semanal.m[k].p)
 	for k in d.pistas: d.pistas[k] = int(d.pistas[k])
 	for q in [d.semana, d.jornal]: for k in q: q[k] = _tipo(0, q[k]) if q[k] is float else q[k]
 	for q in [d.semana, d.jornal]: for z in ["riv", "pis"]: if q.has(z): for k in q[z]: q[z][k] = [int(q[z][k][0]), int(q[z][k][1])] if q[z][k] is Array else int(q[z][k])
@@ -339,7 +341,7 @@ func desfazer(retrato: Dictionary) -> void:
 func dados_piloto() -> Dictionary:
 	var pt := pintura()
 	var p: Dictionary = Dados.PILOTOS[d.piloto]
-	return {"nome": d.nome, "cor": pt.c1, "cor2": pt.c2, "attr": atributos(), "talentos": talentos(), "marcas": marcas(), "sede": d.sede, "rel": d.rel, "dominadas": d.pistas.keys().filter(func(k): return d.pistas[k] == 7), "nemesis": d.nemesis,
+	return {"nome": d.nome, "cor": pt.c1, "cor2": pt.c2, "attr": atributos(), "talentos": talentos(), "marcas": marcas(), "sede": d.sede, "rel": d.rel, "safety": .3 if d.corridas >= 4 else 0.0, "dominadas": d.pistas.keys().filter(func(k): return d.pistas[k] == 7), "nemesis": d.nemesis,
 		"hab": p.hab, "hv": p.v[d.pilotos[d.piloto].e - 1], "chefe": Dados.LIGA_INFO[Dados.liga_idx(d.liga)].chefe if d.final else ""}
 
 func pintura() -> Dictionary:
@@ -413,10 +415,11 @@ func concluir_corrida(c: Corrida) -> Dictionary:
 	if c.melhor_volta > 0 and (not d.recordes.has(id) or c.melhor_volta < d.recordes[id]):
 		recorde = d.recordes.has(id)
 		d.recordes[id] = c.melhor_volta; d.parciais[id] = c.parc_melhor.duplicate()
+	if c.rastro_melhor.size() > 20 and (not d.fantasmas.has(id) or c.melhor_volta < d.fantasmas[id].t): d.fantasmas[id] = {"t": c.melhor_volta, "q": c.rastro_melhor.duplicate()}
 	var selos := _selar(c)
 	var copa := _copa_corrida(pos, c.carros) if c.copa != "" else {}
 	var mem := _lembrar(c); var duelo := _duelar(c)
-	_semanal(c, pos)
+	_semanal(c, pos); var dsem := _desafio_semana(c, pos); var dseq := _dia_seguido()
 	if recorde: d.semana.rec = [id, c.melhor_volta]
 	var xp: int = [40, 34, 30, 25, 22, 20, 18, 16][pos - 1]
 	d.passe_xp += xp
@@ -424,7 +427,7 @@ func concluir_corrida(c: Corrida) -> Dictionary:
 	d.semana.moedas += total
 	ganhar(total, gemas)
 	salvar()
-	return {"pos": pos, "moedas": moedas, "bonus": bonus, "nem": extra_nem, "nem_nome": c.nemesis, "aposta": c.moedas_extra, "conta": mem.conta, "rivais": mem.ev, "selos": selos, "gemas": gemas, "pts": pts,
+	return {"dsem": dsem, "dseq": dseq, "pos": pos, "moedas": moedas, "bonus": bonus, "nem": extra_nem, "nem_nome": c.nemesis, "aposta": c.moedas_extra, "conta": mem.conta, "rivais": mem.ev, "selos": selos, "gemas": gemas, "pts": pts,
 		"antes": antes, "subiu": subiu, "degraus": degraus, "salario": salario, "bonus_eq": bonus_eq, "meta_ok": meta_ok, "total": total,
 		"duelo": duelo, "era_final": era_final, "final_ok": final_ok, "abriu_final": d.final and not ja_final, "copa": copa, "chefe": c.chefe, "xp": xp, "recorde": recorde, "volta": c.melhor_volta, "ultra": c.ultrapassagens}
 
@@ -613,6 +616,22 @@ func dar_estrela(id: String) -> bool:
 	d.pilotos[id].c -= Dados.ESTRELA_COPIAS[e - 1]; d.pilotos[id].e += 1
 	mudou.emit(); salvar()
 	return true
+## Sobe tudo que as moedas pagam: o titular primeiro, depois os mais raros.
+func subir_estrelas(so_conta := false) -> Dictionary:
+	var ids: Array = d.pilotos.keys(); ids.sort_custom(func(a, b):
+		if (a == d.piloto) != (b == d.piloto): return a == d.piloto
+		return Dados.PILOTOS[a].rar > Dados.PILOTOS[b].rar if Dados.PILOTOS[a].rar != Dados.PILOTOS[b].rar else a < b)
+	var l := []; var gasto := 0; var total := 0   # total = o que custaria subir todos os prontos
+	for id in ids:
+		var p: Dictionary = d.pilotos[id]; var de: int = p.e; var e: int = p.e; var c: int = p.c; var sobe: int = p.e; var resta: int = p.c
+		while e < 5 and c >= Dados.ESTRELA_COPIAS[e - 1]:
+			var v: int = Dados.ESTRELA_MOEDAS[e - 1]; c -= Dados.ESTRELA_COPIAS[e - 1]; total += v; e += 1
+			if sobe == e - 1 and gasto + v <= d.moedas: gasto += v; sobe = e; resta = c
+		if sobe == de: continue
+		l.append({"id": id, "de": de, "para": sobe})
+		if not so_conta: p.e = sobe; p.c = resta
+	if not so_conta and gasto > 0: pagar("moedas", gasto); mudou.emit(); salvar()
+	return {"l": l, "gasto": gasto, "total": total}
 func escolher_piloto(id: String) -> void:
 	if d.pilotos.has(id): d.piloto = id; mudou.emit(); salvar()
 
@@ -681,6 +700,50 @@ func pegar_passe(nv: int) -> Dictionary:
 var dia_teste := ""       # os testes trocam a data por aqui
 func hoje() -> String:
 	return dia_teste if dia_teste != "" else Time.get_date_string_from_system()
+
+# ---------- sequência de dias e desafio da semana ----------
+## Faltar um dia não zera: cada dia perdido desconta dois.
+func seq_viva() -> int:
+	return maxi(0, d.seq.n - 2 * maxi(0, _dias() - d.seq.k - 1)) if d.seq.n > 0 else 0
+## Conta o dia na primeira corrida dele. Devolve os dias seguidos, ou 0 se hoje já tinha contado.
+func _dia_seguido() -> int:
+	if d.seq.k >= _dias(): return 0
+	d.seq.n = seq_viva() + 1; d.seq.k = _dias(); d.seq.max = maxi(d.seq.max, d.seq.n)
+	return d.seq.n
+func seq_marco(i: int) -> Array:   # [dias, fichas, gemas]
+	var s: Array = Dados.SEQUENCIA
+	return s[i] if i < s.size() else [30 * (i - s.size() + 2), s[-1][1], s[-1][2]]
+func seq_pronta() -> bool: return d.seq.max >= seq_marco(d.seq.pego)[0]
+func pegar_seq() -> Array:
+	if not seq_pronta(): return []
+	var q := seq_marco(d.seq.pego); d.seq.pego += 1; d.fichas += q[1]; ganhar(0, q[2]); salvar(); return q
+func virar_semanal() -> void:
+	var k := (_dias() + 3) / 7
+	if d.semanal.k == k: return
+	d.semanal = {"k": k, "m": {}, "bau": false}; var r := RandomNumberGenerator.new(); r.seed = hash([k, "semana"]); var ja := []
+	for i in Dados.SEMANAIS.size(): ja.append(i)
+	for p in Dados.PISTAS:
+		var i: int = ja.pop_at(r.randi() % ja.size())
+		if p.liga <= d.liga: d.semanal.m[p.id] = {"i": i, "p": 0, "ok": false}
+## {} se a pista não tem desafio nesta semana (abriu depois da segunda).
+func semanal_de(id: String) -> Dictionary:
+	virar_semanal()
+	if not d.semanal.m.has(id): return {}
+	var m: Dictionary = d.semanal.m[id]; var i: Dictionary = Dados.SEMANAIS[m.i]
+	return {"txt": i.txt % i.q, "q": i.q, "p": mini(m.p, i.q), "ok": m.ok, "id": i.id}
+func semanal_pronta() -> bool:
+	virar_semanal(); return not d.semanal.bau and not d.semanal.m.is_empty() and d.semanal.m.values().all(func(x): return x.ok)
+func abrir_bau_semana() -> bool:
+	if not semanal_pronta(): return false
+	d.semanal.bau = true; d.fichas += Dados.SEMANAL_BAU[0]; ganhar(0, Dados.SEMANAL_BAU[1]); salvar(); return true
+func _desafio_semana(c: Corrida, pos: int) -> Dictionary:
+	var id: String = c.pista.info.id; var s := semanal_de(id)
+	if s.is_empty() or s.ok: return {}
+	var q: int = {"podios": int(pos <= 3), "vitorias": int(pos == 1), "passar": c.ultrapassagens, "largadas": int(c.largada_boa), "box": c.box_perfeito, "fusoes": c.fusoes_feitas, "voltas": c.voltas}[s.id]
+	if q == 0: return {}
+	d.semanal.m[id].p += q; s.p = mini(d.semanal.m[id].p, s.q)
+	if s.p >= s.q: s.ok = true; d.semanal.m[id].ok = true; d.gemas += Dados.SEMANAL_GEMAS
+	return s
 
 func virar_dia() -> void:
 	var h := hoje()
@@ -789,7 +852,7 @@ func pegar_conquista(id: String) -> int:
 ## Quantas coisas estão esperando o toque do jogador na tela de desafios.
 func desafios_pendentes() -> int:
 	virar_dia()
-	var n := (1 if presente_pronto() else 0) + (1 if bau_pronto() else 0)
+	var n := (1 if presente_pronto() else 0) + (1 if bau_pronto() else 0) + (1 if seq_pronta() else 0) + (1 if semanal_pronta() else 0)
 	for m in d.dia.m: if not m.ok and int(m.p) >= diaria(m).q: n += 1
 	for k in Dados.CONQUISTAS: if conq_pronta(k): n += 1
 	return n

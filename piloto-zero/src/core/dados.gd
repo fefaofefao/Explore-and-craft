@@ -97,6 +97,10 @@ const CARTAS := {
 	"oleo": {"nome": "Óleo", "tipo": "A", "desc": "Deixa uma mancha que faz rodar", "txt": "Escorregão de %d%%", "v": [35, 44, 54, 66], "cd": 15.0},
 	"escudo": {"nome": "Escudo", "tipo": "A", "desc": "Bloqueia o próximo golpe e dá impulso", "txt": "Impulso ao bloquear +%d%%", "v": [10, 14, 19, 26], "cd": 13.0},
 	"ima": {"nome": "Ímã", "tipo": "A", "desc": "Puxa você e segura o rival da frente", "txt": "Tração +%d%%", "v": [14, 19, 26, 35], "cd": 16.0},
+	"mergulho": {"nome": "Mergulho", "tipo": "P", "desc": "Curvas mais rápidas quando está colado num rival", "txt": "Curvas +%d%%", "v": [8, 12, 17, 24]},
+	"final": {"nome": "Volta final", "tipo": "P", "desc": "Guarda tudo para a última volta", "txt": "Velocidade +%d%% na última volta", "v": [6, 9, 14, 20]},
+	"ladrao": {"nome": "Chupa-cabra", "tipo": "A", "desc": "Rouba a bateria do rival da frente e dá um impulso", "txt": "Rouba %d%% da bateria", "v": [25, 35, 48, 65], "cd": 15.0},
+	"remendo": {"nome": "Remendo", "tipo": "A", "desc": "Renova os pneus sem parar no box", "txt": "Pneus +%d%%", "v": [12, 17, 24, 33], "cd": 17.0},
 }
 ## Fusões: ter as duas cartas desperta um poder extra.
 const FUSOES := {
@@ -108,6 +112,8 @@ const FUSOES := {
 	"perpetuo": {"nome": "MOTO PERPÉTUO", "a": "regen", "b": "motor", "desc": "Modo Ataque gasta metade da bateria"},
 	"casca": {"nome": "CASCA GROSSA", "a": "borracha", "b": "anfibio", "desc": "Os pneus nunca passam de 50% de desgaste"},
 	"fenix": {"nome": "FÊNIX", "a": "azarao", "b": "fuga", "desc": "Os dois bônus valem em qualquer posição"},
+	"vampiro": {"nome": "VAMPIRO", "a": "ladrao", "b": "mergulho", "desc": "Cada ultrapassagem rouba 25% de bateria"},
+	"finale": {"nome": "GRANDE FINAL", "a": "final", "b": "remendo", "desc": "Na última volta o pneu não gasta e a bateria enche"},
 }
 
 func fusao_de(a: String, b: String) -> String:
@@ -335,6 +341,15 @@ const MISSOES := {
 
 # ---------- DESAFIOS DO DIA ----------
 ## Três por dia, uma de cada grupo. "q" é a meta; o prêmio em moedas cresce com a liga.
+## Dias seguidos correndo: [dias, fichas, gemas]. Depois do último, o prêmio dele volta a cada 30 dias.
+const SEQUENCIA := [[3, 0, 15], [7, 1, 20], [14, 2, 40], [30, 5, 100]]
+## Desafio da semana de cada pista aberta. Todos feitos: baú da semana.
+const SEMANAIS := [
+	{"id": "podios", "txt": "Suba ao pódio %d vezes aqui", "q": 3}, {"id": "vitorias", "txt": "Vença %d corridas aqui", "q": 2}, {"id": "passar", "txt": "Ultrapasse %d carros aqui", "q": 15},
+	{"id": "largadas", "txt": "Faça %d largadas perfeitas aqui", "q": 2}, {"id": "box", "txt": "Faça %d paradas perfeitas aqui", "q": 2}, {"id": "fusoes", "txt": "Desperte %d fusões de cartas aqui", "q": 3},
+	{"id": "voltas", "txt": "Complete %d voltas aqui", "q": 9}]
+const SEMANAL_GEMAS := 10
+const SEMANAL_BAU := [2, 40]   # fichas, gemas
 const DIARIAS := [
 	[{"id": "corridas", "txt": "Termine %d corridas", "q": 3}, {"id": "passar", "txt": "Ultrapasse %d carros", "q": 12}, {"id": "radio", "txt": "Responda %d chamadas de rádio", "q": 5}],
 	[{"id": "sorteios", "txt": "Sorteie %d peças", "q": 4}, {"id": "pecas", "txt": "Funda %d pares de peças", "q": 2}, {"id": "fusoes", "txt": "Desperte %d fusão de cartas", "q": 1}],
@@ -395,6 +410,7 @@ const SEDE := {
 		["cofrao", "Cofre maior", "O cofre rende 40% mais"], ["logo", "Patrocínio", "+8% de moedas por corrida"], ["pechincha", "Pechincha", "Sortear peça custa 6% menos"],
 		["agente", "Bom agente", "Salário da equipe 30% maior"], ["olheiro", "Olheiro", "12% de chance de a peça sorteada vir um grau acima"]]},
 }
+const SEDE_ICONE := {"arranque": "rapido", "esteira": "vento", "trilho": "rota", "mao": "cartas", "dono": "trofeu", "borracha": "pneus", "macaco": "chave", "casco": "carro", "replay": "rebobinar", "muralha": "escudo_s", "cofrao": "cofre", "logo": "estrela", "pechincha": "etiqueta", "agente": "piloto", "olheiro": "olho"}
 const SEDE_REFAZ := 40
 
 # ---------- RIVAIS COM MEMÓRIA ----------
@@ -471,6 +487,19 @@ const FICHA := {
 	"O Conde": ["neon", "Ninguém sabe o nome verdadeiro. Chega de cartola e sai antes do amanhecer."],
 }
 ## Fala no pódio: quando vence você, quando perde para você.
+## Narrador: aparece na última volta, na troca de líder, no safety car e no replay. %s = nome do outro piloto.
+const NARRA := {
+	"ultima": ["Última volta! Agora ninguém respira.", "Abriu a última. Quem tem bala, gasta agora!", "Última volta, minha gente! Segura o coração."],
+	"ponta": ["Temos liderança nova! Olha a torcida!", "Tomou a ponta de %s! Que momento!", "Passou para primeiro! É festa na arquibancada."],
+	"passou": ["%s já era! Que manobra!", "Cabia? Não cabia. Mas passou!", "%s ficou só olhando as lanternas.", "Que coragem em cima de %s!"],
+	"levou": ["%s passou! Dá tempo de responder.", "Opa, %s achou espaço ali.", "%s chegou chegando!"],
+	"perdeu": ["%s toma a ponta! E agora?", "Mudou o líder: é %s na frente."],
+	"cola": ["Vai ser na linha, colado em %s!", "Meio carro para %s. Meio carro!"],
+	"folga": ["Pista livre. É só trazer para casa!", "Lá na frente não tem mais ninguém!"],
+	"safety": ["%s rodou! Safety car na pista.", "Deu ruim para %s. Entra o safety car!"],
+	"relarga": ["Bandeira verde! Vale tudo de novo!", "Relargou! Quem dormiu, ficou."],
+	"replay": ["Olha isso de novo, que coisa linda!", "Repara: não tinha espaço nenhum ali.", "%s nem viu de onde veio.", "Essa vai para o quadro na parede."],
+}
 const FALA_PODIO := {
 	"V. Fagundes": ["Carga entregue. No prazo!", "Hoje faltou estrada."],
 	"Kira Sato": ["Exatamente como estava na planilha.", "Vou precisar de um caderno novo."],

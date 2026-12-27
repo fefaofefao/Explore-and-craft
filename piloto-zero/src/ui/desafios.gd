@@ -17,9 +17,10 @@ func _m() -> void:
 	var v := UI.vb(12); v.set_anchors_preset(PRESET_FULL_RECT); v.offset_top = topo + 164; v.offset_left = 16; v.offset_right = -20; v.offset_bottom = -NAV_ALT - 8; add_child(v)
 	var ha := UI.hb(7); v.add_child(ha)
 	for q in ABAS:
-		var b := UI.botao(q[1], "tinta" if q[0] == aba else "escuro", func(): aba = q[0]; _rol = 0; _m(), "", 22, 68); b.size_flags_horizontal = SIZE_EXPAND_FILL; ha.add_child(b)
+		var b := UI.botao("", "tinta" if q[0] == aba else "escuro", func(): aba = q[0]; _rol = 0; _m(), "", 22, 92); b.size_flags_horizontal = SIZE_EXPAND_FILL; b.size_flags_stretch_ratio = 1.0; ha.add_child(b)
+		var hb0: Control = b.get_node("H"); hb0.offset_left = 2; hb0.offset_right = -2; var vt := UI.vb(-4); vt.size_flags_vertical = SIZE_SHRINK_CENTER; hb0.add_child(vt); vt.add_child(UI.icone(q[2], 38, UI.LIMA if q[0] == aba else UI.INK)); vt.add_child(UI.rot(q[1], 21, UI.TXT if q[0] == aba else UI.INK, UI.F_FOR, 1))
 		if q[0] != aba and _avisa(q[0]):
-			var pt := Panel.new(); pt.add_theme_stylebox_override("panel", UI.est(UI.CORAL, UI.CORAL, 12, UI.PAPEL, 3)); pt.set_anchors_preset(PRESET_TOP_RIGHT); pt.offset_left = -22; pt.offset_right = 2; pt.offset_top = -6; pt.offset_bottom = 18; pt.mouse_filter = MOUSE_FILTER_IGNORE; b.add_child(pt)
+			UI.conta(b)
 	_sc = ScrollContainer.new(); _sc.size_flags_vertical = SIZE_EXPAND_FILL; _sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; _sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER; v.add_child(_sc)
 	var vb := UI.vb(12); vb.size_flags_horizontal = SIZE_EXPAND_FILL; _sc.add_child(vb)
 	call("_" + aba, vb); vb.add_child(UI.esp(20))
@@ -30,8 +31,9 @@ func _refaz() -> void:
 static func _avisa(a: String) -> bool:
 	Jogo.virar_dia()
 	match a:
-		"hoje": return Jogo.presente_pronto() or Jogo.bau_pronto() or Jogo.d.dia.m.any(func(m): return not m.ok and int(m.p) >= Jogo.diaria(m).q)
+		"hoje": return Jogo.seq_pronta() or Jogo.presente_pronto() or Jogo.bau_pronto() or Jogo.d.dia.m.any(func(m): return not m.ok and int(m.p) >= Jogo.diaria(m).q)
 		"copa": return Jogo.copa_aberta() and "copa" + Jogo.d.copa.k not in Jogo.d.visto and int(Jogo.d.copa.t) < 4
+		"pistas": return Jogo.semanal_pronta()
 		"metas": return Dados.CONQUISTAS.keys().any(func(k): return Jogo.conq_pronta(k))
 	return false
 func _selo(t: String) -> Control:
@@ -58,6 +60,7 @@ func _hoje(v: VBoxContainer) -> void:
 			if o.has("peca"): m.popup(Telas.Revelar.new(m, [o.peca], "Presente do dia"))
 			else: m.toast({"moedas": "+%s moedas", "gemas": "+%s gemas", "fichas": "+%s ficha de piloto"}[o.tipo] % UI.num(o.qtd), UI.OURO), "", 32, 84); vp.add_child(b); UI.pulsa(b, 1.02, .6)
 	else: vp.add_child(UI.rot("Volte amanhã para o próximo. Faltar um dia não zera nada!", 22, UI.INK2, UI.F_FOR, 1))
+	v.add_child(_sequencia())
 	v.add_child(_selo("Tarefas de hoje"))
 	for i in 3:
 		var mi: Dictionary = Jogo.d.dia.m[i]; var d := Jogo.diaria(mi); var ok: bool = int(mi.p) >= d.q
@@ -70,6 +73,32 @@ func _hoje(v: VBoxContainer) -> void:
 	x.add_child(UI.rot("Baú do dia", 32, UI.INK, UI.F_GRA)); x.add_child(UI.rot("Já aberto. Tem outro amanhã!" if Jogo.d.dia.bau else "1 ficha de piloto e 10 gemas · %d de 3" % fe, 22, UI.INK2, UI.F_FOR))
 	if Jogo.bau_pronto():
 		var bb := UI.botao("Abrir", "coral", func(): if Jogo.abrir_bau(): Som.toca("vitoria", -4); m.toast("+1 ficha de piloto e +10 gemas", UI.OURO); _refaz(), "", 30, 80); h.add_child(bb); UI.pulsa(bb, 1.05, .4)
+
+## Dias seguidos correndo, com os marcos em uma trilha.
+func _sequencia() -> Control:
+	var n := Jogo.seq_viva(); var hoje: bool = Jogo.d.seq.k == Jogo._dias(); var ok := Jogo.seq_pronta()
+	var p := UI.painel(UI.papel(UI.LIMA if ok else UI.PAPEL, 20, 7), 14, 12); var v := UI.vb(10); p.add_child(v); var h := UI.hb(12); v.add_child(h)
+	h.add_child(UI.icone("fogo", 70, Color("ff7a1f") if hoje else Color("c9b8a0"))); var x := UI.vb(-4); x.size_flags_horizontal = SIZE_EXPAND_FILL; x.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(x)
+	x.add_child(UI.rot("%d dia%s seguido%s" % [n, "" if n == 1 else "s", "" if n == 1 else "s"] if n > 0 else "Sequência de dias", 31, UI.INK, UI.F_GRA)); x.add_child(UI.rot("Hoje já contou. Até amanhã!" if hoje else "Termine uma corrida hoje para contar", 22, UI.INK2, UI.F_FOR))
+	if ok:
+		var b := UI.botao("Pegar", "coral", func():
+			var q := Jogo.pegar_seq(); if q.is_empty(): return
+			Som.toca("vitoria", -4); m.toast("%d dias! %s+%d gemas" % [q[0], "+%d ficha%s e " % [q[1], "s" if q[1] > 1 else ""] if q[1] else "", q[2]], UI.OURO); _refaz(), "", 29, 78); h.add_child(b); UI.pulsa(b, 1.05, .4)
+	var ht := UI.hb(6); v.add_child(ht); var ini := maxi(0, Jogo.d.seq.pego - 3)
+	for i in range(ini, ini + 4):
+		var q := Jogo.seq_marco(i); var foi: bool = i < Jogo.d.seq.pego; var cor := UI.OURO if i == Jogo.d.seq.pego else UI.PAPEL2; var c := UI.painel(UI.est(cor, cor, 12, UI.TINTA, 3), 4, 4); c.size_flags_horizontal = SIZE_EXPAND_FILL; ht.add_child(c); var vc := UI.vb(0); c.add_child(vc)
+		vc.add_child(UI.rot("%d dias" % q[0], 21, UI.INK, UI.F_FOR, 1)); var hc := UI.hb(3, 1); vc.add_child(hc)
+		if foi: hc.add_child(UI.icone("check", 30, Color("168a45"))); c.modulate = Color(1, 1, 1, .6); continue
+		if q[1] > 0: hc.add_child(UI.icone("ficha", 30)); hc.add_child(UI.rot(str(q[1]), 21, UI.INK, UI.F_NUM))
+		hc.add_child(UI.icone("gema", 26)); hc.add_child(UI.rot(str(q[2]), 21, UI.INK, UI.F_NUM))
+	v.add_child(UI.rot("Perdeu um dia? A conta só recua um pouco, não zera.", 20, UI.INK2, UI.F_TXT, 1)); return p
+## Faixa do desafio da semana de uma pista: na preparação, na lista de pistas e no resultado.
+static func semana_pill(s: Dictionary) -> Control:
+	var cor := UI.LIMA if s.ok else Color("dcc8ff"); var p := UI.painel(UI.est(cor, cor, 12, UI.TINTA, 3), 10, 4); p.mouse_filter = MOUSE_FILTER_IGNORE; var h := UI.hb(8); p.add_child(h); h.add_child(UI.icone("calendario", 30, UI.TINTA))
+	var l := UI.rot(s.txt, 22, UI.INK, UI.F_FOR); l.size_flags_horizontal = SIZE_EXPAND_FILL; l.clip_text = true; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; h.add_child(l)
+	if s.ok: h.add_child(UI.icone("check", 30, Color("168a45")))
+	else: h.add_child(UI.rot("%d/%d" % [s.p, s.q], 23, UI.INK, UI.F_NUM))
+	h.add_child(UI.rot("+%d" % Dados.SEMANAL_GEMAS, 22, UI.INK, UI.F_NUM)); h.add_child(UI.icone("gema", 26)); return p
 
 func _linha(t: String, p: int, q: int, ok: bool, pego: bool, icon: String, val: int, f: Callable) -> Control:
 	var c := UI.painel(UI.papel(UI.LIMA if ok and not pego else UI.PAPEL, 16, 5, false), 16, 9); var h := UI.hb(14); c.add_child(h)
@@ -113,16 +142,23 @@ func _copa(v: VBoxContainer) -> void:
 
 # ---------- pistas ----------
 func _pistas(v: VBoxContainer) -> void:
+	Jogo.virar_semanal(); var ms: Array = Jogo.d.semanal.m.values(); var fs: int = ms.filter(func(x): return x.ok).size(); var pr := Jogo.semanal_pronta()
+	v.add_child(_selo("Desafio da semana"))
+	var ps := UI.painel(UI.papel(UI.OURO if pr else UI.PAPEL, 20, 7), 16, 10); v.add_child(ps); var hs0 := UI.hb(16); ps.add_child(hs0); hs0.add_child(UI.icone("caixa_roxa", 104)); var xs := UI.vb(4); xs.size_flags_horizontal = SIZE_EXPAND_FILL; xs.size_flags_vertical = SIZE_SHRINK_CENTER; hs0.add_child(xs)
+	xs.add_child(UI.rot("Baú da semana", 32, UI.INK, UI.F_GRA)); xs.add_child(UI.rot("Já aberto. Segunda tem outro!" if Jogo.d.semanal.bau else "%d fichas e %d gemas" % Dados.SEMANAL_BAU, 23, UI.INK2, UI.F_FOR))
+	var hs1 := UI.hb(10); xs.add_child(hs1); var bs := Desenhos.Barra.new(14); bs.v = float(fs) / maxi(1, ms.size()); bs.cor = UI.ROXO; hs1.add_child(bs); hs1.add_child(UI.rot("%d/%d pistas" % [fs, ms.size()], 22, UI.INK2, UI.F_NUM))
+	if pr: var bb := UI.botao("Abrir", "coral", func(): if Jogo.abrir_bau_semana(): Som.toca("vitoria", -4); m.toast("+%d fichas de piloto e +%d gemas" % Dados.SEMANAL_BAU, UI.OURO); _refaz(), "", 30, 80); hs0.add_child(bb); UI.pulsa(bb, 1.05, .4)
 	v.add_child(_selo("%d de 18 selos" % Jogo.selos_total()))
 	var l := UI.rot("Junte os 3 selos de uma pista para dominá-la: +1 troca de cartas sempre que correr lá.", 23, UI.TXT, UI.F_FOR); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(UI.sombra(l, 7))
 	for def in Dados.PISTAS:
 		var ab: bool = def.liga <= Jogo.d.liga; var n: int = Jogo.d.pistas.get(def.id, 0); var dom := n == 7
-		var p := UI.painel(UI.papel(UI.OURO if dom else UI.PAPEL, 20, 7), 12, 12); v.add_child(p); var h := UI.hb(14); p.add_child(h)
+		var p := UI.painel(UI.papel(UI.OURO if dom else UI.PAPEL, 20, 7), 12, 12); v.add_child(p); var vp := UI.vb(8); p.add_child(vp); var h := UI.hb(14); vp.add_child(h)
 		var ca := Desenhos.Cartao.new(def, 5); ca.custom_minimum_size = Vector2(212, 158); h.add_child(ca); var x := UI.vb(4); x.size_flags_horizontal = SIZE_EXPAND_FILL; x.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(x)
 		var hn := UI.hb(8); x.add_child(hn); var ln := UI.rot(def.nome, 29, UI.INK, UI.F_GRA); ln.size_flags_horizontal = SIZE_EXPAND_FILL; ln.clip_text = true; hn.add_child(ln)
 		if dom: hn.add_child(UI.selo("Dominada", UI.LIMA, 18))
 		elif Jogo.d.recordes.has(def.id): hn.add_child(UI.rot(UI.tempo(Jogo.d.recordes[def.id]).replace(".", ","), 21, UI.INK2, UI.F_NUM))
 		if not ab: x.add_child(UI.rot("Abre em %s" % Dados.liga_nome(def.liga), 24, UI.INK2, UI.F_FOR)); ca.modulate = Color(.55, .5, .65); continue
+		var ds := Jogo.semanal_de(def.id); if not ds.is_empty(): vp.add_child(semana_pill(ds))
 		for i in 3:
 			var tem := bool(n & (1 << i)); var hs := UI.hb(8); x.add_child(hs); hs.add_child(Selo.new(i, tem, 34)); var ls := UI.rot(Dados.selo_nome(def.id, i), 22, UI.INK if tem else UI.INK2, UI.F_FOR); ls.size_flags_horizontal = SIZE_EXPAND_FILL; ls.clip_text = true; hs.add_child(ls)
 			if not tem: hs.add_child(UI.rot("+%d" % Dados.SELO_GEMAS[i], 21, UI.INK2, UI.F_NUM)); hs.add_child(UI.icone("gema", 26))
@@ -356,9 +392,10 @@ class Sede extends Telas.Base:
 					b.add_theme_stylebox_override(k, e)
 				b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 				var v := UI.vb(2); v.set_anchors_preset(PRESET_FULL_RECT); v.offset_left = 4; v.offset_right = -4; v.alignment = BoxContainer.ALIGNMENT_CENTER; b.add_child(v)
-				if alt > 84: v.add_child(UI.icone("check" if tem else ("cadeado" if tr != "" else ("trofeu" if i == 4 else s.icone)), 32, UI.TINTA))
+				if alt > 84: v.add_child(UI.icone(Dados.SEDE_ICONE[s.nos[i][0]], 40, UI.TINTA if tem or tr == "" else Color("4a55a8")))
 				var l := UI.rot(s.nos[i][1], 22, UI.INK, UI.F_FOR, 1); l.clip_text = true; v.add_child(l)
 				if not tem and alt > 116: v.add_child(UI.rot("%d ponto%s" % [Dados.SEDE_CUSTO[i], "s" if Dados.SEDE_CUSTO[i] > 1 else ""], 19, UI.INK if tr != "" else UI.INK2, UI.F_FOR, 1))
+				if tem or tr != "": var mk := UI.icone("check" if tem else "cadeado", 24, UI.TINTA if tem else Color("4a55a8")); mk.set_anchors_preset(PRESET_TOP_RIGHT); mk.offset_left = -34; mk.offset_right = -10; mk.offset_top = 9; mk.offset_bottom = 33; b.add_child(mk)
 				b.pressed.connect(func(): Som.toca("clique", -6); t.sel = [r, i]; t._m())
 			queue_redraw()
 		func _draw() -> void:

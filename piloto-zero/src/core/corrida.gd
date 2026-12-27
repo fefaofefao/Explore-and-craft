@@ -137,6 +137,72 @@ func _parcial() -> void:
 	if i == _pi: return
 	_pi = i; parc[i] = snappedf(tempo - _volta_ini, .01)
 	delta = parc[i] - parc_alvo[i] if parc_alvo.size() == PARCIAIS else INF
+# volta fantasma: posição a cada 0,25 s desde a linha de chegada, em pares [metros, lado]
+const RASTRO := 0.25
+var rastro := []; var rastro_melhor := []
+var fantasma := []; var fantasma_t := -1.0
+func _rastrear() -> void:
+	if eu.s <= 0.0 or eu.fim >= 0.0: return
+	var n := int(eu.s / pista.L)
+	while rastro.size() / 2 * RASTRO <= tempo - _volta_ini: rastro.append(snappedf(eu.s - n * pista.L, .1)); rastro.append(snappedf(eu.d, .1))
+## Onde o fantasma está agora (metros totais, lado), ou INF se não há o que mostrar. Aparece da 2ª volta em diante.
+func fantasma_em() -> Vector2:
+	var fora := Vector2(INF, 0.0); var n := int(maxf(eu.s, 0.0) / pista.L)
+	if fantasma.size() < 8 or n < 1 or eu.fim >= 0.0 or n >= voltas or safety(): return fora
+	var x := (tempo - _volta_ini) / RASTRO; var i := int(x)
+	if i * 2 + 3 >= fantasma.size(): return fora
+	return Vector2(n * pista.L + lerpf(fantasma[i * 2], fantasma[i * 2 + 2], x - i), lerpf(fantasma[i * 2 + 1], fantasma[i * 2 + 3], x - i))
+
+# ---------- safety car ----------
+## Entra perto do fim de uma volta: ninguém passa, o pelotão junta, os pneus descansam e o box custa pouco.
+const SC_V := 46.0
+var sc_volta := 0          # no fim de qual volta ele aparece; 0 = corrida sem safety car
+var sc_fase := 0           # 0 ainda não, 1 na pista, 2 apagou as luzes, 3 relargou
+var sc_s := 0.0; var sc_v := 0.0; var sc_t := 0.0
+var _relargou := false
+func safety() -> bool: return sc_fase == 1 or sc_fase == 2
+func _safety(dt: float) -> void:
+	if sc_volta == 0 or sc_fase == 3: return
+	var li: Carro = null
+	for c in carros: if c.box_fase == 0 and c.fim < 0.0 and (li == null or c.s > li.s): li = c
+	if li == null: return
+	if sc_fase == 0:
+		if li.s < sc_volta * pista.L - 420.0: return
+		if li.s > sc_volta * pista.L - 300.0: sc_volta = 0; return   # passou do ponto (box ou Rebobinar)
+		sc_fase = 1; sc_s = li.s + 40.0; sc_v = li.v * .85; _relargou = false
+		var al := ordem.filter(func(c): return not c.jogador and c.box_fase == 0 and c.nome != chefe)
+		var cu: Carro = al[rng.randi_range(al.size() / 2, al.size() - 1)]; cu.roda_t = 1.0; cu.lento_t = 1.6; cu.lento_f = .5
+		for c in carros: c.boost_t = 0.0
+		aposta = {}
+		ev("safety", {"c": cu})
+		if usa_radio and not auto and radio.is_empty() and oferta.is_empty() and pode_box() and eu.box_pedido == "" and eu.pneu < .85 and sc_volta * pista.L + BOX_ENTRA - eu.s > 150.0:
+			radio = {"id": "safety", "txt": "Safety car! Parar agora custa metade. Pneus em %d%%." % int(eu.pneu * 100), "a": "Box: pneu novo", "b": "Segurar a posição"}; ev("radio")
+		return
+	sc_v = move_toward(sc_v, minf(SC_V, pista.vcurva_em(sc_s)) if sc_fase == 1 else minf(78.0, pista.vcurva_em(sc_s)), 24.0 * dt); sc_s += sc_v * dt
+	if sc_fase == 1:
+		if sc_s > sc_volta * pista.L + 60.0: sc_fase = 2; sc_t = rng.randf_range(1.1, 2.2); ev("safety_sai")
+	else:
+		sc_t -= dt
+		if sc_t > 0.0: return
+		sc_fase = 3; sc_t = tempo; ev("relarga")
+		for c in carros:
+			if not c.jogador and c.box_fase == 0: var q := rng.randf_range(.1, .7); _impulso(c, .5 + q * 1.3, .05 + q * .11)
+		if auto: relargar(.4)
+## Velocidade atrás do safety car: cada um cola no carro da frente sem passar.
+func _v_safety(c: Carro, fr: Carro, gap: float) -> float:
+	if fr == null: return clampf(SC_V + (0.0 if sc_fase == 2 else (sc_s - c.s - 14.0) * .9), 10.0, 78.0)
+	return clampf(fr.v + (gap - 10.0) * .9, 8.0, 80.0)
+## O toque do jogador na relargada: antes da verde queima, depois vale a reação.
+func relargar(q: float) -> void:
+	if _relargou or sc_fase < 2: return
+	_relargou = true
+	if sc_fase == 2: eu.lento_t = .9; eu.lento_f = .22; return
+	if talentos.has("largada"): q *= 1.3
+	if "arranque" in sede: q *= 1.15
+	if hab == "largada": q *= 1.0 + hv / 100.0
+	_impulso(eu, .5 + q * 1.5, .06 + q * .13)
+	if q > .8: largada_boa = true
+
 var fusoes_feitas := 0
 var radios_resp := 0
 var box_perfeito := 0
@@ -239,6 +305,7 @@ func _init(def_pista: Pista, meu: Dictionary, liga: int, semente := 0, n_voltas 
 			chuva_ini = 0.0
 			chuva = 0.8
 	if copa == "chuva": chance_chuva = 1.0; chuva_ini = 0.0; chuva_fim = 9999.0; chuva = 1.0
+	if rng.randf() < float(meu.get("safety", 0.0)) and voltas > 1: sc_volta = rng.randi_range(1, voltas - 1)
 	if rng.randf() < 0.7: dia = ["vento", "suja", "quente", "energia"][rng.randi() % 4]
 	if conj("faisca", 2): eu.m_acel *= 1.10
 	if conj("pluma", 2): eu.m_curva *= 1.015
@@ -334,12 +401,13 @@ func passo(dt: float) -> void:
 		_foto_t = PASSO_FOTO
 		_ordenar()
 		_fotografar()
+	_safety(dt)
 	for i in ordem.size():
 		_mover(ordem[i], dt)
-	_parcial()
+	_parcial(); _rastrear()
 	_contatos()
 	_manchas(dt)
-	if usa_radio and eu.fim < 0.0:
+	if usa_radio and eu.fim < 0.0 and not safety():
 		_radio(dt)
 	if not aposta.is_empty():
 		aposta.t -= dt
@@ -377,8 +445,10 @@ func _mover(c: Carro, dt: float) -> void:
 	# --- modo de pilotagem e bateria ---
 	if not c.jogador or auto:
 		_modo_auto(c)
-	var modo := c.modo if correndo else POUPAR
+	var sc := correndo and safety(); var ultima := correndo and int(maxf(c.s, 0.0) / L) >= voltas - 1
+	var modo := c.modo if correndo and not sc else POUPAR
 	var regen := 0.010 * (1.0 + c.val("regen"))
+	if ultima and c.tem("finale"): c.bateria += .06 * dt
 	if modo == ATAQUE:
 		var gasto := 0.058
 		if c.tem("perpetuo"):
@@ -425,6 +495,8 @@ func _mover(c: Carro, dt: float) -> void:
 			var ganho := lado * favor(chuva) - 0.2
 			mc *= 1.0 + 0.020 * ganho; top *= 1.0 + 0.006 * ganho + 0.008 * lado
 	top *= 1.0 + c.val("motor")
+	if ultima: top *= 1.0 + c.val("final")
+	if gap_frente < 22.0: mc *= 1.0 + c.val("mergulho")
 	acel *= 1.0 + c.val("acel")
 	mc *= 1.0 + c.val("curvas") * (1.4 if ef == "curvas" else 1.0)
 	var fx := c.tem("fenix")
@@ -472,11 +544,12 @@ func _mover(c: Carro, dt: float) -> void:
 		top *= 0.985
 	if not correndo:
 		top *= 0.75
+	if sc and c.roda_t <= 0.0: top = _v_safety(c, melhor_frente, gap_frente); acel = 30.0
 	var vc := pista.vcurva_em(c.s + c.v * 0.05) * mc
 	var alvo := minf(top, vc)
 	# --- tráfego: escolher lado ou seguir ---
 	var perto := 7.0 + maxf(0.0, c.v - (melhor_frente.v if melhor_frente else 0.0)) * 0.9
-	if melhor_frente != null and gap_frente < 15.0 + perto * 0.5:
+	if not sc and melhor_frente != null and gap_frente < 15.0 + perto * 0.5:
 		var o := melhor_frente
 		if absf(o.d - c.d) < 2.7 and (alvo > o.v - 1.0):
 			var esq := o.d - 2.9
@@ -528,6 +601,7 @@ func _mover(c: Carro, dt: float) -> void:
 	if correndo and c.s > 0.0:
 		var g := float(comp.gasto) / L * c.v * dt * c.m_gasto * (1.0 - c.val("borracha"))
 		g *= [0.55, 1.0, 1.7][modo]
+		if ultima and c.tem("finale"): g = 0.0
 		if ef == "gasto": g *= 1.45
 		if dia == "quente": g *= 1.35
 		if c.composto == "chuva" and chuva < 0.4: g *= 1.8
@@ -542,10 +616,11 @@ func _mover(c: Carro, dt: float) -> void:
 			_impulso(c, 1.4, 0.13)
 			if c.jogador: ev("poder", {"nome": "ESTILINGUE"})
 		elif c.em_curva <= 0.0 and c.jogador and conj("pluma", 4): _impulso(c, 0.45, 0.045)
-	_ativas(c, dt)
+	if not sc: _ativas(c, dt)
 	_passagens(c, antes)
 
 func _impulso(c: Carro, t: float, f: float) -> void:
+	if safety(): return
 	c.boost_f = maxf(f, c.boost_f if c.boost_t > 0.0 else 0.0)
 	c.boost_t = maxf(c.boost_t, t)
 
@@ -590,7 +665,9 @@ func _passagens(c: Carro, antes: float) -> void:
 		var v := int(c.s / L)
 		if c.jogador and v > 0:
 			var tv := tempo - _volta_ini
-			if melhor_volta < 0.0 or tv < melhor_volta: melhor_volta = tv; parc_melhor = parc.duplicate()
+			if melhor_volta < 0.0 or tv < melhor_volta: melhor_volta = tv; parc_melhor = parc.duplicate(); rastro_melhor = rastro
+			if fantasma_t < 0.0 or tv < fantasma_t: fantasma = rastro; fantasma_t = tv
+			rastro = []
 			ev("volta", {"n": v + 1, "tempo": tv, "dif": tv - volta_alvo if volta_alvo > 0.0 else INF})
 			if volta_alvo < 0.0 or tv < volta_alvo: volta_alvo = tv; parc_alvo = parc.duplicate()
 			_volta_ini = tempo
@@ -717,6 +794,8 @@ func _vale_usar(c: Carro, id: String) -> bool:
 			for o in carros:
 				if o != c and c.s - o.s > 4.0 and c.s - o.s < 50.0: return true
 			return false
+		"ladrao": return f != null
+		"remendo": return c.pneu < .88
 		"nitro": return pista.vcurva_em(c.s + 60.0) > 60.0
 	return true
 
@@ -750,7 +829,8 @@ func _fala(c: Carro, qual: int) -> void:
 ## Disparo manual do jogador: 40% mais forte que o automático.
 func tocar_ativa(id: String) -> bool:
 	if not eu.recarga.has(id) or eu.recarga[id] > 0.0 or eu.box_fase > 0 or eu.fim >= 0.0: return false
-	if id in ["foguete", "ima"] and _na_frente(eu, 95.0) == null:
+	if safety(): ev("sem_safety"); return false
+	if id in ["foguete", "ima", "ladrao"] and _na_frente(eu, 95.0) == null:
 		ev("sem_alvo")
 		return false
 	usar(eu, id, true)
@@ -765,6 +845,12 @@ func usar(c: Carro, id: String, manual: bool) -> void:
 	ev("usou", {"c": c, "id": id, "manual": manual})
 	match id:
 		"nitro": _impulso(c, 2.0, p)
+		"remendo": c.pneu = minf(1.0, c.pneu + p); _impulso(c, 1.2, .08)
+		"ladrao":
+			var o := _na_frente(c, 95.0); _impulso(c, 1.6, .10)
+			if o:
+				if o.escudo_t <= 0.0: o.bateria = maxf(0.0, o.bateria - p); c.bateria = minf(1.0, c.bateria + p)
+				golpe(c, o, id, .13, 1.6)
 		"escudo": c.escudo_t = 7.0
 		"foguete":
 			var alvos := 3 if c.tem("tempestade") else 1
@@ -908,6 +994,7 @@ func _ia_box(c: Carro) -> void:
 		c.box_pedido = "chuva"
 	elif chuva < 0.2 and c.composto == "chuva" and resto > 0.9 and rng.randf() < 0.05:
 		c.box_pedido = "macio"
+	elif sc_fase == 1 and c.arrisca and c.pneu < .62 and rng.randf() < .03: c.box_pedido = "macio" if chuva < .4 else "chuva"
 	elif c.pneu < 0.22 and resto > 1.3 and rng.randf() < 0.05:
 		c.box_pedido = "macio" if chuva < 0.4 else "chuva"
 
@@ -930,7 +1017,8 @@ func _ordenar() -> void:
 		if not c.jogador or auto: _ia_box(c)
 
 func _ultrapassou(c: Carro, o: Carro) -> void:
-	if c.box_fase > 0 or o.box_fase > 0 or c.fim >= 0.0: return
+	if c.box_fase > 0 or o.box_fase > 0 or c.fim >= 0.0 or safety(): return
+	if c.tem("vampiro"): c.bateria = minf(1.0, c.bateria + .25); o.bateria = maxf(0.0, o.bateria - .25)
 	if c.val("embalo") > 0.0:
 		_impulso(c, 2.5, c.val("embalo"))
 	if c.jogador and hab == "embalo": _impulso(c, 2.5, hv / 100.0)
@@ -954,7 +1042,7 @@ func diferenca(c: Carro) -> float:
 
 # ---------- rebobinar ----------
 func _fotografar() -> void:
-	var f := {"tempo": tempo, "chuva": chuva, "golpes": golpes_dei.duplicate(), "quebrou": quebrou_tregua.duplicate(), "ultra": ultrapassagens, "extra": moedas_extra, "paradas": paradas, "volta_ini": _volta_ini, "voltas": [melhor_volta, parc_melhor, volta_alvo, parc_alvo], "c": []}
+	var f := {"sc": [sc_volta, sc_fase, sc_s, sc_v, sc_t, _relargou], "ras": [rastro, rastro.size(), rastro_melhor, fantasma, fantasma_t], "tempo": tempo, "chuva": chuva, "golpes": golpes_dei.duplicate(), "quebrou": quebrou_tregua.duplicate(), "ultra": ultrapassagens, "extra": moedas_extra, "paradas": paradas, "volta_ini": _volta_ini, "voltas": [melhor_volta, parc_melhor, volta_alvo, parc_alvo], "c": []}
 	for c in carros: f.c.append(c.foto())
 	fotos.append(f)
 	if fotos.size() > int(REBOBINAR_SEG / PASSO_FOTO): fotos.pop_front()
@@ -995,7 +1083,8 @@ func rebobinar() -> Array[Dictionary]:
 	return filme
 
 func restaurar(f: Dictionary) -> void:
-	tempo = f.tempo
+	tempo = f.tempo; sc_volta = f.sc[0]; sc_fase = f.sc[1]; sc_s = f.sc[2]; sc_v = f.sc[3]; sc_t = f.sc[4]; _relargou = f.sc[5]
+	rastro = f.ras[0]; rastro.resize(f.ras[1]); rastro_melhor = f.ras[2]; fantasma = f.ras[3]; fantasma_t = f.ras[4]
 	chuva = f.chuva
 	ultrapassagens = f.ultra; golpes_dei = f.golpes.duplicate(); quebrou_tregua = f.quebrou.duplicate()
 	moedas_extra = f.extra; paradas = f.paradas
@@ -1073,6 +1162,9 @@ func responder(sim: bool, por_tempo := false) -> void:
 	if not por_tempo: radios_resp += 1; _decidiu(r.a if sim else r.b)
 	var msg := ""
 	match r.id:
+		"safety":
+			if sim: pedir_box("chuva" if chuva > 0.4 else "macio"); msg = "Box, box! O pelotão espera"
+			else: msg = "Ficamos. Prepara a relargada!"
 		"chuva":
 			if sim: pedir_box("chuva"); msg = "Copiado, box no fim da volta"
 			else: msg = "Vamos no seco. Segura firme!"

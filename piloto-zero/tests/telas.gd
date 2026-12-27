@@ -229,3 +229,36 @@ func contratados() -> void:
 	m.popup(Carreira.Contratado.new([f.call("tita", false, 100), f.call("chico", false, 0), f.call("beto", false, 0), f.call("iris", false, 500), f.call("fantasma", false, 1500), f.call("tita", false, 100), f.call("yuki", true, 0), f.call("marta", false, 200), f.call("beto", false, 0), f.call("beto", false, 0)])); await esp(.4)
 	var c = m.janelas.get_child(0); while c._i < 10: c._prox(); await esp(.1)
 	await esp(1.0); await foto("k_resumo")
+## Corrida com fantasma, safety car, relargada e cartas novas.
+func pista_nova() -> void:
+	Jogo.d.corridas = 30; Jogo.d.tutorial = true; m.preparar(); await esp(3.4); var pr = m.janelas.get_child(0); pr.sim.sc_volta = 2; pr.sim.chuva_ini = -1.0; pr.sim.chuva = 0.0; pr._ir(); await esp(1.5)
+	var h: Hud = m.tela; var tirou := {}; var g := 0; var s := h.sim; s.dar_carta(s.eu, {"id": "ladrao", "rar": 2}); s.dar_carta(s.eu, {"id": "remendo", "rar": 1})
+	while h._res == null and g < 16000:
+		g += 1; await get_tree().process_frame
+		if h._estado == "contagem" and h._verde: h._tocar_largada()
+		if h._estado == "cartas":
+			if not tirou.has("c"): tirou.c = 1; s.oferta = [{"id": "mergulho", "rar": 1, "fusao": "vampiro", "lv": 1}, {"id": "final", "rar": 3, "fusao": "finale", "lv": 1}, {"id": "remendo", "rar": 0, "fusao": "", "lv": 2}] as Array[Dictionary]; h._desenha_cartas(); await esp(.5); await foto("n_cartas")
+			h._pegar(1 if s.oferta.size() > 1 else 0); continue
+		if s.oferta.is_empty() and h._estado == "corrida":
+			var x := s.fantasma_em()
+			if s.radio.get("id", "") == "safety" and not tirou.has("r"): tirou.r = 1; await esp(.5); await foto("n_radio"); h._responder(false)
+			elif h._radio_no: h._responder(true)
+			if x.x < INF and x.x - s.eu.s > 6 and x.x - s.eu.s < 40 and not tirou.has("f"): tirou.f = 1; await foto("n_fantasma")
+			if s.sc_fase == 1 and s.sc_s - s.eu.s < 45.0 and not tirou.has("sc"): tirou.sc = 1; await foto("n_safety")
+			if s.sc_fase == 1 and s.sc_volta * s.pista.L - s.eu.s < 60 and not tirou.has("s2"): tirou.s2 = 1; await foto("n_safety2")
+			if s.sc_fase == 2 and not tirou.has("b"): tirou.b = 1; await esp(.3); await foto("n_espera")
+			if s.sc_fase == 3 and h._b_rel and h._b_rel.has_meta("v"): await foto("n_verde"); h._relargada()
+			if is_instance_valid(h._balao) and int(s.eu.s / s.pista.L) == s.voltas - 1 and not tirou.has("n"): tirou.n = 1; await esp(.3); await foto("n_narra")
+		if h._estado == "replay" and not tirou.has("p"): tirou.p = 1; await esp(.8); await foto("n_replay")
+	print("fim ", s.eu.colocacao, " fant ", Jogo.d.fantasmas.keys(), " ", tirou.keys())
+## Sequência de dias, desafio da semana, estrelas em lote.
+func rodada6() -> void:
+	Jogo.d.moedas = 3000; Jogo.d.liga = 11; Jogo.d.seq = {"n": 7, "k": Jogo._dias(), "max": 7, "pego": 1}; Jogo.virar_semanal(); var ks: Array = Jogo.d.semanal.m.keys(); Jogo.d.semanal.m[ks[0]].ok = true; Jogo.d.semanal.m[ks[1]].p = 1
+	for q in [["lola", 1, 9], ["rei", 2, 6], ["beto", 3, 30], ["zero", 2, 1]]: if Dados.PILOTOS.has(q[0]): Jogo.d.pilotos[q[0]] = {"e": q[1], "c": q[2]}
+	m.mostrar("inicio"); await esp(1.0); await foto("s_inicio"); m.mostrar("desafios"); await esp(.8); await foto("s_hoje")
+	m.aba_desafios = "pistas"; m.mostrar("desafios"); await esp(.8); await foto("s_pistas"); m.mostrar("sede"); await esp(.8); await foto("s_sede"); m.mostrar("loja"); await esp(.6); await foto("s_loja")
+	m.popup(Telas.Ajustes.new(m)); await esp(.5); await foto("s_ajustes"); m._limpa(); m.mostrar("pilotos"); await esp(.8); await foto("s_pilotos")
+	var ids := Dados.PILOTOS.keys(); var r := []; for i in 10: var id: String = ["zero", "beto", "lola"][i % 3] if i > 1 else ids[i]; (r.append({"id": id, "novo": i == 0, "troco": 0}))
+	for x in r: if not Jogo.d.pilotos.has(x.id): Jogo.d.pilotos[x.id] = {"e": 1, "c": 1}
+	var c := Carreira.Contratado.new(r, m); m.popup(c); c._i = 9; c._prox(); await esp(1.2); await foto("s_resumo"); c.queue_free()
+	Carreira.Pilotos.subir_tudo(m); await esp(.8); await foto("s_subiram"); print("seq ", Jogo.d.seq, " semanal ", Jogo.d.semanal.m.size())

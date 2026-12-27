@@ -306,7 +306,17 @@ class Pilotos extends Telas.Base:
 		else:
 			var b1 := UI.custo(UI.botao("×1", "lima", _sorteia.bind(1, false), "", 30, 84), "moeda", UI.num(Dados.PIL_CUSTO), UI.INK); b1.size_flags_horizontal = SIZE_EXPAND_FILL; h.add_child(b1)
 		var b2 := UI.custo(UI.botao("×10", "ouro", _sorteia.bind(10, false), "", 30, 84), "moeda", UI.num(Dados.PIL_CUSTO * 9), UI.INK); b2.size_flags_horizontal = SIZE_EXPAND_FILL; h.add_child(b2)
+		var es := Jogo.subir_estrelas(true)
+		if es.total > 0 and v.get_child_count() > 2: v.add_child(_lote(es)); v.move_child(v.get_child(-1), 1)
 		vp.add_child(UI.rot("Comum 62%  ·  Raro 27%  ·  Épico 9%  ·  Lendário 2%", 20, UI.INK2, UI.F_TXT, 1))
+	## Subir todas as estrelas prontas de uma vez.
+	func _lote(es: Dictionary) -> Control:
+		var b := UI.botao("Subir todas as estrelas", "verde", func(): subir_tudo(m); _m(), "estrela", 28, 78); UI.custo(b, "moeda", UI.num(es.gasto if es.gasto > 0 else es.total), UI.INK, 28); if es.l.is_empty(): b.modulate = Color(1, 1, 1, .7)
+		return b
+	static func subir_tudo(m) -> void:
+		var r := Jogo.subir_estrelas()
+		if r.l.is_empty(): Som.toca("erro", -6); m.toast("Moedas insuficientes: faltam %s" % UI.num(r.total - Jogo.d.moedas), UI.CORAL); return
+		Som.toca("fusao"); Som.vibra(120); m.popup(Subiram.new(r))
 	func _destaque() -> Control:
 		var d: Dictionary = Dados.PILOTOS[sel]; var tem: bool = Jogo.d.pilotos.has(sel); var e: int = Jogo.d.pilotos[sel].e if tem else 1; var cor: Color = Dados.PIL_COR[d.rar]
 		var p := UI.painel(UI.papel(UI.PAPEL, 24, 8), 16, 14); var v := UI.vb(10); p.add_child(v); var h := UI.hb(16); v.add_child(h)
@@ -340,9 +350,9 @@ class Pilotos extends Telas.Base:
 		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 		var v := UI.vb(0); v.set_anchors_preset(PRESET_FULL_RECT); v.offset_top = 9; b.add_child(v)
 		var q := UI.quadro(id, cor, 128, 13); v.add_child(q); if not tem: q.get_child(0).modulate = Color(.12, .07, .2)
-		v.add_child(UI.rot(d.nome.split(" ")[0] if d.nome.split(" ")[0] != "Doutora" else "Dra. Íris", 23, UI.INK, UI.F_FOR, 1)); v.add_child(UI.estrelas(Jogo.d.pilotos[id].e if tem else 0, 21))
+		v.add_child(UI.rot({"Doutora": "Dra. Íris", "Rei": "Rei Otto"}.get(d.nome.split(" ")[0], d.nome.split(" ")[0]), 23, UI.INK, UI.F_FOR, 1)); v.add_child(UI.estrelas(Jogo.d.pilotos[id].e if tem else 0, 21))
 		if id == Jogo.d.piloto: var s := UI.selo("TITULAR", UI.LIMA, 17); s.position = Vector2(-2, -4); b.add_child(s)
-		elif Jogo.pode_estrela(id): var i := UI.icone("seta_cima", 30, UI.VERDE); i.set_anchors_preset(PRESET_TOP_RIGHT); i.offset_left = -38; i.offset_right = -8; i.offset_top = 12; i.offset_bottom = 42; b.add_child(i)
+		elif Jogo.pode_estrela(id): var pi := UI.painel(UI.est(UI.VERDE, UI.VERDE, 10, UI.TINTA, 3), 4, 4); pi.mouse_filter = MOUSE_FILTER_IGNORE; pi.add_child(UI.icone("seta_cima", 24, UI.TINTA)); pi.set_anchors_preset(PRESET_TOP_RIGHT); pi.grow_horizontal = GROW_DIRECTION_BEGIN; pi.offset_right = -14; pi.offset_top = 14; b.add_child(pi)
 		b.pressed.connect(func(): Som.toca("clique", -6); sel = id; _m())
 		return b
 	func _sorteia(n: int, ficha: bool) -> void:
@@ -351,11 +361,25 @@ class Pilotos extends Telas.Base:
 		var melhor: Dictionary = r[0]
 		for x in r:
 			if x.novo and (not melhor.novo or Dados.PILOTOS[x.id].rar > Dados.PILOTOS[melhor.id].rar): melhor = x
-		sel = melhor.id; _m(); m.popup(Contratado.new(r))
+		sel = melhor.id; _m(); m.popup(Contratado.new(r, m))
+
+## Quem subiu de estrela no lote.
+class Subiram extends Control:
+	var _r: Dictionary
+	func _init(r: Dictionary) -> void: _r = r; set_anchors_preset(PRESET_FULL_RECT)
+	func _ready() -> void:
+		add_child(UI.fundo(Color("ffc33a"), Color("ff8f1f"))); var p := UI.painel(null, 20, 20); p.set_anchors_preset(PRESET_HCENTER_WIDE); p.anchor_top = .5; p.anchor_bottom = .5; p.offset_left = 24; p.offset_right = -30; p.grow_vertical = GROW_DIRECTION_BOTH; add_child(p)
+		var v := UI.vb(14); p.add_child(v); v.add_child(UI.rot("SUBIRAM DE ESTRELA!", 40, UI.INK, UI.F_GRA, 1)); var n: int = _r.l.size(); var g := GridContainer.new(); g.columns = clampi(n, 1, 4); g.size_flags_horizontal = SIZE_SHRINK_CENTER; g.add_theme_constant_override("h_separation", 12); g.add_theme_constant_override("v_separation", 14); v.add_child(g)
+		for i in n:
+			var x: Dictionary = _r.l[i]; var k := UI.vb(4); g.add_child(k); k.add_child(UI.quadro(x.id, Dados.PIL_COR[Dados.PILOTOS[x.id].rar], 136, 16)); k.add_child(UI.estrelas(x.para, 24)); k.add_child(UI.rot("%d → %d" % [x.de, x.para], 23, Color("168a45"), UI.F_FOR, 1)); UI.pop.call_deferred(k, i * .06, .3)
+		var h := UI.hb(6, 1); v.add_child(h); h.add_child(UI.rot("Gastou %s" % UI.num(_r.gasto), 25, UI.INK2, UI.F_FOR)); h.add_child(UI.icone("moeda", 30))
+		if _r.total > _r.gasto: v.add_child(UI.rot("Ainda há estrelas prontas: faltam moedas", 23, UI.INK2, UI.F_FOR, 1))
+		v.add_child(UI.botao("Boa!", "lima", queue_free, "", 34, 92)); Som.toca("vitoria", -6)
 
 class Contratado extends Control:
+	var m
 	var _r: Array; var _i := -1; var _cx: Control
-	func _init(r: Array) -> void: _r = r; set_anchors_preset(PRESET_FULL_RECT)
+	func _init(r: Array, main = null) -> void: _r = r; m = main; set_anchors_preset(PRESET_FULL_RECT)
 	func _ready() -> void:
 		gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed: _prox())
 		_prox()
@@ -387,13 +411,21 @@ class Contratado extends Control:
 		var v := UI.vb(14); p.add_child(v); v.add_child(UI.rot("CONTRATADOS", 40, UI.INK, UI.F_GRA, 1)); var g := GridContainer.new(); g.columns = 5; g.add_theme_constant_override("h_separation", 8); g.add_theme_constant_override("v_separation", 10); g.size_flags_horizontal = SIZE_SHRINK_CENTER; v.add_child(g)
 		var total := 0; var figs := 0
 		for i in _r.size():
-			var x: Dictionary = _r[i]; var k := UI.vb(0); g.add_child(k); k.add_theme_constant_override("separation", 5); var q := UI.quadro(x.id, Dados.PIL_COR[Dados.PILOTOS[x.id].rar], 112, 14); k.add_child(q); k.add_child(_ganho(x, 23)); total += x.troco; figs += 0 if x.novo or x.troco else 1
+			var x: Dictionary = _r[i]; var k := UI.vb(0); g.add_child(k); k.add_theme_constant_override("separation", 5); var q := UI.quadro(x.id, Dados.PIL_COR[Dados.PILOTOS[x.id].rar], 112, 14); k.add_child(q); k.add_child(_ganho(x, 23)); k.add_child(_falta(x)); total += x.troco; figs += 0 if x.novo or x.troco else 1
 			if x.troco: var s := UI.selo("NÍVEL MÁX", UI.TINTA, 14, UI.OURO); s.set_anchors_preset(PRESET_CENTER_BOTTOM); s.grow_horizontal = GROW_DIRECTION_BOTH; s.grow_vertical = GROW_DIRECTION_BEGIN; s.offset_bottom = -5; q.add_child(s)
 			UI.pop.call_deferred(k, i * .05, .3)
 		for q in [[figs, "figurinha", "%d %s: servem para subir estrelas" % [figs, "figurinha" if figs == 1 else "figurinhas"], UI.AZUL], [total, "moeda", "%s moedas de pilotos no nível máximo" % UI.num(total), Color.WHITE]]:
 			if q[0] == 0: continue
 			var h := UI.hb(8, 1); v.add_child(h); h.add_child(UI.icone(q[1], 30, q[3])); h.add_child(UI.rot(q[2], 23, UI.INK, UI.F_FOR))
+		var es := Jogo.subir_estrelas(true)
+		if not es.l.is_empty() and m: v.add_child(UI.custo(UI.botao("Subir todas as estrelas", "verde", func(): queue_free(); Pilotos.subir_tudo(m); m.tela_mudou(), "estrela", 28, 84), "moeda", UI.num(es.gasto), UI.INK, 28))
 		v.add_child(UI.botao("Continuar", "lima", queue_free, "", 34, 92)); Som.toca("moeda")
+	## Quanto falta de figurinha para a próxima estrela deste piloto.
+	func _falta(x: Dictionary) -> Control:
+		var pl: Dictionary = Jogo.d.pilotos[x.id]; var v := UI.vb(1); v.mouse_filter = MOUSE_FILTER_IGNORE; v.custom_minimum_size.y = 34
+		if pl.e >= 5: return v
+		var q: int = Dados.ESTRELA_COPIAS[pl.e - 1]; var ok: bool = pl.c >= q; var b := Desenhos.Barra.new(9); b.v = clampf(float(pl.c) / q, 0, 1); b.cor = UI.VERDE if ok else UI.AZUL; v.add_child(b)
+		var h := UI.hb(3, 1); v.add_child(h); h.add_child(UI.rot("pronta!" if ok else "%d/%d" % [pl.c, q], 19, Color("168a45") if ok else UI.INK2, UI.F_FOR)); h.add_child(UI.icone("estrela", 18, UI.OURO.darkened(.1))); return v
 	## O que este piloto rendeu: contratação nova, figurinha ou moedas. Cada um com cor e ícone próprios.
 	func _ganho(x: Dictionary, tam: int) -> Control:
 		var cor: Color = UI.LIMA if x.novo else (UI.OURO if x.troco else Color("bfe0ff"))

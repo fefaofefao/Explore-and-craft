@@ -127,6 +127,7 @@ func _process(dt: float) -> void:
 		_posicionar(0.0)
 	mundo.clima(sim.chuva)
 	if filme.is_empty(): _camera(dt)
+	_ver_fantasma(dt); _ver_safety(dt)
 	_chuva.emitting = sim.chuva > 0.12
 	_chuva.global_position = cam.global_position - cam.global_basis.z * 14.0 + Vector3.UP * 8.0
 	var eu := sim.eu
@@ -200,6 +201,52 @@ func _por(c: Corrida.Carro, v: Carro3D, s: float, d: float, vd: float, dt: float
 	if dt > 0.0: v.animar(dt, c.v, -clampf(k * 9.0 + yaw * 0.8, -0.45, 0.45), clampf(k * c.v * c.v * 0.0009, -0.06, 0.06), 0.02 if c.freando else (-0.012 if c.boost_t > 0 else 0.0))
 	if not c.jogador and cam: v.leve(cam.global_position.distance_to(v.global_position))
 	v.mat.set_shader_parameter("freio", 1.0 if c.freando or c.box_fase == 1 else 0.0)
+
+# ---------- volta fantasma e safety car ----------
+var fant: Carro3D
+func _ver_fantasma(dt: float) -> void:
+	var x := sim.fantasma_em() if Jogo.d.fantasma and filme.is_empty() and modo_cam in ["perseguir", "escolha"] else Vector2(INF, 0)
+	var gap := sim.eu.s - x.x
+	var ve := x.x < INF and absf(gap) < 170.0 and not (gap > 5.2 and gap < 13.0)
+	if fant == null:
+		if not ve: return
+		fant = Carro3D.new(); mundo.add_child(fant); fant.fantasma()
+	fant.visible = ve
+	if not ve: return
+	var fr := sim.pista.frente(x.x); fant.position = sim.pista.ponto(x.x, x.y) + Vector3.UP * .04; fant.basis = Basis.looking_at(fr, Vector3.UP)
+	fant.animar(0.0 if pausado else dt, 60.0, 0.0); fant.some(clampf((absf(gap) - 1.5) / 7.0, .12, 1.0) * clampf((170.0 - absf(gap)) / 40.0, 0.0, 1.0))
+var _sc3: Node3D; var _sc_luz: Array[StandardMaterial3D] = []
+func _ver_safety(dt: float) -> void:
+	var ve := (sim.safety() or (sim.sc_fase == 3 and sim.tempo - sim.sc_t < 6.0)) and filme.is_empty() and modo_cam in ["perseguir", "escolha"]
+	if _sc3 == null:
+		if not ve: return
+		_faz_safety()
+	_sc3.visible = ve
+	if not ve: return
+	var s := sim.sc_s + (0.0 if sim.sc_fase < 3 else (sim.tempo - sim.sc_t) * 78.0)
+	var d := sim.pista.linha_em(s) * .5
+	_sc3.position = sim.pista.ponto(s, d) + Vector3.UP * .02; _sc3.basis = Basis.looking_at(sim.pista.frente(s), Vector3.UP)
+	for i in 2: _sc_luz[i].emission_energy_multiplier = (3.2 if fmod(_cam_t * 2.6 + i * .5, 1.0) < .5 else .15) if sim.sc_fase == 1 else 0.0
+	for r in _sc3.get_children(): if r.has_meta("roda"): r.rotate_object_local(Vector3.UP, -sim.sc_v / .36 * (0.0 if pausado else dt))
+## Cupê branco com faixas e barra de luz. A frente aponta para -Z, como os monopostos.
+func _faz_safety() -> void:
+	_sc3 = Node3D.new(); mundo.add_child(_sc3); var g := Malha.new(); var tr := ShaderMaterial.new(); tr.shader = preload("res://assets/shaders/contorno.gdshader")
+	g.pinta(Color("fff6e6")); g.loft([[-2.35, 0, .70, .28, .52, 3.0], [-2.15, 0, .88, .22, .66, 3.5], [-1.2, 0, .97, .20, .80, 4.0], [0.0, 0, .98, .20, .86, 4.0], [1.2, 0, .99, .20, .88, 4.0], [2.05, 0, .92, .24, .84, 3.5], [2.25, 0, .80, .32, .74, 3.0]], 18)
+	g.pinta(Color("20183a")); g.loft([[-.95, 0, .60, .76, .82, 3.0], [-.25, 0, .72, .78, 1.24, 3.0], [.55, 0, .72, .78, 1.28, 3.0], [1.75, 0, .62, .80, .90, 3.0]], 16)
+	g.pinta(Color("ff8a1f")); g.loft([[-.30, 0, .60, 1.16, 1.27, 2.5], [.55, 0, .60, 1.18, 1.31, 2.5], [.80, 0, .56, 1.10, 1.26, 2.5]], 12)
+	for l in [-1, 1]:
+		g.pinta(Color("ff8a1f")); g.caixa(Vector3(l * .985, .56, .1), Vector3(.05, .20, 2.9)); g.pinta(Color("20183a")); g.caixa(Vector3(l * .99, .38, .1), Vector3(.05, .10, 2.7))
+		g.pinta(Color("fff3a0")); g.caixa(Vector3(l * .62, .56, -2.20), Vector3(.34, .12, .16)); g.pinta(Color("ff2a3c")); g.caixa(Vector3(l * .60, .64, 2.20), Vector3(.40, .11, .12)); g.pinta(Color("20183a")); g.caixa(Vector3(l * .6, 1.02, 2.0), Vector3(.06, .28, .16))
+	g.caixa(Vector3(0, 1.17, 2.05), Vector3(1.7, .06, .42)); g.pinta(Color("ff8a1f")); g.caixa(Vector3(0, .84, -1.55), Vector3(.5, .05, 1.0)); g.pinta(Color("20183a")); g.caixa(Vector3(0, .34, 2.24), Vector3(1.1, .16, .1))
+	var vc: StandardMaterial3D = mundo._vc().duplicate(); vc.next_pass = tr; _sc3.add_child(g.no(vc))
+	for k in 4:
+		var w := Malha.new(); w.pinta(Color("17122a")); w.cone(Vector3(0, -.14, 0), Vector3(0, .14, 0), .36, .36, 16, true); w.pinta(Color("ffc21a"))
+		for a in 5: w.caixa(Vector3(cos(a * TAU / 5) * .13, 0, sin(a * TAU / 5) * .13), Vector3(.09, .31, .09))
+		var n := w.no(vc, false); n.position = Vector3((-.88 if k % 2 == 0 else .88), .36, -1.42 if k < 2 else 1.38); n.rotation.z = PI * .5; n.set_meta("roda", true); _sc3.add_child(n)
+	for i in 2:
+		var m := StandardMaterial3D.new(); m.albedo_color = Color("ff9a1f"); m.emission_enabled = true; m.emission = Color("ffa61f"); _sc_luz.append(m)
+		var b := Malha.new(); b.caixa(Vector3(-.30 + i * .60, 1.41, .22), Vector3(.52, .17, .26), Basis.IDENTITY, .85); var bn := b.no(m, false); _sc3.add_child(bn)
+	var t := mundo._letreiro("SAFETY", .34, Color("20183a")); t.position = Vector3(0, .54, 2.31); _sc3.add_child(t)
 
 func trocar_pneu(c: Corrida.Carro) -> void:
 	carros[c.id].pneu(Dados.COMPOSTOS[c.composto].cor)

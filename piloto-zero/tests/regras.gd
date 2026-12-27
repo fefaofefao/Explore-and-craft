@@ -85,6 +85,22 @@ func _ready() -> void:
 	var unicos := {}; for k in nms: unicos[k] = 1
 	ok("%d títulos, nenhum repetido" % nms.size(), unicos.size() == nms.size() and nms.size() == Jogo.titulos_total())
 	Jogo.d.piloto = "zero"; Jogo.d.rosto = "kira"; ok("rosto escolhido não troca o titular", Jogo.rosto() == "kira" and Jogo.d.piloto == "zero"); Jogo.d.rosto = "xx"; ok("rosto inválido volta ao titular", Jogo.rosto() == "zero"); Jogo.d.rosto = ""
+	# sequência de dias
+	Jogo.dia_teste = "2027-01-04"; Jogo.d.seq = {"n": 0, "k": 0, "max": 0, "pego": 0}; ok("1º dia conta", Jogo._dia_seguido() == 1 and Jogo._dia_seguido() == 0)
+	Jogo.dia_teste = "2027-01-05"; Jogo._dia_seguido(); Jogo.dia_teste = "2027-01-06"; ok("3 dias seguidos", Jogo._dia_seguido() == 3 and Jogo.seq_pronta()); var gs: int = Jogo.d.gemas; ok("marco paga uma vez", Jogo.pegar_seq() == [3, 0, 15] and Jogo.d.gemas == gs + 15 and Jogo.pegar_seq().is_empty())
+	Jogo.dia_teste = "2027-01-08"; ok("faltar um dia recua dois", Jogo.seq_viva() == 1 and Jogo._dia_seguido() == 2); Jogo.dia_teste = "2027-03-01"; ok("sumiu: recomeça do 1", Jogo._dia_seguido() == 1); Jogo.d.seq.max = 95; Jogo.d.seq.pego = 4; ok("depois de 30, a cada 30", Jogo.pegar_seq()[0] == 60 and Jogo.pegar_seq()[0] == 90 and not Jogo.seq_pronta())
+	# desafio da semana
+	Jogo.d.liga = 5; Jogo.d.final = false; Jogo.d.semanal = {"k": -1, "m": {}, "bau": false}; Jogo.virar_semanal(); ok("um desafio por pista aberta, sem repetir", Jogo.d.semanal.m.size() == Dados.pistas_abertas(5).size() and Jogo.d.semanal.m.values().map(func(x): return x.i).all(func(i): return Jogo.d.semanal.m.values().filter(func(x): return x.i == i).size() == 1))
+	Jogo.d.semanal.m.baia = {"i": 1, "p": 0, "ok": false}; r = termina(nova("baia"), 1); ok("vitória conta", r.dsem.p == 1 and not r.dsem.ok); r = termina(nova("baia"), 2); ok("2º lugar não conta", r.dsem.is_empty()); r = termina(nova("baia"), 1); ok("completa e paga", r.dsem.ok and termina(nova("baia"), 1).dsem.is_empty())
+	ok("baú fechado até fazer todos", not Jogo.abrir_bau_semana()); for k in Jogo.d.semanal.m: Jogo.d.semanal.m[k].ok = true
+	var fi: int = Jogo.d.fichas; ok("baú da semana uma vez", Jogo.abrir_bau_semana() and Jogo.d.fichas == fi + 2 and not Jogo.abrir_bau_semana()); Jogo.dia_teste = "2027-03-08"; Jogo.virar_semanal(); ok("segunda renova", not Jogo.d.semanal.bau and not Jogo.semanal_pronta()); Jogo.dia_teste = ""
+	# estrelas em lote
+	Jogo.d.pilotos = {"zero": {"e": 1, "c": 6}, "lola": {"e": 1, "c": 2}, "beto": {"e": 5, "c": 0}}; Jogo.d.piloto = "zero"; Jogo.d.moedas = 850; var ec := Jogo.subir_estrelas(true); ok("conta sem gastar", ec.gasto == 800 and ec.total == 1000 and Jogo.d.moedas == 850 and Jogo.d.pilotos.zero.e == 1)
+	ec = Jogo.subir_estrelas(); ok("titular primeiro, sem estourar as moedas", Jogo.d.moedas == 50 and Jogo.d.pilotos.zero == {"e": 3, "c": 1} and Jogo.d.pilotos.lola.e == 1); Jogo.d.moedas = 200; Jogo.subir_estrelas(); ok("o resto sobe depois", Jogo.d.pilotos.lola == {"e": 2, "c": 0} and Jogo.d.moedas == 0)
+	# fantasma: só troca por volta melhor
+	Jogo.d.fantasmas = {}; c = nova("baia"); c.melhor_volta = 30.0; for i in 240: c.rastro_melhor.append(float(i))
+	termina(c, 4); ok("fantasma guardado", Jogo.d.fantasmas.baia.t == 30.0); c.melhor_volta = 31.0; termina(c, 4); ok("volta pior não troca", Jogo.d.fantasmas.baia.t == 30.0)
+	for q in [["Adreno (TM) 610", 0], ["Adreno (TM) 619", 1], ["Adreno (TM) 740", 2], ["Mali-G52 MC2", 0], ["Mali-G57 MC2", 1], ["Mali-G710 MC10", 2], ["Mali-T830", 0], ["PowerVR Rogue GE8320", 0], ["Xclipse 940", 2]]: ok("gráfico inicial de " + q[0], load("res://src/main.gd").nivel_da_gpu(q[0]) == q[1])
 	# ida e volta pelo arquivo (números viram decimais no JSON)
 	Jogo.d.titulo = "box:1"; Jogo.d.pistas = {"baia": 7}; var j = JSON.parse_string(JSON.stringify(Jogo.d)); Jogo.d = Jogo.novo(); for k in j: Jogo.d[k] = Jogo._tipo(Jogo.d.get(k), j[k])
 	for k in Jogo.d.pistas: Jogo.d.pistas[k] = int(Jogo.d.pistas[k])

@@ -187,6 +187,11 @@ static func botao(txt: String, tipo := "escuro", acao := Callable(), icon := "",
 		if acao.is_valid(): acao.call())
 	return b
 
+## Bolinha vermelha com a quantidade de coisas esperando ("!" quando não há número).
+static func conta(b: Control, n := 0, dy := -10.0) -> void:
+	var p := PanelContainer.new(); var e := est(CORAL, CORAL, 17, PAPEL, 4); e.margens(9, 0); p.add_theme_stylebox_override("panel", e); p.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.custom_minimum_size = Vector2(34, 34)
+	p.add_child(rot(str(mini(n, 99)) if n > 0 else "!", 21, TXT, F_NUM, 1)); p.set_anchors_preset(Control.PRESET_TOP_RIGHT); p.grow_horizontal = Control.GROW_DIRECTION_BEGIN; p.offset_right = 7; p.offset_top = dy; b.add_child(p)
+
 static func _largura(b: Button, h: HBoxContainer) -> void:
 	h.minimum_size_changed.connect(func(): b.custom_minimum_size.x = maxf(b.custom_minimum_size.x, h.get_combined_minimum_size().x + 34))
 

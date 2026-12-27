@@ -26,7 +26,7 @@ func _pistas() -> void:
 func correr(p: Pista, forca: float, liga: int, estilo: int, semente: int, extra := {}) -> Corrida:
 	var a := {}
 	for s in Dados.SLOTS: a[s] = forca
-	var c := Corrida.new(p, {"attr": a}.merged(extra), liga, semente)
+	var c := Corrida.new(p, {"safety": .3, "attr": a}.merged(extra), liga, semente)
 	c.eu.composto = "chuva" if c.chuva > 0.5 and estilo > 0 else "duro"
 	c.auto = estilo == 0
 	c.usa_radio = estilo == 2
