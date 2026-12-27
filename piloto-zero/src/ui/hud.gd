@@ -50,7 +50,7 @@ func montar(vista: Corrida3D, margem: float) -> void:
 		var pt := ColorRect.new(); pt.color = c.cor; pt.custom_minimum_size = Vector2(6, 20); pt.size_flags_vertical = SIZE_SHRINK_CENTER; pt.mouse_filter = MOUSE_FILTER_IGNORE; h.add_child(pt)
 		if c.nome == sim.nemesis: h.add_child(UI.icone("nemesis", 24, UI.CORAL))
 		h.add_child(UI.rot(c.nome, 22, UI.INK, UI.F_FOR))
-		et.add_child(p); etiquetas[c.id] = p; p.visible = false
+		var su := Node2D.new(); et.add_child(su); su.add_child(p); etiquetas[c.id] = p; su.visible = false   # quem anda é o suporte: mover a etiqueta a redesenharia todo quadro
 	_et_f = UI.painel(UI.est(Color("bff4ff"), Color("bff4ff"), 9, UI.TINTA, 3), 10, 2); _et_f.mouse_filter = MOUSE_FILTER_IGNORE; _et_f.add_child(UI.rot("Seu recorde", 20, UI.INK, UI.F_FOR)); et.add_child(_et_f); _et_f.visible = false
 	_esquerda(); _direita(); _baixo()
 	aviso_box = UI.vb(8); aviso_box.set_anchors_preset(PRESET_TOP_WIDE); aviso_box.offset_top = topo + 584; aviso_box.alignment = BoxContainer.ALIGNMENT_BEGIN; add_child(aviso_box)
@@ -110,9 +110,12 @@ func _baixo() -> void:
 	_marca_modo(); _marca_auto()
 
 func _liga(b: Button, on: bool, cor: Color) -> void:
+	if b.has_meta("on") and b.get_meta("on") == on: return
+	b.set_meta("on", on)
 	for k in ["normal", "hover"]:
 		var e: Estilo = b.get_theme_stylebox(k)
-		e.a = cor if on else Color("3a2760"); e.b = cor.darkened(0.3) if on else Color("1f1238")
+		if not e.has_meta("base"): e.set_meta("base", [e.a, e.b] if b == b_box else [Color("3a2760"), Color("1f1238")])
+		e.a = cor if on else e.get_meta("base")[0]; e.b = cor.darkened(0.3) if on else e.get_meta("base")[1]
 	for f in b.get_node("H").get_children():
 		if f is Label: f.add_theme_color_override("font_color", UI.TINTA if on and cor.get_luminance() > 0.45 else UI.TXT)
 		else: f.modulate = UI.TINTA if on and cor.get_luminance() > 0.45 else UI.TXT
@@ -302,14 +305,12 @@ func _pintar(dt: float) -> void:
 			li.cor.color = c.cor; li.nome.text = c.nome
 			if li.get("q", "") != c.nome: li.q = c.nome; li.ft.texture = load("res://assets/retratos/%s.png" % (Jogo.rosto() if c.jogador else Dados.rival(c.nome).foto))
 			li.gap.text = "LÍDER" if i == 0 else ("BOX" if c.box_fase > 0 else "+" + UI.dec(sim.diferenca(c)))
-			var est: StyleBox
-			if c.jogador: est = UI.est(UI.LIMA, UI.LIMA, 8, Color(0, 0, 0, 0), 0)
-			else: est = UI.est(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 6, Color(0, 0, 0, 0), 0)
-			if li.get("j", null) != c.jogador:
-				(est as Estilo).margens(8, 2); li.p.add_theme_stylebox_override("panel", est); li.j = c.jogador
+			var tipo := 2 if c.jogador else (1 if c.nome == sim.nemesis else 0)
+			if li.get("j", -1) != tipo:
+				var est := UI.est(UI.LIMA, UI.LIMA, 8, Color(0, 0, 0, 0), 0) if c.jogador else UI.est(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 6, Color(0, 0, 0, 0), 0)
+				est.margens(8, 2); li.p.add_theme_stylebox_override("panel", est); li.j = tipo
 				for k in ["n", "nome", "gap"]: li[k].add_theme_color_override("font_color", UI.TINTA if c.jogador else (UI.TXT if k != "gap" else UI.TXT2))
-			if c.nome == sim.nemesis: li.nome.add_theme_color_override("font_color", UI.CORAL)
-			elif not c.jogador: li.nome.add_theme_color_override("font_color", UI.TXT)
+				if tipo == 1: li.nome.add_theme_color_override("font_color", UI.CORAL)
 		_ver_ativas(); ativas.modulate.a = .45 if sim.safety() else 1.0
 		b_reb.disabled = not sim.pode_rebobinar() or _estado != "corrida"
 		b_reb.modulate.a = 0.45 if b_reb.disabled else 1.0
@@ -321,7 +322,7 @@ func _pintar(dt: float) -> void:
 		if sim.auto or eu.modo != get_meta("modo", -1): set_meta("modo", eu.modo); _marca_modo()
 		l_aposta.visible = not sim.aposta.is_empty()
 		if l_aposta.visible: l_aposta.text = "Aposta: %d/%d  ·  %d s" % [sim.ultrapassagens - sim.aposta.base, sim.aposta.meta, int(sim.aposta.t)]
-	if _n % 2 == 0:
+	if _n % 3 == 0:
 		mapa.carros = []
 		for i in range(7, -1, -1):
 			var c := sim.ordem[i]
@@ -329,7 +330,7 @@ func _pintar(dt: float) -> void:
 		mapa.vazados = []
 		if v.fant and v.fant.visible: mapa.vazados.append([v.fant.position, Color("8ff0ff"), 7.0])
 		if sim.safety(): mapa.carros.append([sim.pista.ponto(sim.sc_s, 0.0), Color("ff8a1f"), 7.0])
-		mapa.carros.append([v.carros[eu.id].position, UI.LIMA, 8.0]); mapa.queue_redraw()
+		mapa.carros.append([v.carros[eu.id].position, UI.LIMA, 8.0]); mapa.mover()
 	if _et_f:
 		var gf := sim.fantasma_em().x - eu.s; var wf := v.fant.global_position + Vector3.UP * 1.5 if v.fant else Vector3.ZERO
 		_et_f.visible = v.fant != null and v.fant.visible and _estado == "corrida" and gf > 6.0 and gf < 90.0 and not v.cam.is_position_behind(wf)
@@ -340,16 +341,17 @@ func _pintar(dt: float) -> void:
 	for i in 8:
 		var c: Corrida.Carro = sim.ordem[7 - i]
 		if c.jogador: continue
-		var e: Control = etiquetas[c.id]; var g := c.s - eu.s
+		var e: Control = etiquetas[c.id]; var no: Node2D = e.get_parent(); var g := c.s - eu.s
 		var w := v.carros[c.id].global_position + Vector3.UP * 1.75
-		e.visible = mostra and g > 1.0 and g < 110.0 and not v.cam.is_position_behind(w)
-		if e.visible:
-			var esc := clampf(1.15 - g / 110.0, 0.42, 1.0); e.scale = Vector2(esc, esc)
+		no.visible = mostra and g > 1.0 and g < 110.0 and not v.cam.is_position_behind(w)
+		if no.visible:
+			var esc := clampf(1.15 - g / 110.0, 0.42, 1.0); no.scale = Vector2(esc, esc)
 			var q := v.cam.unproject_position(w) - Vector2(e.size.x * 0.5, e.size.y) * esc
 			var r := Rect2(q, e.size * esc)
 			for u in usados:
 				if u.intersects(r): r.position.y = u.position.y - r.size.y - 3
-			usados.append(r); e.position = r.position; e.modulate.a = clampf((110.0 - g) / 30.0, 0, 1)
+			usados.append(r); no.position = r.position
+			no.modulate.a = clampf((110.0 - g) / 30.0, 0, 1)
 
 func _ver_ativas() -> void:
 	var eu := sim.eu
@@ -386,7 +388,7 @@ func _cn(c: Corrida.Carro) -> Color: return UI.LIMA if c.jogador else UI.TXT
 
 func _eventos() -> void:
 	while not sim.eventos.is_empty():
-		var e: Dictionary = sim.eventos.pop_front()
+		var e: Dictionary = sim.eventos.pop_front(); Diario.marca = "evento " + str(e.t)
 		match e.t:
 			"portao": _abrir_cartas()
 			"carta":

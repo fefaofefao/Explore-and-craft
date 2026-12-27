@@ -28,7 +28,12 @@ func _ready() -> void:
 	_toasts = UI.vb(8); _toasts.set_anchors_preset(Control.PRESET_TOP_WIDE); _toasts.offset_top = margem + 160
 	veu = ColorRect.new(); veu.color = UI.TINTA; veu.set_anchors_preset(Control.PRESET_FULL_RECT); veu.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(janelas); ui.add_child(_toasts); ui.add_child(veu)
-	mostrar("inicio")
+	await mostrar("inicio")   # a troca de tela fecha as janelas: o relatório só pode abrir depois dela
+	if not Jogo.sem_salvar:
+		var r := Diario.relatorio(); Diario.ligar()
+		if r != "":
+			if Jogo.d.qual_auto and Jogo.d.q_nivel > 0: Jogo.d.q_nivel -= 1; Jogo.d.q_teto = Jogo.d.q_nivel; Jogo.d.q_dia = Jogo.hoje(); Jogo.salvar(); qualidade()
+			popup(Telas.Travou.new(self, r))
 
 func _margens() -> void:
 	var j := get_window().size; var s := DisplayServer.get_display_safe_area()
@@ -48,9 +53,10 @@ func qualidade() -> void:
 		if Jogo.d.qual_auto and (Jogo.d.gpu != "" or Jogo.d.fps == 0): Jogo.d.q_nivel = nivel_da_gpu(gpu); Jogo.d.q_teto = 3
 		Jogo.d.gpu = gpu
 	var q := nivel()
-	get_viewport().scaling_3d_scale = [0.55, 0.68, 0.85, 1.0][q]
+	# telas de 1440 pontos ou mais: o 3D para em 1080 de largura (no Ultra a placa desenhava quase o dobro sem ganho visível)
+	get_viewport().scaling_3d_scale = [0.55, 0.68, 0.85, 1.0][q] * minf(1.0, 1080.0 / maxf(1.0, get_window().size.x))
 	get_viewport().msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][q]
-	RenderingServer.directional_shadow_atlas_set_size(1024 if q < 2 else 2048, true)
+	if nome_tela != "corrida": RenderingServer.directional_shadow_atlas_set_size(1024 if q < 2 else 2048, true)   # no meio da corrida não recria a sombra
 	Mundo.detalhe = q; Carro3D.traco_max = [16.0, 26.0, 38.0, 38.0][q]; Carro3D.leve_max = [8.0, 11.0, 15.0, 24.0][q]
 	var mu: Mundo = fundo if fundo is Mundo else (fundo.mundo if fundo is Corrida3D else null)
 	if mu: mu.qualidade()
@@ -67,7 +73,7 @@ func _mede() -> void:
 	if agora < _jan_t: _jan_n = 0; return
 	_jan_n += 1
 	if agora - _jan_t < 2500: return
-	avaliar(_jan_n * 1000.0 / (agora - _jan_t)); _jan_t = agora; _jan_n = 0
+	var fps := _jan_n * 1000.0 / (agora - _jan_t); Diario.anotar(fps, "nível %d" % nivel()); avaliar(fps); _jan_t = agora; _jan_n = 0
 
 ## Recebe os quadros por segundo de uma janela de 2,5 s. Desce na hora; só sobe entre corridas.
 func avaliar(fps: float) -> void:
@@ -186,7 +192,7 @@ func _gira_camera() -> void:
 	_cam_ini.look_at(c.position + Vector3.UP * .35)
 
 func _process(dt: float) -> void:
-	_t += dt; _mede()
+	_t += dt; Diario.bate(); _mede()
 	if _cam_ini and is_instance_valid(_cam_ini): _gira_camera()
 
 func tela_mudou() -> void:
@@ -240,11 +246,14 @@ func correr(sim: Corrida) -> void:
 	Som.musica("")
 	var h := Hud.new(); tela = h; ui.add_child(h); ui.move_child(h, 0); h.montar(v, margem); h.sair.connect(_sair)
 	nome_tela = "corrida"; _ocupado = false
+	if not Jogo.sem_salvar:
+		var j := get_window().size
+		Diario.comecar("%s · Android %s · %s\n%s · tela %dx%d · nível %d · %s · 2x %s · auto %s" % [ProjectSettings.get_setting("application/config/version"), OS.get_version(), OS.get_model_name(), RenderingServer.get_video_adapter_name(), j.x, j.y, nivel(), sim.pista.info.id, Jogo.d.vel2, Jogo.d.auto])
 	await get_tree().process_frame
 	_escurece(0.0, .4)
 
 func _sair(d: String) -> void:
-	fim_medicao(); Jogo.salvar()
+	Diario.terminar(); fim_medicao(); nome_tela = ""; qualidade(); Jogo.salvar()
 	if d == "revanche":
 		await _ir_para("inicio"); preparar("", _duelo)
 	elif d == "corrida":
@@ -254,6 +263,9 @@ func _ir_para(n: String) -> void:
 	await mostrar(n)
 
 func _notification(q: int) -> void:
+	if q == NOTIFICATION_APPLICATION_PAUSED: Diario.pausar(true); _jan_t = 0
+	elif q == NOTIFICATION_APPLICATION_RESUMED: Diario.pausar(false); _jan_t = 0
+	elif q == NOTIFICATION_EXIT_TREE: Diario.desligar()
 	if q == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if janelas and janelas.get_child_count() > 0: janelas.get_child(-1).queue_free()
 		elif nome_tela in ["garagem", "loja", "passe", "pilotos", "carreira", "desafios", "sede"]: mostrar("inicio")

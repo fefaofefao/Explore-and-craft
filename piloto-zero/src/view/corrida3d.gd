@@ -65,6 +65,17 @@ func montar(s: Corrida) -> void:
 	mundo.add_child(_chuva)
 	_posicionar(0.0)
 	_camera(0.016, true)
+	_aquecer()
+
+## Fantasma e safety car nascem na carga e são desenhados com a tela ainda escura: se surgissem no meio da
+## corrida, o celular pararia para montar as malhas e compilar os shaders deles.
+var _quente := 0
+func _aquecer() -> void:
+	if Jogo.d.fantasma: fant = Carro3D.new(); mundo.add_child(fant); fant.fantasma(); fant.some(.12)
+	if sim.sc_volta > 0: _faz_safety()
+	var n := 0
+	for q in [fant, _sc3]: if q: q.position = cam.global_position - cam.global_basis.z * (14.0 + n * 6.0); n += 1
+	_quente = 3
 
 static func fofo() -> GradientTexture2D:
 	if _tex == null:
@@ -119,6 +130,7 @@ func _process(dt: float) -> void:
 		_esc = move_toward(_esc, escala, dt * 5.0)
 		var d := dt * _esc
 		var n := maxi(1, int(ceilf(d / 0.0185)))
+		Diario.marca = "simulação"
 		for i in n:
 			sim.passo(d / n)
 			if not sim.oferta.is_empty(): break
@@ -127,7 +139,9 @@ func _process(dt: float) -> void:
 		_posicionar(0.0)
 	mundo.clima(sim.chuva)
 	if filme.is_empty(): _camera(dt)
-	_ver_fantasma(dt); _ver_safety(dt)
+	if _quente > 0: _quente -= 1
+	else: _ver_fantasma(dt); _ver_safety(dt)
+	Diario.marca = "quadro"
 	_chuva.emitting = sim.chuva > 0.12
 	_chuva.global_position = cam.global_position - cam.global_basis.z * 14.0 + Vector3.UP * 8.0
 	var eu := sim.eu

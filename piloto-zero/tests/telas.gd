@@ -271,3 +271,5 @@ func inicio() -> void:
 ## Barra de baixo com cada aba aberta.
 func barra() -> void:
 	for q in ["inicio", "loja", "garagem", "pilotos", "carreira", "desafios"]: m.mostrar(q); await esp(1.0); await foto("b_" + q)
+func travou() -> void:
+	m.popup(Telas.Travou.new(m, "1.10.3 · Android 15 · Modelo\nAdreno (TM) 830 · tela 1440x3200 · nível 3 · baia · 2x false · auto true\nCongelou na etapa: simulação, aos 41 s\n" + "\n".join(range(14).map(func(i): return "%3d s · 58 q/s · uso 612 · livre 3900 · vídeo 140 · nós 560 · nível 3" % (i * 3))))); await esp(.6); await foto("travou")

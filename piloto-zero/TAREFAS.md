@@ -42,6 +42,14 @@ Fora do ciclo (só com decisão do dono do jogo): publicação na Play Store, an
 - Recorde da pista aparece antes da corrida, a diferença para ele é mostrada ao vivo e cada volta é comparada. Volta desfeita pelo Rebobinar não conta mais como recorde.
 - Vinhetas próprias para duelo, pódio e jornal (`tools/gera_audio.py vinhetas`).
 
+## Feito na 1.10.3 (o jogador relatou: "lag e travou no meio da partida", na 1.10.2)
+- Causa NÃO confirmada: 30 corridas simuladas sem crescimento de memória, nós ou tempo por quadro. Só um relatório do aparelho diz.
+- Caixa-preta (`src/core/diario.gd`): se a corrida cair ou congelar, a abertura seguinte mostra o relatório com "Copiar". Teste `diario.tscn`.
+- Fantasma e safety car são montados na carga, não mais no meio da corrida.
+- Tela da corrida: de cerca de 500 para 185 redesenhos por segundo (`desenha.tscn`).
+- Telas de 1440: o 3D para em 1080 de largura. A sombra não é recriada durante a corrida.
+- `vida.tscn`: corridas seguidas, automáticas ou manuais, medindo o que cresce.
+
 ## Feito na 1.10.2
 - Barra de baixo com objetos 3D (loja, caixa de ferramentas, bandeira, capacete, mapa) e a aba aberta subindo em uma placa lima. Modelos `nav_*` em `tools/ferreiro.py`.
 

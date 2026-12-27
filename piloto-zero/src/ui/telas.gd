@@ -347,6 +347,14 @@ class Janela extends Control:
 		UI.pop.call_deferred(pn, 0.0, .85)
 	func fechar() -> void: queue_free()
 
+## A última corrida não terminou: mostra a caixa-preta para o jogador mandar.
+class Travou extends Janela:
+	func _init(main, txt: String) -> void:
+		super(main); abrir("O jogo travou", 30)
+		for q in [["Sua última corrida parou no meio. Seu progresso está salvo e, no Auto, os gráficos começam um nível mais leves hoje.", 25, UI.INK], [txt, 17, UI.INK2]]:
+			var l := UI.rot(q[0], q[1], q[2], UI.F_TXT); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; vb.add_child(l)
+		vb.add_child(UI.botao("Copiar relatório", "lima", func(): DisplayServer.clipboard_set("PILOTO ZERO\n" + txt); m.toast("Copiado! Agora é só colar na conversa", UI.LIMA), "", 28, 84))
+
 ## Quem você é: um cartão que já mostra a escolha, e três abas (rosto, título, números).
 class Perfil extends Janela:
 	const ALT := 640.0

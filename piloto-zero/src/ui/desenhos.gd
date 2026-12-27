@@ -22,7 +22,11 @@ class Capa extends Control:
 
 class Barra extends Control:
 	var v := 0.5: 
-		set(x): v = x; queue_redraw()
+		set(x):
+			if x == v: return
+			v = x; var q := roundi(x * gomos) if gomos > 0 else roundi(x * size.x * .5)   # só redesenha quando muda na tela
+			if q != _q: _q = q; queue_redraw()
+	var _q := -1
 	var cor := UI.LIMA:
 		set(x): 
 			if cor != x: cor = x; queue_redraw()
@@ -82,12 +86,15 @@ class Mapa extends Control:
 	var _esc := 1.0
 	func _init(pista: Pista = null, l := 7.0) -> void:
 		larg = l; mouse_filter = MOUSE_FILTER_IGNORE
+		_pontos = Control.new(); _pontos.set_anchors_preset(PRESET_FULL_RECT); _pontos.mouse_filter = MOUSE_FILTER_IGNORE; add_child(_pontos); _pontos.draw.connect(_carros)
 		if pista: usar(pista)
 	func usar(pista: Pista) -> void:
 		p = pista; queue_redraw()
 	func pt(q: Vector3) -> Vector2:
 		return (Vector2(q.x, q.z) - _min) * _esc + _off
-	var _off := Vector2.ZERO
+	var _off := Vector2.ZERO; var _pontos: Control
+	## O traçado é desenhado uma vez; só os carros se movem.
+	func mover() -> void: _pontos.queue_redraw()
 	func _calc() -> void:
 		var a := Vector2(1e9, 1e9); var b := -a
 		for q in p.pos: a = a.min(Vector2(q.x, q.z)); b = b.max(Vector2(q.x, q.z))
@@ -106,11 +113,13 @@ class Mapa extends Control:
 			draw_line(q - n, q + n, UI.LIMA, larg * 0.8, true)
 		var q0 := pt(p.pos[0]); var d0 := p.dir[0]; var n0 := Vector2(d0.x, d0.z)
 		draw_line(q0 - n0 * larg * 1.4, q0 + n0 * larg * 1.4, UI.CORAL, larg * 0.8, true)
+	func _carros() -> void:
+		if p == null or size.x < 5: return
 		for c in carros:
 			var q := pt(c[0])
-			draw_circle(q, c[2] + 2.5, UI.TINTA, true, -1, true)
-			draw_circle(q, c[2], c[1], true, -1, true)
-		for c in vazados: draw_arc(pt(c[0]), c[2], 0, TAU, 20, UI.TINTA, 6.0, true); draw_arc(pt(c[0]), c[2], 0, TAU, 20, c[1], 3.0, true)
+			_pontos.draw_circle(q, c[2] + 2.5, UI.TINTA, true, -1, true)
+			_pontos.draw_circle(q, c[2], c[1], true, -1, true)
+		for c in vazados: _pontos.draw_arc(pt(c[0]), c[2], 0, TAU, 20, UI.TINTA, 6.0, true); _pontos.draw_arc(pt(c[0]), c[2], 0, TAU, 20, c[1], 3.0, true)
 
 ## Miniatura da pista: céu, montanhas e traçado.
 class Cartao extends Control:
