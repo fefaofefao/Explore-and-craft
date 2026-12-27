@@ -42,6 +42,11 @@ Fora do ciclo (só com decisão do dono do jogo): publicação na Play Store, an
 - Recorde da pista aparece antes da corrida, a diferença para ele é mostrada ao vivo e cada volta é comparada. Volta desfeita pelo Rebobinar não conta mais como recorde.
 - Vinhetas próprias para duelo, pódio e jornal (`tools/gera_audio.py vinhetas`).
 
+## Feito na 1.10.1
+- Tela inicial: atalhos com objeto 3D (cofre, presente, alvo, medalha, sede, taça, retrato da nêmesis), plaquinha de estado e contorno claro quando há prêmio (`UI.Atalho`). Modelos em `tools/ferreiro.py`.
+- Barra do topo: placa do piloto, saldos com moeda e gema 3D, engrenagem 3D; moedas voam do cofre até o saldo.
+- Gráficos em Auto: depois de baixar de nível, volta a tentar subir em outro dia.
+
 ## Feito na 1.10.0
 - Safety car: entra em cerca de 3 de cada 10 corridas (a partir da 5ª), sem ultrapassar, com box barato e relargada no toque. Teste `safety.tscn`.
 - Carro fantasma: a volta recorde de cada pista corre com o jogador da 2ª volta em diante. O primeiro fantasma nasce na próxima corrida em cada pista (os recordes antigos não guardavam o trajeto).

@@ -76,9 +76,10 @@ func avaliar(fps: float) -> void:
 	_boas = _boas + 1 if fps >= 57.0 else 0
 	_ruins = _ruins + (2 if fps < 34.0 else 1) if fps < 49.0 else 0
 	if _ruins >= 2 and Jogo.d.q_nivel > 0:
-		Jogo.d.q_nivel -= 1; Jogo.d.q_teto = Jogo.d.q_nivel; _ruins = 0; _boas = 0; _jan_t = Time.get_ticks_msec() + 800; qualidade()
+		Jogo.d.q_nivel -= 1; Jogo.d.q_teto = Jogo.d.q_nivel; Jogo.d.q_dia = Jogo.hoje(); _ruins = 0; _boas = 0; _jan_t = Time.get_ticks_msec() + 800; qualidade()
 func fim_medicao() -> void:
 	if _jans > 0: Jogo.d.fps = int(round(_soma / _jans))
+	if Jogo.d.q_teto < 3 and Jogo.d.q_dia != Jogo.hoje(): Jogo.d.q_teto = 3   # a queda pode ter sido calor: em outro dia vale tentar de novo
 	if Jogo.d.qual_auto and _boas >= 8 and Jogo.d.q_nivel < Jogo.d.q_teto: Jogo.d.q_nivel += 1; qualidade()
 	_soma = 0.0; _jans = 0; _boas = 0; _ruins = 0; _jan_t = 0
 

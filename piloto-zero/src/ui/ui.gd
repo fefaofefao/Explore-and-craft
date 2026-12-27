@@ -22,6 +22,38 @@ const F_NUM := preload("res://assets/fonts/num.woff2")
 const F_TXT := preload("res://assets/fonts/texto.woff2")
 const F_FOR := preload("res://assets/fonts/forte.woff2")
 
+## Objeto 3D renderizado, em qualquer tamanho (ao contrário de icone(), que troca pelo símbolo chapado quando é pequeno).
+static func item(n: String, tam: float) -> TextureRect:
+	var t := foto("zero", tam); t.texture = load("res://assets/itens/%s.png" % n); return t
+
+## Atalho da tela inicial: placa colorida, objeto 3D saltando para fora e uma plaquinha com o estado.
+class Atalho extends Button:
+	const L := 118.0
+	var ic: Control; var sub: Label; var _chip: PanelContainer; var _ch: HBoxContainer
+	func _init(nome: String, arte: Control, cor: Color, acao: Callable, viva := false) -> void:
+		custom_minimum_size = Vector2(L, 134); size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		for k in ["normal", "hover", "pressed", "disabled", "focus"]: add_theme_stylebox_override(k, StyleBoxEmpty.new())
+		var fd := Panel.new(); fd.mouse_filter = MOUSE_FILTER_IGNORE; fd.position = Vector2(0, 12); fd.size = Vector2(L, 98)
+		var e := UI.est(cor.lightened(.22), cor.darkened(.10), 24, UI.TINTA, 5); e.sombra = Vector2(3, 6); e.reticula = Color(cor.darkened(.24), 1); e.topo = .55
+		if viva: e.brilho = UI.PAPEL; e.brilho_t = 7
+		fd.add_theme_stylebox_override("panel", e); add_child(fd)
+		ic = arte; ic.mouse_filter = MOUSE_FILTER_IGNORE; ic.position = Vector2((L - 92) * .5, -4); ic.size = Vector2(92, 92); ic.pivot_offset = Vector2(46, 60); add_child(ic)
+		var l := UI.sombra(UI.rot(nome, 25, UI.TXT, UI.F_GRA, 1), 13); l.position = Vector2(-10, 74); l.size = Vector2(L + 20, 34); add_child(l)
+		_chip = UI.painel(UI.est(UI.TINTA, UI.TINTA, 11, UI.TINTA, 0), 9, 0); _chip.mouse_filter = MOUSE_FILTER_IGNORE; _chip.set_anchors_preset(PRESET_CENTER_TOP); _chip.grow_horizontal = GROW_DIRECTION_BOTH; _chip.offset_left = 0; _chip.offset_right = 0; _chip.offset_top = 105; _chip.visible = false; add_child(_chip)
+		_ch = UI.hb(4, 1); _chip.add_child(_ch); sub = UI.rot("", 20, UI.TXT, UI.F_NUM, 1); _ch.add_child(sub)
+		pressed.connect(func():
+			Som.toca("clique", -6); UI._aperta(self)
+			if acao.is_valid(): acao.call())
+		if viva: ready.connect(_balanca)
+	func estado(t: String, cor := UI.TXT, icon: Control = null) -> Atalho:
+		sub.text = t; sub.add_theme_color_override("font_color", cor); _chip.visible = t != ""
+		if icon and _ch.get_child_count() < 2: _ch.add_child(icon); _ch.move_child(icon, 0)
+		return self
+	## Tem prêmio esperando: o objeto dá uma sacudida de vez em quando.
+	func _balanca() -> void:
+		var tw := ic.create_tween().set_loops(); tw.tween_interval(randf_range(1.6, 2.8))
+		for a in [-.13, .12, -.08, .05, 0.0]: tw.tween_property(ic, "rotation", a, .08)
+
 static func rot(txt: String, tam := 28, cor := TXT, fonte: Font = F_TXT, alin := 0) -> Label:
 	var l := Label.new()
 	l.text = txt

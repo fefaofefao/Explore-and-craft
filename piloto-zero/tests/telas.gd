@@ -262,3 +262,9 @@ func rodada6() -> void:
 	for x in r: if not Jogo.d.pilotos.has(x.id): Jogo.d.pilotos[x.id] = {"e": 1, "c": 1}
 	var c := Carreira.Contratado.new(r, m); m.popup(c); c._i = 9; c._prox(); await esp(1.2); await foto("s_resumo"); c.queue_free()
 	Carreira.Pilotos.subir_tudo(m); await esp(.8); await foto("s_subiram"); print("seq ", Jogo.d.seq, " semanal ", Jogo.d.semanal.m.size())
+## Tela inicial: atalhos com poucos e com todos os avisos, e a coleta do cofre.
+func inicio() -> void:
+	Jogo.copa_forcada = true; Jogo.d.moedas = 19111; Jogo.d.gemas = 101; Jogo.d.nome = "Kiko Ziko"; Jogo.d.liga = 4; Jogo.d.nemesis = "Zé Relâmpago"; Jogo.d.seq = {"n": 7, "k": Jogo._dias(), "max": 7, "pego": 1}; Jogo.d.cofre_t = Time.get_unix_time_from_system() - 20000
+	m.mostrar("inicio"); await esp(1.2); await foto("i_cheio"); m.tela._coletar(); await esp(.42); await foto("i_moedas"); await esp(1.0)
+	Jogo.d.nemesis = ""; Jogo.d.liga = 0; Jogo.copa_forcada = false; Jogo.d.seq.n = 0; Jogo.d.moedas = 12345678; Jogo.d.gemas = 987654; Jogo.d.pontos = 5; m.mostrar("inicio"); await esp(1.0); await foto("i_novo")
+	m.mostrar("loja"); await esp(.8); await foto("i_loja")

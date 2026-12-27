@@ -20,7 +20,7 @@ func novo() -> Dictionary:
 		"passe_xp": 0, "passe_pego": [],
 		"missoes": [], "nemesis": "", "rixa": {}, "ultimo": 0.0,
 		"som": true, "musica": true, "vibra": true, "replay": true, "ordem": "grau", "fusao_modo": "equil", "vel2": false, "auto": false, "qualidade": 1,
-		"tutorial": false, "composto": "duro", "acerto": "meio", "cofre_t": Time.get_unix_time_from_system(), "recordes": {}, "parciais": {}, "seq": {"n": 0, "k": 0, "max": 0, "pego": 0}, "semanal": {"k": -1, "m": {}, "bau": false}, "gpu": "", "fantasmas": {}, "fantasma": true, "narrador": true, "gazetas": [],
+		"tutorial": false, "composto": "duro", "acerto": "meio", "cofre_t": Time.get_unix_time_from_system(), "recordes": {}, "parciais": {}, "seq": {"n": 0, "k": 0, "max": 0, "pego": 0}, "semanal": {"k": -1, "m": {}, "bau": false}, "gpu": "", "q_dia": "", "fantasmas": {}, "fantasma": true, "narrador": true, "gazetas": [],
 		"pilotos": {"zero": {"e": 1, "c": 0}}, "piloto": "zero", "garantia": 0, "fichas": 1,
 		"equipe": "pai", "contrato": {"r": 0, "ok": 0, "aum": 0}, "proposta": false,
 		"dia": {"k": "", "m": [], "bau": false}, "presente": {"n": 0, "k": ""}, "stats": {}, "conq": {}, "copa": {"k": "", "p": 0, "t": 0}, "copa_fim": {},

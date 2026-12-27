@@ -80,7 +80,48 @@ def caixa(c,c2):
         for l in(-1,1): j.cx((l*.0,l*.0,-.50),(1.16,1.16,.10),c2,.03)
         return (24,-36)
     return f
-P=dict(pneus=pneus,asa_t=asa_t,asa_d=asa_d,motor=motor,carro=carro,moeda=moeda,gema=gema,ficha=ficha,caixa_azul=caixa('#1f7fff','#d9dfee'),caixa_roxa=caixa('#8a2fff','#ffd257'),caixa_ouro=caixa('#ff9d00','#fff0c0'))
+# ---------- atalhos da tela inicial ----------
+def cofre(j):
+    A='#3f63ff/esm'; j.cx((0,.05,.06),(1.36,1.0,1.36),A,.12); j.cx((0,-.46,.06),(1.12,.08,1.12),'#1f2f9a/esm',.05); j.cx((0,-.52,.06),(1.0,.10,1.0),'#5f85ff/esm',.07)
+    for a in(-1,1):
+        j.cx((a*.44,.05,-.70),(.26,.7,.16),'#1c2350/esm',.04); j.cx((-.60,-.52,.06+a*.32),(.12,.14,.24),OU,.04)
+    j.toro((0,-.60,.06),.33,.055,OU); j.cil((0,-.60,.06),.29,.10,'y',AC,.03); j.cil((0,-.70,.06),.11,.12,'y',OU,.03)
+    for k in range(3):
+        a=math.radians(90+120*k); c=(math.cos(a),math.sin(a)); j.cano([(c[0]*.06,-.72,.06+c[1]*.06),(c[0]*.25,-.72,.06+c[1]*.25)],.035,OU); j.esfera((c[0]*.27,-.72,.06+c[1]*.27),.065,'#ff4b4b/pedra',1)
+    for x,y,z,r in((.50,-.72,-.62,12),(.24,-.86,-.66,-10),(.62,-.92,-.68,4)): j.cil((x,y,z),.21,.10,'y','#ffb010/ouro',.025,rot=(74,0,r)); j.cil((x,y-.03,z+.01),.14,.11,'y','#ffd873/ouro',.02,rot=(74,0,r))
+    j.r.scale=(.92,)*3; j.r.location=(0,0,.09); return (16,-24)
+def presente(j):
+    R='#ff4b4b/esm'; j.cx((0,0,-.28),(1.14,1.14,.86),R,.06); j.cx((0,0,.26),(1.28,1.28,.28),'#ff6b5f/esm',.07)
+    j.cx((0,0,-.28),(.28,1.17,.87),OU,.02); j.cx((0,0,-.28),(1.17,.28,.87),OU,.02); j.cx((0,0,.265),(.30,1.31,.29),OU,.03); j.cx((0,0,.265),(1.31,.30,.29),OU,.03)
+    for m in(-1,1):
+        t=np.linspace(0,2*np.pi,22); j.cano([(m*(.30-.30*math.cos(a)),-.05,.42+.26*math.sin(a)+.18*(1-math.cos(a))/2) for a in t],.085,'#ffd257'); j.cano([(0,-.1,.44),(m*.20,-.34,.46),(m*.34,-.52,.43)],.07,'#ffd257')
+    j.esfera((0,-.06,.47),.14,'#ffe9a0',.9); return (22,-32)
+def alvo(j):
+    for l in(-1,1): j.cano([(l*.18,.25,.2),(l*.58,.42,-.98)],.06,'#8a4a1f/fosco')
+    for k,(r,c) in enumerate(((.86,'#fff4dc/apagada'),(.80,'#f0263a/apagada'),(.60,'#fff4dc/apagada'),(.41,'#f0263a/apagada'),(.21,'#ffc52e/apagada'))): j.cil((0,.12-.035*k,.12),r,.12,'y',c,.02,n=96)
+    j.toro((0,.08,.12),.86,.055,'#2a2140/esm'); P=np.array([(.02,-.10,.14),(.62,-.86,.66)]); j.cano(P,.045,AC)
+    d=P[1]-P[0]; d/=np.linalg.norm(d); u=np.cross(d,[0,0,1]); u/=np.linalg.norm(u); w=np.cross(u,d)
+    for q in(u,w,-u,-w):
+        b=P[1]-d*.02; v=[b+q*.03,b-d*.34+q*.03,b-d*.20+q*.24,b+d*.16+q*.24]; bm=bmesh.new(); vs=[bm.verts.new(x) for x in v]; bm.faces.new(vs); me=bpy.data.meshes.new('f'); bm.to_mesh(me); bm.free(); o=j.poe(me,'#b8f01f/apagada',(0,0,0),0,suave=False); s_=o.modifiers.new('s','SOLIDIFY'); s_.thickness=.03; s_.offset=0
+    return (8,-20)
+def passe(j):
+    for m in(-1,1): j.placa([(-.20,-.98),(0,-.84),(.20,-.98),(.20,0),(-.20,0)],.06,.07,'#7a2fff/esm',.02,rot=-m*20,pos=(m*.16,-.02))
+    j.placa(reg(14,.80,90,.70),-.04,.14,OU,.035,pos=(0,.20)); j.placa(reg(72,.61),-.08,.10,'#ff3f85/esm',.02,pos=(0,.20)); j.toro((0,-.08,.20),.585,.04,'#ffe9a0'); j.placa(reg(5,.44,90,.21),-.17,.12,'#ffe88a/apagada',.03,pos=(0,.19)); return (8,-18)
+def sede_i(j):
+    j.cx((0,0,-.74),(1.72,1.36,.10),'#7bd13a/apagada',.03); j.cx((0,.06,-.26),(1.34,.96,.90),'#fff1dc/apagada',.04); j.cx((0,.02,.26),(1.50,1.14,.18),'#12c4b4/esm',.05); j.cx((-.30,.16,.52),(.62,.62,.40),'#fff1dc/apagada',.04); j.cx((-.30,.14,.76),(.74,.74,.12),'#12c4b4/esm',.04)
+    j.cx((-.30,-.17,.54),(.42,.05,.18),'#58d8ff/pedra',.02); j.cx((.02,-.42,-.32),(.86,.08,.72),'#2a2140/esm',.03)
+    for k in range(4): j.cx((.02,-.475,-.06-k*.155),(.76,.05,.11),'#8f9bc4/fosco',.02)
+    j.cx((.02,-.50,.13),(.92,.10,.12),'#ff4b4b/esm',.03); j.cano([(.52,.2,.3),(.52,.2,1.02)],.035,AC); j.placa([(0,0),(.40,-.14),(0,-.30)],.18,.04,'#ff4b4b/esm',.01,pos=(.53,1.02)); return (22,-30)
+def engrenagem(j):
+    for k in range(8): j.placa([(-.17,.52),(.17,.52),(.12,.92),(-.12,.92)],-.04,.26,AC,.045,rot=k*45)
+    j.placa(reg(72,.68),-.06,.30,AC,.05); j.placa(reg(72,.50),-.10,.12,'#8a7fe8/esm',.03); j.placa(reg(72,.24),-.16,.12,'#1a0f2e/borr',.03); j.toro((0,-.16,0),.25,.05,OU); return (8,-18)
+def trofeu(j):
+    j.cx((0,0,-.80),(.86,.70,.24),'#3a2470/esm',.05); j.cx((0,-.36,-.80),(.42,.05,.12),'#ffe9a0',.02); j.cil((0,0,-.62),.30,.12,'z',OU,.03,.24); j.cil((0,0,-.44),.10,.32,'z',OU,.02,.08); j.esfera((0,0,-.36),.135,OU,1)
+    j.cil((0,0,-.14),.14,.24,'z',OU,.03,.42); j.cil((0,0,.28),.42,.62,'z',OU,.02,.56); j.toro((0,0,0),.55,.055,'#ffe9a0',1.).rotation_euler=(math.pi/2,0,0); bpy.context.scene.collection.objects[-1].location=(0,0,.59)
+    j.cil((0,0,.575),.50,.03,'z','#a35a08',.01)
+    for m in(-1,1): j.cano([(m*.46,0,.44),(m*.78,0,.46),(m*.88,0,.26),(m*.74,0,.02),(m*.36,0,-.06)],.065,OU)
+    j.placa(reg(5,.27,90,.13),-.58,.12,'#fff1c9',.02,pos=(0,.26)); return (12,-16)
+P=dict(engrenagem=engrenagem,cofre=cofre,presente=presente,alvo=alvo,passe=passe,sede=sede_i,trofeu=trofeu,pneus=pneus,asa_t=asa_t,asa_d=asa_d,motor=motor,carro=carro,moeda=moeda,gema=gema,ficha=ficha,caixa_azul=caixa('#1f7fff','#d9dfee'),caixa_roxa=caixa('#8a2fff','#ffd257'),caixa_ouro=caixa('#ff9d00','#fff0c0'))
 if __name__=='__main__':
     p=argparse.ArgumentParser(); p.add_argument('--tam',type=int,default=320); p.add_argument('--am',type=int,default=48); p.add_argument('--saida',default=os.path.join(AQ,'..','assets','itens')); p.add_argument('nomes',nargs='*'); o=p.parse_args(); os.makedirs(o.saida,exist_ok=True)
     for n in o.nomes or P:

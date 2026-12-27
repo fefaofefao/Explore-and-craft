@@ -9,24 +9,36 @@ class Base extends Control:
 	func _init(main) -> void:
 		m = main; topo = m.margem; set_anchors_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE
 	func barra_topo() -> void:
-		var h := UI.hb(8); h.set_anchors_preset(PRESET_TOP_WIDE); h.offset_left = 16; h.offset_right = -16; h.offset_top = topo + 6; add_child(h)
+		var h := UI.hb(9); h.set_anchors_preset(PRESET_TOP_WIDE); h.offset_left = 14; h.offset_right = -14; h.offset_top = topo + 4; add_child(h)
 		var eq: Dictionary = Dados.EQUIPES[Jogo.d.equipe]
-		var ft := UI.quadro(Jogo.rosto(), Jogo.rosto_cor(), 68, 14); ft.mouse_filter = MOUSE_FILTER_STOP; h.add_child(ft)
-		ft.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed and e.button_index == 1: Som.toca("clique", -6); m.popup(Perfil.new(m)))
-		var vn := UI.vb(-6); vn.size_flags_horizontal = SIZE_EXPAND_FILL; vn.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(vn)
-		for q in [[Jogo.d.nome, 27, UI.TXT], [Jogo.titulo_nome() if Jogo.d.titulo != "" else eq.nome, 21, [UI.LIMA, UI.LIMA, Color("dcb0ff"), UI.OURO][Jogo.titulo_nivel()]]]:
-			var l := UI.sombra(UI.rot(q[0], q[1], q[2], UI.F_FOR), 8); l.clip_text = true; vn.add_child(l)
+		# placa do piloto: retrato saltando da placa, nome e título
+		var pl := Control.new(); pl.custom_minimum_size.y = 76; pl.size_flags_horizontal = SIZE_EXPAND_FILL; h.add_child(pl)
+		var fp := Panel.new(); fp.add_theme_stylebox_override("panel", _placa_topo()); fp.set_anchors_preset(PRESET_FULL_RECT); fp.offset_left = 30; fp.offset_top = 8; fp.offset_bottom = -8; fp.mouse_filter = MOUSE_FILTER_IGNORE; pl.add_child(fp)
+		var ft := UI.quadro(Jogo.rosto(), Jogo.rosto_cor(), 76, 20); ft.size = Vector2(76, 76); pl.add_child(ft)
+		pl.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed and e.button_index == 1: Som.toca("clique", -6); m.popup(Perfil.new(m)))
+		var vn := UI.vb(-7); vn.set_anchors_preset(PRESET_FULL_RECT); vn.offset_left = 84; vn.offset_right = -10; vn.alignment = BoxContainer.ALIGNMENT_CENTER; pl.add_child(vn)
+		for q in [[Jogo.d.nome, 25, UI.TXT], [Jogo.titulo_nome() if Jogo.d.titulo != "" else eq.nome, 20, [UI.LIMA, UI.LIMA, Color("dcb0ff"), UI.OURO][Jogo.titulo_nivel()]]]:
+			var l := UI.rot(q[0], q[1], q[2], UI.F_FOR); l.clip_text = true; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; vn.add_child(l)
+		# moedas e gemas: placa escura, objeto 3D na ponta e o + verde
 		for t in ["moedas", "gemas"]:
-			var b := UI.botao("", "escuro", (func(): m.gratis(t)) if Dados.MODO_TESTE else Callable(), "moeda" if t == "moedas" else "gema", 26, 58)
-			var hb: HBoxContainer = b.get_node("H"); hb.add_theme_constant_override("separation", 5); var l := UI.rot(UI.num(Jogo.d[t]), 28, UI.INK, UI.F_NUM); l.custom_minimum_size.x = 48; l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; hb.add_child(l)
-			if Dados.MODO_TESTE: hb.add_child(UI.icone("mais", 20, Color("4f8a00")))
-			b.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(b)
-			var ant := [Jogo.d[t]]
+			var b := Button.new(); b.set_meta("saldo", t); b.size_flags_vertical = SIZE_SHRINK_CENTER; b.custom_minimum_size = Vector2(0, 60); for k in ["normal", "hover", "pressed", "focus"]: b.add_theme_stylebox_override(k, StyleBoxEmpty.new())
+			var fb := Panel.new(); fb.add_theme_stylebox_override("panel", _placa_topo()); fb.set_anchors_preset(PRESET_FULL_RECT); fb.offset_left = 16; fb.offset_top = 4; fb.offset_bottom = -4; fb.mouse_filter = MOUSE_FILTER_IGNORE; b.add_child(fb)
+			var im := UI.item("moeda" if t == "moedas" else "gema", 58); im.position = Vector2(-4, 1); im.size = Vector2(58, 58); b.add_child(im)
+			var l := UI.rot(UI.num(Jogo.d[t]), 27, UI.TXT, UI.F_NUM, 1); l.set_anchors_preset(PRESET_FULL_RECT); l.offset_left = 54; l.offset_right = -48 if Dados.MODO_TESTE else -14; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; b.add_child(l)
+			if Dados.MODO_TESTE:
+				var pm := Panel.new(); var em := UI.est(UI.LIMA, Color("7fb800"), 11, UI.TINTA, 3); em.labio = 4; pm.add_theme_stylebox_override("panel", em); pm.set_anchors_preset(PRESET_CENTER_RIGHT); pm.offset_left = -45; pm.offset_right = -8; pm.offset_top = -19; pm.offset_bottom = 19; pm.mouse_filter = MOUSE_FILTER_IGNORE; b.add_child(pm)
+				var ip := UI.icone("mais", 25, UI.TINTA); ip.position = Vector2(6, 4); ip.size = Vector2(25, 25); pm.add_child(ip); b.pressed.connect(func(): Som.toca("clique", -6); UI._aperta(b); m.gratis(t))
+			var larga := func(): b.custom_minimum_size.x = maxf(132.0, l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 27).x + (110 if Dados.MODO_TESTE else 72))
+			h.add_child(b); larga.call(); var ant := [Jogo.d[t]]
 			var at := func():
 				if ant[0] == Jogo.d[t]: return
-				var tw := l.create_tween(); tw.tween_method(func(x): l.text = UI.num(int(x)), float(ant[0]), float(Jogo.d[t]), .4); ant[0] = Jogo.d[t]
+				var tw := l.create_tween(); tw.tween_method(func(x): l.text = UI.num(int(x)); larga.call(), float(ant[0]), float(Jogo.d[t]), .4); ant[0] = Jogo.d[t]
+				im.pivot_offset = Vector2(29, 29); var ti := im.create_tween(); ti.tween_property(im, "scale", Vector2(1.25, 1.25), .1); ti.tween_property(im, "scale", Vector2.ONE, .3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			Jogo.mudou.connect(at); l.tree_exiting.connect(func(): if Jogo.mudou.is_connected(at): Jogo.mudou.disconnect(at))
-		var c := UI.botao("", "tinta", func(): m.popup(Ajustes.new(m)), "engrenagem", 28, 58); c.custom_minimum_size.x = 60; c.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(c)
+		var c := Button.new(); c.custom_minimum_size = Vector2(60, 60); c.size_flags_vertical = SIZE_SHRINK_CENTER; c.add_theme_stylebox_override("focus", StyleBoxEmpty.new()); for k in ["normal", "hover", "pressed"]: c.add_theme_stylebox_override(k, _placa_topo())
+		var ie := UI.item("engrenagem", 52); ie.position = Vector2(4, 4); ie.size = Vector2(52, 52); c.add_child(ie); c.pressed.connect(func(): Som.toca("clique", -6); UI._aperta(c); m.popup(Ajustes.new(m))); h.add_child(c)
+	static func _placa_topo() -> StyleBox:
+		var e := UI.est(Color("4a3478"), Color("241640"), 17, UI.TINTA, 4); e.sombra = Vector2(2, 5); return e
 	func titulo(t: String, cor := UI.LIMA, sub := "") -> void:
 		var h := UI.hb(12); h.position = Vector2(18, topo + 88); add_child(h)
 		var s := UI.selo(t, cor, 44, UI.TINTA, UI.F_GRA); h.add_child(s); s.rotation = -.02
@@ -63,29 +75,25 @@ class Base extends Control:
 
 # ================= INÍCIO =================
 class Inicio extends Base:
-	var _cofre: Button
+	var _cofre: UI.Atalho
 	var _t := 0.0
 	func _ready() -> void:
 		barra_topo()
 		var lg := UI.emblema("logo", 0); lg.set_anchors_preset(PRESET_CENTER_TOP); lg.offset_left = -205; lg.offset_right = 205; lg.offset_top = topo + 84; lg.offset_bottom = topo + 278; add_child(lg)
-		var le := UI.vb(12); le.position = Vector2(16, topo + 290); add_child(le)
-		_cofre = UI.botao("", "escuro", _coletar, "cofre", 28, 76); _cofre.get_node("H").add_child(UI.rot("Cofre", 23, UI.INK, UI.F_FOR)); le.add_child(_cofre)
-		if Dados.MODO_TESTE: le.add_child(UI.botao("Ganhar", "ouro", func(): m.gratis("tudo"), "presente", 26, 76))
-		var nd := Jogo.desafios_pendentes(); var bd := UI.botao("Desafios", "lima" if nd > 0 else "escuro", func(): m.mostrar("desafios"), "alvo", 25, 76); le.add_child(bd)
-		if nd > 0: UI.conta(bd, nd)
+		var le := UI.vb(12); le.position = Vector2(16, topo + 100); add_child(le)
+		_cofre = UI.Atalho.new("Cofre", UI.item("cofre", 92), Color("3a7bff"), _coletar, Jogo.cofre() >= Jogo.cofre_max() * .5); le.add_child(_cofre)
+		if Dados.MODO_TESTE: le.add_child(UI.Atalho.new("Ganhar", UI.item("presente", 92), Color("ffb51f"), func(): m.gratis("tudo")).estado("Grátis", UI.LIMA))
+		var nd := Jogo.desafios_pendentes(); var bd := UI.Atalho.new("Desafios", UI.item("alvo", 92), Color("8fd420"), func(): m.mostrar("desafios"), nd > 0); le.add_child(bd)
+		if nd > 0: UI.conta(bd, nd, 2)
 		var sq := Jogo.seq_viva()
-		if sq > 0:
-			var hj: bool = Jogo.d.seq.k == Jogo._dias(); var ps := UI.painel(UI.est(UI.TINTA, UI.TINTA, 13, UI.TINTA, 0), 13, 5); ps.size_flags_horizontal = SIZE_SHRINK_BEGIN; le.add_child(ps); var hs := UI.hb(7); ps.add_child(hs)
-			hs.add_child(UI.icone("fogo", 32, Color("ff8a1f") if hj else Color("8a78a8"))); hs.add_child(UI.rot("%d dia%s" % [sq, "" if sq == 1 else "s"] if hj else "Corra hoje!", 23, UI.TXT, UI.F_FOR)); _toque(ps, func(): m.mostrar("desafios"))
-		var ld := UI.vb(12); ld.set_anchors_preset(PRESET_TOP_RIGHT); ld.offset_left = -184; ld.offset_right = -20; ld.grow_horizontal = GROW_DIRECTION_BEGIN; ld.offset_top = topo + 290; add_child(ld)
-		var n := Jogo.passe_pendente()
-		ld.add_child(UI.botao("Passe", "rosa" if n > 0 else "escuro", func(): m.mostrar("passe"), "passe", 25, 76)); if n > 0: UI.conta(ld.get_child(-1), n)
-		var ns := Jogo.projetos_livres(); if Jogo.d.liga > 0: ld.add_child(UI.botao("Sede", "ciano" if Jogo.sede_avisa() else "escuro", func(): m.mostrar("sede"), "sede", 25, 76)); if ns > 0 and Jogo.sede_avisa(): UI.conta(ld.get_child(-1), ns)
-		if Jogo.copa_aberta(): ld.add_child(UI.botao("Copa", "roxo", func(): m.aba_desafios = "copa"; m.mostrar("desafios"), "trofeu", 25, 76))
+		if sq > 0: var hj: bool = Jogo.d.seq.k == Jogo._dias(); bd.estado("%d dia%s" % [sq, "" if sq == 1 else "s"] if hj else "Corra hoje", UI.TXT, UI.icone("fogo", 20, Color("ff8a1f") if hj else Color("9a88b8")))
+		var ld := UI.vb(12); ld.set_anchors_preset(PRESET_TOP_RIGHT); ld.grow_horizontal = GROW_DIRECTION_BEGIN; ld.offset_right = -18; ld.offset_left = -18; ld.offset_top = topo + 100; add_child(ld)
+		var n := Jogo.passe_pendente(); var bp := UI.Atalho.new("Passe", UI.item("passe", 92), Color("ff5c9a"), func(): m.mostrar("passe"), n > 0).estado("Nível %d" % Jogo.passe_nivel()); ld.add_child(bp); if n > 0: UI.conta(bp, n, 2)
+		if Jogo.d.liga > 0:
+			var ns := Jogo.projetos_livres(); var av: bool = ns > 0 and Jogo.sede_avisa(); var bs := UI.Atalho.new("Sede", UI.item("sede", 92), Color("14b8a6"), func(): m.mostrar("sede"), av).estado("%d ponto%s" % [ns, "" if ns == 1 else "s"] if ns > 0 else ""); ld.add_child(bs); if av: UI.conta(bs, ns, 2)
+		if Jogo.copa_aberta(): ld.add_child(UI.Atalho.new("Copa", UI.item("trofeu", 92), Color("7a4bff"), func(): m.aba_desafios = "copa"; m.mostrar("desafios")).estado("até domingo", UI.OURO))
 		if Jogo.d.nemesis != "":
-			var pn := UI.painel(UI.papel(UI.CORAL, 16, 5), 8, 6); ld.add_child(pn); pn.mouse_filter = MOUSE_FILTER_IGNORE; var hn := UI.hb(8); pn.add_child(hn)
-			hn.add_child(UI.quadro(Dados.rival(Jogo.d.nemesis).foto, UI.PAPEL, 52, 12)); var vn := UI.vb(-4); vn.size_flags_vertical = SIZE_SHRINK_CENTER; vn.size_flags_horizontal = SIZE_EXPAND_FILL; hn.add_child(vn)
-			vn.add_child(UI.rot("NÊMESIS", 20, UI.TINTA, UI.F_FOR)); var ln := UI.rot(Jogo.d.nemesis, 19, UI.TXT, UI.F_FOR); ln.clip_text = true; vn.add_child(ln)
+			var qn := UI.foto(Dados.rival(Jogo.d.nemesis).foto, 92); ld.add_child(UI.Atalho.new("Nêmesis", qn, Color("ff4b4b"), func(): m.aba_desafios = "rivais"; m.mostrar("desafios")).estado(Jogo.d.nemesis, Color("ffb3ae")))
 		# parte de baixo
 		var vb := UI.vb(12); vb.set_anchors_preset(PRESET_BOTTOM_WIDE); vb.offset_left = 16; vb.offset_right = -22; vb.offset_bottom = -NAV_ALT - 16; vb.grow_vertical = GROW_DIRECTION_BEGIN; add_child(vb)
 		vb.add_child(_equipe()); vb.add_child(_carreira())
@@ -122,11 +130,17 @@ class Inicio extends Base:
 			var pr := Dados.premio_liga(li + 1); var vx := UI.vb(0); h.add_child(vx); vx.size_flags_vertical = SIZE_SHRINK_CENTER; vx.add_child(UI.rot("A SEGUIR", 18, UI.INK2, UI.F_FOR, 1)); var em := UI.liga(li + 1, 84); em.modulate = Color(1, 1, 1, .9); vx.add_child(em)
 			vx.add_child(UI.rot("+ficha" if pr.ficha else ("+peça" if pr.peca else "+%d" % pr.moedas), 20, UI.INK, UI.F_FOR, 1))
 		return p
+	## Moedas saem do cofre e vão até o saldo.
+	func _voam() -> void:
+		var alvo := find_children("*", "Button", true, false).filter(func(b): return b.get_meta("saldo", "") == "moedas")[0] as Control; var de := _cofre.global_position + Vector2(59, 50); var ate := alvo.global_position + Vector2(25, 30)
+		for i in 9:
+			var c := UI.item("moeda", 46); c.size = Vector2(46, 46); add_child(c); c.global_position = de - Vector2(23, 23); var meio := de + Vector2(randf_range(0, 190), randf_range(-60, 130))
+			var tw := c.create_tween(); tw.tween_interval(i * .035); tw.tween_property(c, "global_position", meio, .24).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD); tw.tween_property(c, "global_position", ate - Vector2(23, 23), .34).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD); tw.tween_callback(c.queue_free)
 	func _pinta_cofre() -> void:
-		(_cofre.get_node("H").get_child(1) as Label).text = "Cofre +%s" % UI.num(Jogo.cofre())
+		var q := Jogo.cofre(); _cofre.estado("+%s" % UI.num(q) if q > 0 else "Enchendo", UI.OURO if q > 0 else UI.TXT2)
 	func _coletar() -> void:
 		var q := Jogo.coletar_cofre()
-		if q > 0: Som.toca("moeda"); m.toast("+%d moedas do cofre" % q, UI.OURO)
+		if q > 0: Som.toca("moeda"); _voam(); m.toast("+%d moedas do cofre" % q, UI.OURO)
 		else: m.toast("O cofre enche sozinho, até com o jogo fechado")
 		_pinta_cofre()
 	func _process(dt: float) -> void:
