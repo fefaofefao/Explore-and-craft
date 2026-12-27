@@ -268,3 +268,6 @@ func inicio() -> void:
 	m.mostrar("inicio"); await esp(1.2); await foto("i_cheio"); m.tela._coletar(); await esp(.42); await foto("i_moedas"); await esp(1.0)
 	Jogo.d.nemesis = ""; Jogo.d.liga = 0; Jogo.copa_forcada = false; Jogo.d.seq.n = 0; Jogo.d.moedas = 12345678; Jogo.d.gemas = 987654; Jogo.d.pontos = 5; m.mostrar("inicio"); await esp(1.0); await foto("i_novo")
 	m.mostrar("loja"); await esp(.8); await foto("i_loja")
+## Barra de baixo com cada aba aberta.
+func barra() -> void:
+	for q in ["inicio", "loja", "garagem", "pilotos", "carreira", "desafios"]: m.mostrar(q); await esp(1.0); await foto("b_" + q)

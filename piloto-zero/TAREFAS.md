@@ -42,6 +42,9 @@ Fora do ciclo (só com decisão do dono do jogo): publicação na Play Store, an
 - Recorde da pista aparece antes da corrida, a diferença para ele é mostrada ao vivo e cada volta é comparada. Volta desfeita pelo Rebobinar não conta mais como recorde.
 - Vinhetas próprias para duelo, pódio e jornal (`tools/gera_audio.py vinhetas`).
 
+## Feito na 1.10.2
+- Barra de baixo com objetos 3D (loja, caixa de ferramentas, bandeira, capacete, mapa) e a aba aberta subindo em uma placa lima. Modelos `nav_*` em `tools/ferreiro.py`.
+
 ## Feito na 1.10.1
 - Tela inicial: atalhos com objeto 3D (cofre, presente, alvo, medalha, sede, taça, retrato da nêmesis), plaquinha de estado e contorno claro quando há prêmio (`UI.Atalho`). Modelos em `tools/ferreiro.py`.
 - Barra do topo: placa do piloto, saldos com moeda e gema 3D, engrenagem 3D; moedas voam do cofre até o saldo.

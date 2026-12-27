@@ -121,7 +121,58 @@ def trofeu(j):
     j.cil((0,0,.575),.50,.03,'z','#a35a08',.01)
     for m in(-1,1): j.cano([(m*.46,0,.44),(m*.78,0,.46),(m*.88,0,.26),(m*.74,0,.02),(m*.36,0,-.06)],.065,OU)
     j.placa(reg(5,.27,90,.13),-.58,.12,'#fff1c9',.02,pos=(0,.26)); return (12,-16)
-P=dict(engrenagem=engrenagem,cofre=cofre,presente=presente,alvo=alvo,passe=passe,sede=sede_i,trofeu=trofeu,pneus=pneus,asa_t=asa_t,asa_d=asa_d,motor=motor,carro=carro,moeda=moeda,gema=gema,ficha=ficha,caixa_azul=caixa('#1f7fff','#d9dfee'),caixa_roxa=caixa('#8a2fff','#ffd257'),caixa_ouro=caixa('#ff9d00','#fff0c0'))
+# ---------- barra de baixo ----------
+def casca(j,m,r,f,esc=(1,1,1),c=(0,0,0),esp=.05,n=128):
+    """pedaço de esfera: fica onde f(x,y,z) (na esfera de raio 1) é verdade, com espessura"""
+    bm=bmesh.new(); bmesh.ops.create_uvsphere(bm,u_segments=n,v_segments=n//2,radius=1); bmesh.ops.delete(bm,geom=[q for q in bm.faces if not f(*q.calc_center_median())],context='FACES')
+    for v in bm.verts: v.co.x*=r*esc[0]; v.co.y*=r*esc[1]; v.co.z*=r*esc[2]
+    me=bpy.data.meshes.new('h'); bm.to_mesh(me); bm.free(); o=j.poe(me,m,c,0); d=o.modifiers.new('s','SOLIDIFY'); d.thickness=esp; d.offset=1; b=o.modifiers.new('b','BEVEL'); b.width=esp*.35; b.segments=3; b.limit_method='ANGLE'; return o
+def nav_loja(j):
+    j.cx((0,.12,-.24),(1.36,.84,1.02),'#fff1dc/apagada',.05); j.cx((0,.10,-.80),(1.52,1.06,.14),'#7a4bff/esm',.04)
+    j.cx((-.30,-.32,-.30),(.60,.06,.50),'#3fd0ff/pedra',.03); j.cx((.40,-.32,-.40),(.40,.06,.70),'#ff8a1f/esm',.03); j.esfera((.52,-.38,-.40),.045,OU,1)
+    j.cx((-.30,-.40,-.60),(.72,.22,.09),'#ff8a1f/esm',.02)
+    n=6; w=1.62/n
+    for k in range(n):
+        c='#ff3b4e/apagada' if k%2==0 else '#fff6e6/apagada'; x=-.81+w*(k+.5); j.cx((x,-.30,.36),(w,.86,.09),c,.012,(24,0,0)); j.cil((x,-.70,.12),w*.5,.09,'y',c,.012); j.cx((x,-.70,.17),(w,.09,.12),c,.004)
+    j.cx((0,.12,.62),(1.40,.60,.22),'#7a4bff/esm',.05); j.placa(reg(72,.27),-.24,.12,'#ffb010/ouro',.03,pos=(0,.72)); j.placa(reg(72,.19),-.31,.07,'#ffe07a/apagada',.015,pos=(0,.72)); return (14,-24)
+def nav_garagem(j):
+    V='#ff3b3b/esm'; j.cx((0,0,-.46),(1.64,.86,.66),V,.07); j.cx((0,0,-.10),(1.72,.94,.14),'#b81f34/esm',.04); j.cx((0,-.45,-.46),(1.30,.06,.36),'#ff6a5c/esm',.03)
+    for l in(-1,1): j.cx((l*.46,-.49,-.14),(.20,.10,.28),OU,.03); j.cx((l*.74,0,-.80),(.14,.80,.08),CARB,.02)
+    j.cx((0,-.49,-.46),(.44,.05,.13),AC,.02)
+    a=[(-.13,-.75),(.13,-.75),(.12,.30),(.30,.44),(.34,.72),(.17,.90),(.17,.62),(0,.52),(-.17,.62),(-.17,.90),(-.34,.72),(-.30,.44),(-.12,.30)]
+    j.placa(a,-.02,.16,AC,.035,rot=24,pos=(.34,.28),esc=.98)
+    j.cano([(-.42,.05,-.1),(-.60,.05,.42)],.095,'#ffb61f/apagada'); j.cano([(-.60,.05,.42),(-.80,.05,.98)],.05,AC); j.cano([(-.02,.12,-.1),(-.06,.12,.60)],.06,'#2ec4ff/apagada'); j.esfera((-.06,.12,.62),.12,'#2ec4ff/apagada',1); return (16,-24)
+def nav_corrida(j):
+    def band(m,cor):
+        P=np.array([(m*-.50,.10*m,-.98),(m*.30,.10*m,.96)]); j.cano(P,.07,cor); j.esfera((P[1][0],P[1][1],1.0),.125,OU,1); d=(P[1]-P[0])/np.linalg.norm(P[1]-P[0]); u=np.array([m*d[2],0,-m*d[0]]); W,H,nx,ny=1.30,1.04,5,4
+        for a in range(nx):
+            for b in range(ny):
+                g=5; X=np.linspace(a/nx,(a+1)/nx,g); Z=np.linspace(b/ny,(b+1)/ny,3); bm=bmesh.new()
+                V=[[bm.verts.new(P[1]-d*.06+u*(x*W)-d*(z*H)+np.array([0,.13*math.sin(x*6.0)*min(1,x*3),.05*math.sin(x*6.0)])) for x in X] for z in Z]
+                for p in range(2):
+                    for q in range(g-1): bm.faces.new((V[p][q],V[p][q+1],V[p+1][q+1],V[p+1][q]))
+                me=bpy.data.meshes.new('b'); bm.to_mesh(me); bm.free(); o=j.poe(me,'#1d1433/apagada' if (a+b)%2 else '#fffaf0/apagada',(0,0,0),0); s_=o.modifiers.new('s','SOLIDIFY'); s_.thickness=.045; s_.offset=0
+    band(1,AC); j.r.scale=(.88,)*3; j.r.location=(-.36,0,0); return (6,-14)
+def nav_pilotos(j):
+    E=(.94,1.08,.98); v=lambda x,y,z:-.24<z<.34 and y<-.12
+    casca(j,'#ff3b4e/esm',.80,lambda x,y,z:z>-.66 and not v(x,y,z),E,(0,.05,.02),.07); casca(j,'#241640/borr',.77,lambda x,y,z:z>-.62,E,(0,.05,.02),.02)
+    casca(j,'#35d3ff/pedra',.83,lambda x,y,z:-.21<z<.31 and y<-.16,E,(0,.05,.02),.03)
+    casca(j,'#fff6e6/apagada',.865,lambda x,y,z:abs(x)<.15 and z>.36,E,(0,.05,.02),.02,480); casca(j,'#b8f01f/apagada',.88,lambda x,y,z:abs(x)<.065 and z>.37,E,(0,.05,.02),.02,480)
+    casca(j,'#fff6e6/apagada',.865,lambda x,y,z:-.52<z<-.42 and y<.7,E,(0,.05,.02),.02)
+    for l in(-1,1): j.cil((l*.80,-.02,.06),.15,.10,'x',OU,.03)
+    j.cx((0,-.84,-.40),(.34,.10,.13),'#241640/borr',.03); j.toro((0,.05,-.58),.60,.06,'#241640/borr').rotation_euler=(math.pi/2,0,0); return (8,-30)
+def nav_carreira(j):
+    j.cx((0,0,-.74),(1.80,1.40,.22),'#6fd02f/apagada',.07); j.cx((0,0,-.88),(1.74,1.34,.10),'#a8672f/fosco',.03)
+    t=np.linspace(0,1,40); R=[(-.62+1.12*a+.0*a,-.52+1.02*a+0,0) for a in t]; R=np.array([(.58*math.sin(a*2*math.pi*.95+2.6),-.62+1.24*a) for a in t])
+    for w,z,c in((.21,.030,'#fff6e6/apagada'),(.165,.042,'#3a3356/fosco')):
+        d=np.gradient(R,axis=0); d/=np.linalg.norm(d,axis=1)[:,None]; n=np.stack([-d[:,1],d[:,0]],1); bm=bmesh.new(); A=[bm.verts.new((*(p+q*w),-.63+z)) for p,q in zip(R,n)]; B=[bm.verts.new((*(p-q*w),-.63+z)) for p,q in zip(R,n)]
+        for k in range(len(A)-1): bm.faces.new((A[k],A[k+1],B[k+1],B[k]))
+        me=bpy.data.meshes.new('e'); bm.to_mesh(me); bm.free(); o=j.poe(me,c,(0,0,0),0); s_=o.modifiers.new('s','SOLIDIFY'); s_.thickness=.04; s_.offset=0
+    import mathutils
+    j.cil((.12,.02,-.22),.03,.78,'z','#ff3b4e/esm',.0,.34); j.esfera((.12,.02,.40),.44,'#ff3b4e/esm',1); j.cil((.12,-.36,.40),.21,.12,'y','#fff6e6/apagada',.02)
+    for x,y,r in((-.62,.38,.20),(.66,-.36,.17)): j.cil((x,y,-.54),.035,.2,'z','#8a4a1f/fosco',.005); j.cil((x,y,-.24),r,.52,'z','#1fa84a/apagada',.02,.02)
+    j.r.scale=(.88,)*3; j.r.location=(.02,0,.14); return (24,-26)
+P=dict(nav_loja=nav_loja,nav_garagem=nav_garagem,nav_corrida=nav_corrida,nav_pilotos=nav_pilotos,nav_carreira=nav_carreira,engrenagem=engrenagem,cofre=cofre,presente=presente,alvo=alvo,passe=passe,sede=sede_i,trofeu=trofeu,pneus=pneus,asa_t=asa_t,asa_d=asa_d,motor=motor,carro=carro,moeda=moeda,gema=gema,ficha=ficha,caixa_azul=caixa('#1f7fff','#d9dfee'),caixa_roxa=caixa('#8a2fff','#ffd257'),caixa_ouro=caixa('#ff9d00','#fff0c0'))
 if __name__=='__main__':
     p=argparse.ArgumentParser(); p.add_argument('--tam',type=int,default=320); p.add_argument('--am',type=int,default=48); p.add_argument('--saida',default=os.path.join(AQ,'..','assets','itens')); p.add_argument('nomes',nargs='*'); o=p.parse_args(); os.makedirs(o.saida,exist_ok=True)
     for n in o.nomes or P:

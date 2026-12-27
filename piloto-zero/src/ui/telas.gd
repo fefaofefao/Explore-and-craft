@@ -45,21 +45,29 @@ class Base extends Control:
 		if sub != "": var l := UI.sombra(UI.rot(sub, 24, UI.TXT, UI.F_FOR), 8); l.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(l)
 	## Barra fixa de baixo: as cinco áreas do jogo, sempre no mesmo lugar.
 	func barra_nav(atual: String) -> void:
-		var e := UI.est(UI.TINTA, UI.TINTA, 0, UI.TINTA, 0); var p := UI.painel(e, 8, 8); p.set_anchors_preset(PRESET_BOTTOM_WIDE); p.offset_top = -NAV_ALT; add_child(p)
-		var h := UI.hb(6); p.add_child(h)
+		var p := Panel.new(); p.add_theme_stylebox_override("panel", UI.est(Color("4a3478"), Color("1d1136"), 0, UI.TINTA, 0)); p.set_anchors_preset(PRESET_BOTTOM_WIDE); p.offset_top = -NAV_ALT; add_child(p); p.move_to_front.call_deferred()   # a aba aberta sobe por cima do conteúdo
+		for q in [[0, 5, UI.TINTA], [5, 8, Color("7a5cb8")]]:   # contorno e fio de luz no alto da barra
+			var f := ColorRect.new(); f.color = q[2]; f.set_anchors_preset(PRESET_TOP_WIDE); f.offset_top = q[0]; f.offset_bottom = q[1]; f.mouse_filter = MOUSE_FILTER_IGNORE; p.add_child(f)
+		var h := UI.hb(0); h.set_anchors_preset(PRESET_FULL_RECT); h.offset_left = 6; h.offset_right = -6; p.add_child(h)
+		var antes := ""
 		for q in NAV:
 			var on: bool = q[0] == atual
-			var b := Button.new(); b.size_flags_horizontal = SIZE_EXPAND_FILL; b.size_flags_stretch_ratio = 1.35 if on else 1.0; b.custom_minimum_size.y = 96
-			for k in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(k, UI.est(UI.LIMA if on else Color("33224f"), UI.LIMA if on else Color("33224f"), 16, UI.TINTA, 0))
-			b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-			var v := UI.vb(-2); v.set_anchors_preset(PRESET_FULL_RECT); v.alignment = BoxContainer.ALIGNMENT_CENTER; b.add_child(v)
-			v.add_child(UI.icone(q[2], 46 if on else 40, UI.TINTA if on else UI.TXT)); v.add_child(UI.rot(q[1], 22, UI.TINTA if on else UI.TXT2, UI.F_FOR, 1))
+			var b := Button.new(); b.size_flags_horizontal = SIZE_EXPAND_FILL; b.size_flags_stretch_ratio = 1.3 if on else 1.0; b.size_flags_vertical = SIZE_EXPAND_FILL
+			for k in ["normal", "hover", "pressed", "focus"]: b.add_theme_stylebox_override(k, StyleBoxEmpty.new())
+			if on:   # aba aberta: placa lima que sobe da barra
+				var fd := Panel.new(); var e := UI.est(Color("dcff6a"), Color("a4e000"), 22, UI.TINTA, 5); e.reticula = Color("8fc800"); e.topo = .6; fd.add_theme_stylebox_override("panel", e); fd.set_anchors_preset(PRESET_FULL_RECT); fd.offset_top = -10; fd.offset_bottom = -8; fd.mouse_filter = MOUSE_FILTER_IGNORE; b.add_child(fd)
+			elif antes != "" and antes != atual:   # risco entre abas fechadas
+				var r := ColorRect.new(); r.color = Color("5f4892", .7); r.position = Vector2(-1, 30); r.size = Vector2(2, 62); r.mouse_filter = MOUSE_FILTER_IGNORE; b.add_child(r)
+			var tam := 98.0 if on else 74.0; var im := UI.item("nav_" + ("corrida" if q[0] == "inicio" else q[0]), tam); im.set_anchors_preset(PRESET_CENTER_TOP); im.offset_left = -tam * .5; im.offset_right = tam * .5; im.offset_top = -27 if on else 9; im.offset_bottom = im.offset_top + tam; im.pivot_offset = Vector2(tam * .5, tam * .8); b.add_child(im)
+			var l := UI.sombra(UI.rot(q[1], 26, UI.TXT, UI.F_GRA, 1), 13) if on else UI.rot(q[1], 22, UI.TXT2, UI.F_FOR, 1); l.set_anchors_preset(PRESET_BOTTOM_WIDE); l.offset_top = -52 if on else -38; l.offset_bottom = -14 if on else -8; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; b.add_child(l)
+			b.button_down.connect(func(): if not on: im.create_tween().tween_property(im, "scale", Vector2(.88, .88), .06))
+			b.button_up.connect(func(): if not on: im.create_tween().tween_property(im, "scale", Vector2.ONE, .15))
 			b.pressed.connect(func():
 				if on: return
 				Som.toca("clique", -6); m.mostrar(q[0]))
-			h.add_child(b)
-			if not on and avisa(q[0]):
-				UI.conta(b, Jogo.d.fichas if q[0] == "pilotos" else 0, -5.0); (b.get_child(-1) as Control).offset_right = 1
+			h.add_child(b); antes = q[0]
+			if on: im.scale = Vector2(.7, .7); im.create_tween().tween_property(im, "scale", Vector2.ONE, .32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			elif avisa(q[0]): UI.conta(b, Jogo.d.fichas if q[0] == "pilotos" else 0, 6.0); (b.get_child(-1) as Control).offset_right = -14
 	static func avisa(n: String) -> bool:
 		match n:
 			"garagem":
@@ -166,7 +174,7 @@ class Garagem extends Base:
 		var bp := UI.botao("Pintura", "azul", func(): m.popup(Pinturas.new(m)), "pincel", 25, 62); bp.set_anchors_preset(PRESET_TOP_RIGHT); bp.grow_horizontal = GROW_DIRECTION_BEGIN; bp.offset_top = topo + 92; bp.offset_right = -16; add_child(bp)
 		linhas = Control.new(); linhas.set_anchors_preset(PRESET_FULL_RECT); linhas.mouse_filter = MOUSE_FILTER_IGNORE; add_child(linhas); linhas.draw.connect(_fios)
 		var fd := Panel.new(); fd.set_anchors_preset(PRESET_FULL_RECT); fd.anchor_top = .425; fd.offset_top = 0; fd.offset_bottom = 60; fd.offset_left = -4; fd.offset_right = 4; fd.add_theme_stylebox_override("panel", UI.papel(UI.PAPEL, 26, 0, false)); add_child(fd)
-		corpo = UI.vb(10); corpo.set_anchors_preset(PRESET_FULL_RECT); corpo.anchor_top = .425; corpo.offset_top = 14; corpo.offset_left = 20; corpo.offset_right = -20; corpo.offset_bottom = -NAV_ALT - 12; add_child(corpo); barra_nav("garagem")
+		corpo = UI.vb(10); corpo.set_anchors_preset(PRESET_FULL_RECT); corpo.anchor_top = .425; corpo.offset_top = 14; corpo.offset_left = 20; corpo.offset_right = -20; corpo.offset_bottom = -NAV_ALT - 24; add_child(corpo); barra_nav("garagem")
 		_montar()
 	func _montar() -> void:
 		for k in chips: chips[k].queue_free()
@@ -664,7 +672,7 @@ class Loja extends Base:
 	func _ready() -> void:
 		add_child(UI.fundo(Color("ffb21a"), Color("ff7a1f")))
 		barra_topo(); titulo("LOJA", UI.PAPEL); barra_nav("loja")
-		var sc := ScrollContainer.new(); sc.set_anchors_preset(PRESET_FULL_RECT); sc.offset_top = topo + 164; sc.offset_left = 16; sc.offset_right = -16; sc.offset_bottom = -NAV_ALT - 4; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER; add_child(sc)
+		var sc := ScrollContainer.new(); sc.set_anchors_preset(PRESET_FULL_RECT); sc.offset_top = topo + 164; sc.offset_left = 16; sc.offset_right = -16; sc.offset_bottom = -NAV_ALT - 10; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER; add_child(sc)
 		var vb := UI.vb(16); vb.size_flags_horizontal = SIZE_EXPAND_FILL; sc.add_child(vb)
 		if Dados.MODO_TESTE:
 			vb.add_child(_tit("Só para você (modo teste)"))
