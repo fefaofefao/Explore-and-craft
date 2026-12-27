@@ -42,6 +42,9 @@ Fora do ciclo (só com decisão do dono do jogo): publicação na Play Store, an
 - Recorde da pista aparece antes da corrida, a diferença para ele é mostrada ao vivo e cada volta é comparada. Volta desfeita pelo Rebobinar não conta mais como recorde.
 - Vinhetas próprias para duelo, pódio e jornal (`tools/gera_audio.py vinhetas`).
 
+## Feito na 1.9.1 (pedido do jogador)
+- Sorteio de pilotos: repetido no nível máximo mostra o valor com a moeda e o selo NÍVEL MÁX; figurinha tem ícone e cor próprios; o resumo soma os dois.
+
 ## Feito na 1.9.0 (pedido do jogador)
 - Fundir tudo num toque, em cascata, com três estilos (Equilibrado, Força, Herança), Desfazer e a opção de fazer uma a uma. Também aparece depois de sortear 10.
 - Garagem reorganizada: peças do carro dos lados, filtro por tipo com contagem, ordem por grau ou por tipo, +5 espaços dentro da grade.

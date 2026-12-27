@@ -375,7 +375,9 @@ class Contratado extends Control:
 		var s := UI.selo(Dados.PIL_RAR[d.rar].to_upper(), UI.OURO if d.rar == 3 else UI.PAPEL, 34, UI.INK, UI.F_GRA); s.size_flags_horizontal = SIZE_SHRINK_CENTER; v.add_child(s)
 		v.add_child(UI.sombra(UI.rot(d.nome.to_upper(), 66 if d.nome.length() < 11 else 54, UI.TXT, UI.F_GRA, 1), 24))
 		var p := UI.painel(UI.papel(UI.PAPEL, 20, 7), 20, 12); v.add_child(p); var vp := UI.vb(2); p.add_child(vp)
-		vp.add_child(UI.rot("NOVO NA EQUIPE!" if x.novo else ("+%d moedas" % x.troco if x.troco else "REPETIDO: +1 figurinha"), 26, Color("168a45") if x.novo else UI.INK2, UI.F_FOR, 1)); var t := UI.rot(Dados.pil_desc(x.id, Jogo.d.pilotos[x.id].e), 28, UI.INK, UI.F_FOR, 1); t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; vp.add_child(t)
+		if x.novo: vp.add_child(UI.rot("NOVO NA EQUIPE!", 26, Color("168a45"), UI.F_FOR, 1))
+		else: vp.add_child(UI.rot("Já está no nível máximo e virou moedas" if x.troco else "Repetido: junte figurinhas para ganhar estrelas", 23, UI.INK2, UI.F_FOR, 1)); vp.add_child(_ganho(x, 36))
+		var t := UI.rot(Dados.pil_desc(x.id, Jogo.d.pilotos[x.id].e), 28, UI.INK, UI.F_FOR, 1); t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; vp.add_child(t)
 		v.add_child(UI.sombra(UI.rot("Toque para continuar", 24, UI.TXT, UI.F_FOR, 1), 8))
 		for c in v.find_children("*", "Control", true, false): c.mouse_filter = MOUSE_FILTER_IGNORE
 		Som.toca("fusao" if d.rar >= 2 else "peca"); if d.rar >= 1: Som.vibra(60 + d.rar * 50)
@@ -383,6 +385,18 @@ class Contratado extends Control:
 	func _resumo() -> void:
 		_cx.add_child(UI.fundo(Color("8a5cff"), Color("5a2fe0"))); var p := UI.painel(null, 20, 20); p.set_anchors_preset(PRESET_HCENTER_WIDE); p.anchor_top = .5; p.anchor_bottom = .5; p.offset_left = 24; p.offset_right = -30; p.grow_vertical = GROW_DIRECTION_BOTH; p.mouse_filter = MOUSE_FILTER_IGNORE; _cx.add_child(p)
 		var v := UI.vb(14); p.add_child(v); v.add_child(UI.rot("CONTRATADOS", 40, UI.INK, UI.F_GRA, 1)); var g := GridContainer.new(); g.columns = 5; g.add_theme_constant_override("h_separation", 8); g.add_theme_constant_override("v_separation", 10); g.size_flags_horizontal = SIZE_SHRINK_CENTER; v.add_child(g)
+		var total := 0; var figs := 0
 		for i in _r.size():
-			var x: Dictionary = _r[i]; var k := UI.vb(0); g.add_child(k); k.add_child(UI.quadro(x.id, Dados.PIL_COR[Dados.PILOTOS[x.id].rar], 112, 14)); k.add_child(UI.rot("NOVO" if x.novo else ("+%d" % x.troco if x.troco else "+1"), 22, Color("168a45") if x.novo else UI.INK2, UI.F_FOR, 1)); UI.pop.call_deferred(k, i * .05, .3)
+			var x: Dictionary = _r[i]; var k := UI.vb(0); g.add_child(k); k.add_theme_constant_override("separation", 5); var q := UI.quadro(x.id, Dados.PIL_COR[Dados.PILOTOS[x.id].rar], 112, 14); k.add_child(q); k.add_child(_ganho(x, 23)); total += x.troco; figs += 0 if x.novo or x.troco else 1
+			if x.troco: var s := UI.selo("NÍVEL MÁX", UI.TINTA, 14, UI.OURO); s.set_anchors_preset(PRESET_CENTER_BOTTOM); s.grow_horizontal = GROW_DIRECTION_BOTH; s.grow_vertical = GROW_DIRECTION_BEGIN; s.offset_bottom = -5; q.add_child(s)
+			UI.pop.call_deferred(k, i * .05, .3)
+		for q in [[figs, "figurinha", "%d %s: servem para subir estrelas" % [figs, "figurinha" if figs == 1 else "figurinhas"], UI.AZUL], [total, "moeda", "%s moedas de pilotos no nível máximo" % UI.num(total), Color.WHITE]]:
+			if q[0] == 0: continue
+			var h := UI.hb(8, 1); v.add_child(h); h.add_child(UI.icone(q[1], 30, q[3])); h.add_child(UI.rot(q[2], 23, UI.INK, UI.F_FOR))
 		v.add_child(UI.botao("Continuar", "lima", queue_free, "", 34, 92)); Som.toca("moeda")
+	## O que este piloto rendeu: contratação nova, figurinha ou moedas. Cada um com cor e ícone próprios.
+	func _ganho(x: Dictionary, tam: int) -> Control:
+		var cor: Color = UI.LIMA if x.novo else (UI.OURO if x.troco else Color("bfe0ff"))
+		var p := UI.painel(UI.est(cor, cor, 9, UI.TINTA, 3), 7, 1); p.size_flags_horizontal = SIZE_SHRINK_CENTER; p.mouse_filter = MOUSE_FILTER_IGNORE; var h := UI.hb(4, 1); p.add_child(h)
+		if x.novo: h.add_child(UI.rot("NOVO", tam, UI.TINTA, UI.F_FOR, 1)); return p
+		h.add_child(UI.rot("+" + (UI.num(x.troco) if x.troco else "1"), tam, UI.TINTA, UI.F_NUM, 1)); h.add_child(UI.icone("moeda" if x.troco else "figurinha", tam * 1.15, Color.WHITE if x.troco else UI.TINTA)); return p

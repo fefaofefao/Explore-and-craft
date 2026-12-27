@@ -220,3 +220,12 @@ func mapa() -> void:
 	Jogo.d.auto = true; m.preparar(); await esp(3.4); m.janelas.get_child(0)._ir(); await esp(1.5); var h: Hud = m.tela; while h._estado != "corrida": await esp(.3)
 	await esp(1.0); for c in h.feed.get_children(): c.queue_free()
 	await esp(.1); var a := h.mapa.get_global_rect(); h.noticia("Zé Relâmpago", UI.TXT, "c_foguete", "TEMPESTADE PERFEITA", UI.LIMA); await esp(.4); var b := h.mapa.get_global_rect(); await foto("mapa"); print("mapa parado: ", a.is_equal_approx(b) and b.end.x <= 720.0, " ", a, " ", b)
+## Sorteio de pilotos: moeda, figurinha e novo não podem parecer a mesma coisa.
+func contratados() -> void:
+	var f := func(id, novo, troco): return {"id": id, "novo": novo, "troco": troco}
+	for k in Dados.PILOTOS: Jogo.d.pilotos[k] = {"e": 5, "c": 0}
+	m.popup(Carreira.Contratado.new([f.call("tita", false, 100)])); await esp(1.0); await foto("k_max"); m.janelas.get_child(0).queue_free(); await esp(.2)
+	m.popup(Carreira.Contratado.new([f.call("beto", false, 0)])); await esp(1.0); await foto("k_fig"); m.janelas.get_child(0).queue_free(); await esp(.2)
+	m.popup(Carreira.Contratado.new([f.call("tita", false, 100), f.call("chico", false, 0), f.call("beto", false, 0), f.call("iris", false, 500), f.call("fantasma", false, 1500), f.call("tita", false, 100), f.call("yuki", true, 0), f.call("marta", false, 200), f.call("beto", false, 0), f.call("beto", false, 0)])); await esp(.4)
+	var c = m.janelas.get_child(0); while c._i < 10: c._prox(); await esp(.1)
+	await esp(1.0); await foto("k_resumo")
