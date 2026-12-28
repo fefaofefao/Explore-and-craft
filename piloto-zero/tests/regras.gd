@@ -69,13 +69,13 @@ func _ready() -> void:
 	var js = JSON.parse_string(JSON.stringify(Jogo.d.jornal)); ok("jornal lido do arquivo", Desafios.Jornal.manchete(js, na) == Desafios.Jornal.manchete(Jogo.d.jornal, na) and Desafios.Jornal.rivais(js) == Desafios.Jornal.rivais(Jogo.d.jornal))
 	var gj: int = Jogo.d.gemas; Jogo.ler_jornal(); Jogo.ler_jornal(); ok("edição vai para a coleção", Jogo.d.gazetas.size() == 1); ok("jornal paga uma vez", Jogo.d.gemas == gj + Jogo.JORNAL_GEMAS); termina(nova("baia"), 1); Jogo.dia_teste = "2027-01-04"; Jogo.virar_semana(); ok("menos de 3 corridas: sem jornal", Jogo.d.jornal.is_empty()); Jogo.dia_teste = ""
 	# fundir tudo: cascata, teto da liga, depósito de fora, estilos e desfazer
-	Jogo.d.liga = 0; Jogo.d.inv = []; Jogo.d.dep = []; Jogo.d.equip = {"motor": Jogo.nova_peca(2, "motor"), "pneus": Jogo.nova_peca(4, "pneus")}; Jogo.d.fusao_modo = "equil"
+	Jogo.d.liga = 0; Jogo.d.inv = []; Jogo.d.dep = []; Jogo.d.equip = {"motor": Jogo.nova_peca(2, "motor"), "pneus": Jogo.nova_peca(5, "pneus")}; Jogo.d.fusao_modo = "equil"
 	for i in 8: Jogo.d.inv.append(Jogo.nova_peca(1, "asa_t"))
 	for i in 3: Jogo.d.inv.append(Jogo.nova_peca(2, "motor"))
-	Jogo.d.inv.append(Jogo.nova_peca(4, "pneus")); for i in 2: Jogo.d.dep.append(Jogo.nova_peca(1, "carro"))
+	Jogo.d.inv.append(Jogo.nova_peca(5, "pneus")); for i in 2: Jogo.d.dep.append(Jogo.nova_peca(1, "carro"))
 	var re: Dictionary = Jogo.d.duplicate(true); var ft := Jogo.fundir_tudo("forca")
 	ok("8 de grau 1 viram 1 de grau 4", Jogo.d.inv.filter(func(p): return p.slot == "asa_t").map(func(p): return p.g) == [4]); ok("4 motores viram 1 no carro", Jogo.d.equip.motor.g == 4 and Jogo.d.inv.filter(func(p): return p.slot == "motor").is_empty())
-	ok("teto e depósito respeitados", Jogo.d.equip.pneus.g == 4 and Jogo.d.inv.filter(func(p): return p.slot == "pneus").size() == 1 and Jogo.d.dep.size() == 2); ok("conta certa", ft.usadas == 12 and ft.novas.size() == 2 and ft.depois > ft.antes and not Jogo.pode_fundir())
+	ok("teto e depósito respeitados", Jogo.d.equip.pneus.g == 5 and Jogo.d.inv.filter(func(p): return p.slot == "pneus").size() == 1 and Jogo.d.dep.size() == 2); ok("conta certa", ft.usadas == 12 and ft.novas.size() == 2 and ft.depois > ft.antes and not Jogo.pode_fundir())
 	var v1: int = Jogo.d.equip.motor.v; Jogo.desfazer(re); ok("desfazer volta tudo", Jogo.d == re and Jogo.pode_fundir()); Jogo.fundir_tudo("forca"); ok("refazer dá o mesmo", Jogo.d.equip.motor.v == v1); Jogo.desfazer(re)
 	Jogo.d.equip.asa_d = Jogo.nova_peca(3, "asa_d"); Jogo.d.equip.asa_d.tal = "sorte"; Jogo.d.equip.asa_d.v = 40; var ou := Jogo.nova_peca(3, "asa_d"); ou.tal = ""; ou.v = 3; Jogo.d.inv.append(ou); Jogo.fundir_tudo("equil"); ok("equilibrado guarda o talento", Jogo.d.equip.asa_d.tal == "sorte" and Jogo.d.equip.asa_d.v > 40)
 	# perfil: rosto livre, níveis de título e nomes sem repetição
@@ -108,4 +108,7 @@ func _ready() -> void:
 	# relógio do celular que voltou no tempo
 	Jogo.d.cofre_t = Time.get_unix_time_from_system() + 86400.0 * 30; Jogo.cofre(); ok("cofre não fica preso no futuro", float(Jogo.d.cofre_t) <= Time.get_unix_time_from_system() + 1.0)
 	Jogo.dia_teste = "2027-05-01"; Jogo._dia_seguido(); Jogo.dia_teste = "2027-03-20"; ok("sequência não fica presa no futuro", Jogo._dia_seguido() > 0)
+	# cada liga libera um grau novo, e o último só sai da fusão
+	ok("limites por liga", range(6).map(func(k): return Dados.fusao_teto(k * 5)) == [5, 6, 7, 8, 9, 10] and range(6).all(func(k): return Dados.premio_teto(k * 5) < Dados.fusao_teto(k * 5)))
+	Jogo.d.liga = 4; Jogo.d.equip = {"motor": Jogo.nova_peca(4, "motor")}; Jogo.d.inv = [Jogo.nova_peca(4, "motor")]; Jogo.fundir_tudo("forca"); ok("Bronze funde até o grau 5", Jogo.d.equip.motor.g == 5 and Jogo.no_teto(Jogo.d.equip.motor))
 	print("TUDO CERTO" if ruins == 0 else "%d RUINS" % ruins); get_tree().quit()

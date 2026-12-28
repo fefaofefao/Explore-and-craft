@@ -159,17 +159,20 @@ func tem_final(n: int) -> bool:
 
 ## Força média dos rivais (na mesma escala da nota do carro), por degrau.
 ## Anda junto com o teto de peças da liga: ver peca_teto() e tests/economia.
-const FORCA := [4.0, 15.5, 25.5, 35.0, 46.0, 57.0]
+const FORCA := [4.0, 20.5, 32.0, 42.5, 55.0, 62.0]
 func forca_rivais(n: int) -> float:
 	var t := n / 5
 	if t >= 5: return minf(68.0, FORCA[5] + (n - 25) * 1.5)
 	return lerpf(FORCA[t], FORCA[t + 1], (n % 5) / 5.0)
 
-## Maior grau que o sorteio entrega nesta liga; a fusão chega a um grau acima.
+## Maior grau que o sorteio entrega nesta liga; a fusão chega a dois graus acima (Bronze 5, Prata 6 … Mestre 10).
 func peca_teto(n: int) -> int:
 	return mini(3 + liga_idx(n), 8)
 func fusao_teto(n: int) -> int:
-	return GRAU_MAX if n >= 25 else peca_teto(n) + 1
+	return GRAU_MAX if n >= 25 else peca_teto(n) + 2
+## Teto do que vem pronto (caixa, passe, olheiro): o último grau da liga só sai da fusão.
+func premio_teto(n: int) -> int:
+	return peca_teto(n) + 1
 ## O nível de sorteio também para no limite da liga.
 func sorteio_max(n: int) -> int:
 	return 3 + n

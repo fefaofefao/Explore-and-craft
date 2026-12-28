@@ -200,7 +200,7 @@ func sortear(qtd := 1) -> Array:
 		for k in pr.size():
 			r -= pr[k]
 			if r <= 0.0: g = k + 1; break
-		if tem_no("olheiro") and randf() < .12: g = mini(g + 1, Dados.fusao_teto(d.liga))
+		if tem_no("olheiro") and randf() < .12: g = mini(g + 1, Dados.premio_teto(d.liga))
 		var p := nova_peca(g)
 		d.inv.append(p)
 		saida.append(p)
@@ -692,7 +692,7 @@ func pegar_passe(nv: int) -> Dictionary:
 	var pr := Dados.premio_passe(nv)
 	if pr.tipo == "peca":
 		if inv_cheio(): return {"erro": "Inventário cheio"}
-		pr.qtd = mini(pr.qtd, Dados.fusao_teto(d.liga)); var p := nova_peca(pr.qtd)
+		pr.qtd = mini(pr.qtd, Dados.premio_teto(d.liga)); var p := nova_peca(pr.qtd)
 		d.inv.append(p)
 		pr["peca"] = p
 		_arrumar()
@@ -793,7 +793,7 @@ func pegar_presente() -> Dictionary:
 	if q[0] == "peca":
 		if inv_cheio(): o = {"tipo": "moedas", "qtd": 300}
 		else:
-			var p := nova_peca(mini(Dados.peca_teto(d.liga), Dados.fusao_teto(d.liga))); d.inv.append(p); o["peca"] = p; _arrumar()
+			var p := nova_peca(Dados.peca_teto(d.liga)); d.inv.append(p); o["peca"] = p; _arrumar()
 	if o.tipo == "moedas": o.qtd = int(o.qtd * (1.0 + 0.10 * d.liga))
 	if o.tipo != "peca": d[o.tipo] += o.qtd
 	d.presente = {"n": int(d.presente.n) + 1, "k": hoje()}

@@ -42,6 +42,12 @@ Fora do ciclo (só com decisão do dono do jogo): publicação na Play Store, an
 - Recorde da pista aparece antes da corrida, a diferença para ele é mostrada ao vivo e cada volta é comparada. Volta desfeita pelo Rebobinar não conta mais como recorde.
 - Vinhetas próprias para duelo, pódio e jornal (`tools/gera_audio.py vinhetas`).
 
+## Feito na 1.10.5 (pedido do jogador: "cheguei muito rápido no nível 4 dos itens")
+- Fusão chega um grau mais longe em cada liga: Bronze 5, Prata 6, Ouro 7, Platina 8, Diamante 9, Mestre 10. Caixas, passe e olheiro não entregam o último grau.
+- Rivais reajustados (`FORCA`) para manter o ritmo: carreira média de 204 para cerca de 200 corridas, vitórias em 32%.
+- Carro completo no limite do Bronze: da corrida 6 para a 12 (`tools/economia.sh` agora mostra isso por liga).
+- Em aberto: da Prata em diante o jogador chega com peças guardadas e bate no limite logo na primeira corrida da liga.
+
 ## Feito na 1.10.4 (ronda de bugs)
 - Armazenamento cheio apagava o progresso ao salvar duas vezes: agora o arquivo novo é conferido antes de trocar, e o jogo avisa (`tools/disco.sh`).
 - Pausa na corrida: botão, Voltar do Android e automática ao sair do app (roteiro `pausa` em `telas.tscn`).

@@ -703,7 +703,7 @@ class Loja extends Base:
 		vb.add_child(UI.rot("Muda todo dia. Toque na peça para ver no carro.", 21, UI.TINTA, UI.F_FOR, 1))
 		vb.add_child(_tit("Caixas de peças"))
 		var te := Dados.peca_teto(Jogo.d.liga)
-		for q in [["Caixa Azul", te - 1, te - 1, 60, "3aa8ff"], ["Caixa Roxa", te - 1, te, 130, "a04bff"], ["Caixa Dourada", te, Dados.fusao_teto(Jogo.d.liga) if Jogo.d.liga < 25 else 9, 300, "ffb01f"]]:
+		for q in [["Caixa Azul", te - 1, te - 1, 60, "3aa8ff"], ["Caixa Roxa", te - 1, te, 130, "a04bff"], ["Caixa Dourada", te, Dados.premio_teto(Jogo.d.liga), 300, "ffb01f"]]:
 			q.append("3 peças de grau %d" % q[1] if q[1] == q[2] else "3 peças de grau %d ou %d" % [q[1], q[2]])
 			var p := UI.painel(UI.papel(), 16, 12); vb.add_child(p); var h := UI.hb(18); p.add_child(h)
 			h.add_child(UI.icone({"Caixa Azul": "caixa_azul", "Caixa Roxa": "caixa_roxa", "Caixa Dourada": "caixa_ouro"}[q[0]], 128))
@@ -755,7 +755,7 @@ class Passe extends Base:
 				var e := UI.est(UI.LIMA if pode else UI.PAPEL, UI.LIMA if pode else UI.PAPEL, 16)
 				t.add_theme_stylebox_override(k, e)
 			t.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-			var x := UI.vb(2); x.set_anchors_preset(PRESET_FULL_RECT); x.offset_top = 8; t.add_child(x); x.add_child(UI.rot(str(n), 22, UI.INK2, UI.F_NUM, 1)); x.add_child(UI.icone({"moedas": "moeda", "gemas": "gema", "peca": "motor"}[pr.tipo], 66, Color.WHITE if pr.tipo != "peca" else cor)); x.add_child(UI.rot("Grau %d" % mini(pr.qtd, Dados.fusao_teto(Jogo.d.liga)) if pr.tipo == "peca" else UI.num(pr.qtd), 25, UI.INK, UI.F_NUM, 1))
+			var x := UI.vb(2); x.set_anchors_preset(PRESET_FULL_RECT); x.offset_top = 8; t.add_child(x); x.add_child(UI.rot(str(n), 22, UI.INK2, UI.F_NUM, 1)); x.add_child(UI.icone({"moedas": "moeda", "gemas": "gema", "peca": "motor"}[pr.tipo], 66, Color.WHITE if pr.tipo != "peca" else cor)); x.add_child(UI.rot("Grau %d" % mini(pr.qtd, Dados.premio_teto(Jogo.d.liga)) if pr.tipo == "peca" else UI.num(pr.qtd), 25, UI.INK, UI.F_NUM, 1))
 			if pego: t.modulate = Color(1, 1, 1, .45); var ck := UI.icone("check", 60, UI.VERDE); ck.set_anchors_preset(PRESET_CENTER); ck.offset_left = -30; ck.offset_top = -30; t.add_child(ck)
 			t.pressed.connect(func():
 				var r: Dictionary = Jogo.pegar_passe(n)

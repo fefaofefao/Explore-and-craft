@@ -18,9 +18,13 @@ func pos(ratio: float, hab: float) -> int:
 	return 8
 func carreira(hab: float, ads: bool, c: Corrida) -> Dictionary:
 	Jogo.d = Jogo.novo(); for i in 3: Jogo._nova_missao()
-	var marco := {}; var n := 0; var rel := []; var gasto := 0; var vit := 0
+	var marco := {}; var por := {}; var g1 := {}; var gt := {}; var n := 0; var rel := []; var gasto := 0; var vit := 0
 	while Jogo.d.liga < 25 and n < 900:
 		n += 1; var ratio := Jogo.nota() / Dados.forca_rivais(Jogo.d.liga); if n % 10 == 0: rel.append(ratio)
+		var li := Dados.liga_idx(Jogo.d.liga); if not por.has(li): por[li] = []
+		por[li].append(ratio); var te := Dados.fusao_teto(Jogo.d.liga)   # 1ª peça no limite da liga e carro inteiro nele
+		if not g1.has(li) and Jogo.d.equip.values().any(func(x): return x.g >= te): g1[li] = por[li].size()
+		if not gt.has(li) and Jogo.d.equip.size() == 5 and Jogo.d.equip.values().all(func(x): return x.g >= te): gt[li] = por[li].size()
 		var q := pos(ratio, hab); if q == 1: vit += 1
 		var ch: String = Dados.LIGA_INFO[Dados.liga_idx(Jogo.d.liga)].chefe if Jogo.d.final else ""
 		if n % 12 == 1: # dia novo a cada 12 corridas: presente, tarefas, conquistas e obras na sede
@@ -73,7 +77,7 @@ func carreira(hab: float, ads: bool, c: Corrida) -> Dictionary:
 			var a: int = Jogo.d.moedas; Jogo.sortear(1); gasto += 1
 			if Jogo.d.moedas >= a: break
 		_funde(); Jogo.equipar_melhores()
-	return {"n": n, "m": marco, "rel": rel, "sort": gasto, "v": float(vit) / n, "sobra": Jogo.d.moedas}
+	return {"por": por, "g1": g1, "gt": gt, "n": n, "m": marco, "rel": rel, "sort": gasto, "v": float(vit) / n, "sobra": Jogo.d.moedas}
 func _funde() -> void:
 	while Jogo.pode_fundir():
 		var p: Array = Jogo.pares()[0]; Jogo.fundir(p[0], p[1], Jogo.projetos(p[0], p[1])[randi() % 3])
@@ -86,9 +90,14 @@ func _ready() -> void:
 	for q in [["automatico", 0.0, false], ["medio", .5, false], ["bom", 1.0, false], ["medio+anuncio", .5, true], ["bom+anuncio", 1.0, true]]:
 		i_ += 1
 		if so >= 0 and so != i_: continue
-		var ns := []; var ms := {5: 0, 10: 0, 15: 0, 20: 0, 25: 0}; var v := 0.0; var rel := []
+		var ns := []; var ms := {5: 0, 10: 0, 15: 0, 20: 0, 25: 0}; var v := 0.0; var rel := []; var lg := []; for k in 5: lg.append([0.0, [], [], 0])
 		for i in N:
 			var r := carreira(q[1], q[2], c); ns.append(r.n); v += r.v / N; rel = r.rel
+			for k in 5:
+				if r.por.has(k): for x in r.por[k]: lg[k][0] += x; lg[k][3] += 1
+				if r.g1.has(k): lg[k][1].append(r.g1[k])
+				if r.gt.has(k): lg[k][2].append(r.gt[k])
 			for l in r.m: ms[l] += r.m[l] / float(N)
 		ns.sort(); print("%-14s mediana %d  (%d a %d)  vitórias %d%%  ligas em %s" % [q[0], ns[N / 2], ns[0], ns[-1], v * 100, ms.values().map(func(x): return roundi(x))]); print("   carro/rivais: ", rel.slice(0, 40, 3).map(func(x): return snappedf(x, .01)))
+		for k in 5: lg[k][1].sort(); lg[k][2].sort(); print("   liga %d: carro/rivais %.2f · 1ª peça no limite: corrida %s (%d/%d) · carro todo: %s (%d/%d)" % [k, lg[k][0] / maxi(1, lg[k][3]), lg[k][1][lg[k][1].size() / 2] if lg[k][1] else "-", lg[k][1].size(), N, lg[k][2][lg[k][2].size() / 2] if lg[k][2] else "-", lg[k][2].size(), N])
 	get_tree().quit()
