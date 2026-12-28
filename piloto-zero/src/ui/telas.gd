@@ -71,7 +71,7 @@ class Base extends Control:
 	static func avisa(n: String) -> bool:
 		match n:
 			"garagem":
-				if Jogo.pode_fundir(): return true
+				if Jogo.pode_fundir() or Jogo.pode_reforcar(): return true
 				for p in Jogo.d.inv:
 					if not Jogo.d.equip.has(p.slot) or p.v > Jogo.d.equip[p.slot].v: return true
 			"pilotos":
@@ -200,6 +200,7 @@ class Garagem extends Base:
 				if p:
 					var vv := UI.vb(-8); vv.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(vv); vv.add_child(UI.rot("+%d" % p.v, 29, UI.INK, UI.F_NUM)); vv.add_child(UI.rot("Grau %d" % g, 20, cor.darkened(.35), UI.F_FOR))
 					b.pressed.connect(func(): Som.toca("clique", -6); m.popup(Ficha.new(m, p, true)))
+					if g >= Dados.REF_MIN: var pi := Desenhos.Pinos.new(Jogo.ref_nivel(p), 10); pi.position = Vector2(150, 22); b.add_child(pi)
 				else:
 					h.add_child(UI.rot("Vazio", 23, UI.INK2, UI.F_FOR)); b.pressed.connect(func(): m.toast("Sorteie uma peça para este espaço", UI.INK2))
 			add_child(b); chips[sl] = b
@@ -212,8 +213,9 @@ class Garagem extends Base:
 		h1.add_child(UI.botao("Melhores", "verde", func():
 			var n: int = Jogo.equipar_melhores()
 			if n > 0: Som.toca("pistola"); m.toast("%d peças equipadas" % n if n > 1 else "1 peça equipada", UI.VERDE); of.atualizar(); _montar()
-			else: m.toast("Você já usa as melhores", UI.INK2), "equipar", 25, 74))
-		h1.add_child(UI.botao("Fundir tudo", "roxo" if Jogo.pode_fundir() else "escuro", _fundir, "fundir", 25, 74))
+			else: m.toast("Você já usa as melhores", UI.INK2), "equipar", 22, 74))
+		h1.add_child(UI.botao("Fundir", "roxo" if Jogo.pode_fundir() else "escuro", _fundir, "fundir", 22, 74))
+		h1.add_child(UI.botao("Reforçar", "ouro" if Jogo.pode_reforcar() else "escuro", func(): m.popup(Reforco.new(m)), "seta_cima", 22, 74))
 		# onde estou olhando
 		var ha := UI.hb(8); corpo.add_child(ha)
 		for q in [["inv", "Inventário %d/%d" % [Jogo.d.inv.size(), Jogo.d.vagas]], ["dep", "Depósito %d/10" % Jogo.d.dep.size()]]:
@@ -325,6 +327,7 @@ class Garagem extends Base:
 		var l := UI.sombra(UI.rot(str(p.g), 25, UI.TXT, UI.F_GRA), 9); l.position = Vector2(9, -3); b.add_child(l)
 		var v := UI.sombra(UI.rot("+%d" % p.v, 25, UI.TXT, UI.F_NUM, 1), 8); v.set_anchors_preset(PRESET_BOTTOM_WIDE); v.offset_top = -34; v.offset_bottom = -4; b.add_child(v)
 		if p.tal != "": var s := UI.icone("estrela", 26, UI.PAPEL); s.set_anchors_preset(PRESET_TOP_RIGHT); s.offset_left = -34; s.offset_right = -10; s.offset_top = 14; s.offset_bottom = 38; b.add_child(s)
+		if Jogo.ref_nivel(p) > 0: var pi := Desenhos.Pinos.new(Jogo.ref_nivel(p), 8); pi.set_anchors_preset(PRESET_TOP_RIGHT); pi.offset_left = -23; pi.offset_right = -9; pi.offset_top = 41; pi.offset_bottom = 41 + pi.custom_minimum_size.y; b.add_child(pi)
 		var mk := marca(p.mk, 34); mk.set_anchors_preset(PRESET_BOTTOM_LEFT); mk.position = Vector2(6, -40); b.add_child(mk)
 		if not Jogo.parceiras(p).is_empty() and not Jogo.no_teto(p):
 			var fu := UI.painel(UI.est(UI.LIMA, UI.LIMA, 9, UI.TINTA, 3), 7, 0); fu.add_child(UI.rot("×2", 17, UI.TINTA, UI.F_FOR, 1)); fu.set_anchors_preset(PRESET_CENTER_TOP); fu.grow_horizontal = GROW_DIRECTION_BOTH; fu.offset_left = 0; fu.offset_right = 0; fu.offset_top = 7; fu.mouse_filter = MOUSE_FILTER_IGNORE; b.add_child(fu)
@@ -451,6 +454,7 @@ class Ficha extends Janela:
 		var h := UI.hb(20); vb.add_child(h); var t := Garagem.tile(p); t.custom_minimum_size = Vector2(150, 150); t.mouse_filter = MOUSE_FILTER_IGNORE; h.add_child(t)
 		var v := UI.vb(4); v.size_flags_horizontal = SIZE_EXPAND_FILL; h.add_child(v); v.add_child(UI.rot("Grau %d · %s" % [p.g, Dados.GRAU_NOME[p.g]], 30, cor.darkened(.3), UI.F_FOR))
 		v.add_child(UI.rot("%s +%d" % [inf.attr, p.v], 36, UI.INK, UI.F_GRA))
+		if p.g >= Dados.REF_MIN: var hr := UI.hb(10); v.add_child(hr); hr.add_child(UI.rot("Reforço", 22, UI.INK2, UI.F_FOR)); var pi := Desenhos.Pinos.new(Jogo.ref_nivel(p), 14, true); pi.size_flags_vertical = SIZE_SHRINK_CENTER; hr.add_child(pi)
 		var eq = Jogo.d.equip.get(p.slot)
 		if not equipada:
 			var dif: int = p.v - (eq.v if eq else 0); v.add_child(UI.rot(("▲" if false else "") + "%+d em relação à sua" % dif, 24, Color("168a45") if dif > 0 else (Color("d02a3a") if dif < 0 else UI.INK2), UI.F_FOR))
@@ -464,7 +468,9 @@ class Ficha extends Janela:
 		elif Jogo.no_teto(p): vb.add_child(_aviso("Grau máximo da liga. Suba de liga para fundir." if p.g < Dados.GRAU_MAX else "Grau máximo do jogo!"))
 		elif pc.is_empty(): vb.add_child(_aviso("Para fundir, falta outra peça igual: %s grau %d" % [inf.nome, p.g]))
 		else: vb.add_child(UI.botao("Fundir com outra igual", "roxo", func(): fechar(); m.popup(Fusao.new(m, [p, pc[0]])), "fundir", 28, 84))
-		if equipada: vb.add_child(UI.rot("Peça em uso no carro", 24, UI.INK2, UI.F_TXT, 1)); return
+		if equipada:
+			if m.nome_tela == "garagem": vb.add_child(UI.botao("Reforçar", "ouro", func(): fechar(); m.popup(Reforco.new(m)), "seta_cima", 30, 88))
+			vb.add_child(UI.rot("Peça em uso no carro", 24, UI.INK2, UI.F_TXT, 1)); return
 		vb.add_child(UI.botao("Equipar", "lima", func(): Jogo.equipar(p); Som.toca("pistola"); m.tela_mudou(); fechar(), "equipar", 34, 96))
 		if m.nome_tela == "garagem": vb.add_child(UI.botao("Ver no carro", "azul", func(): fechar(); m.tela.provar(p), "carro", 27, 78))
 		var hb := UI.hb(10); vb.add_child(hb)
@@ -562,6 +568,45 @@ class FusaoTudo extends Janela:
 			fechar(), "equipar" if falta else "", 34, 92))
 	func _volta() -> void:
 		var k: String = Jogo.d.fusao_modo; Jogo.desfazer(_antes); Jogo.d.fusao_modo = k
+
+## Reforço: as 5 peças do carro numa tela só, com o que cada nível custa e quais peças vão embora.
+class Reforco extends Janela:
+	var _lst: VBoxContainer; var _pe: VBoxContainer
+	func _init(main) -> void:
+		super(main); abrir("Reforçar peças", 24)
+		var l := UI.rot("5 níveis por peça, pagos com moedas e peças que sobram. Ao fundir, ela sobe de grau e o reforço recomeça.", 22, UI.INK2); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; vb.add_child(l)
+		_lst = UI.vb(8); vb.add_child(_lst); _pe = UI.vb(8); vb.add_child(_pe); _m()
+	func _m(subiu := "") -> void:
+		for q in [_lst, _pe]: for c in q.get_children(): q.remove_child(c); c.queue_free()
+		for s in Dados.SLOTS:
+			var p = Jogo.d.equip.get(s); if p == null: continue
+			var pn2 := UI.painel(UI.est(UI.PAPEL2, UI.PAPEL2, 16, UI.TINTA, 3), 10, 8); _lst.add_child(pn2); var h := UI.hb(12); pn2.add_child(h)
+			var cor: Color = Dados.GRAU_COR[p.g]; var ic := UI.painel(UI.est(cor, cor, 13, UI.TINTA, 3), 6, 6); ic.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(ic); ic.add_child(UI.icone(Dados.SLOT_INFO[s].icone, 62))
+			var v := UI.vb(4); v.size_flags_horizontal = SIZE_EXPAND_FILL; v.size_flags_vertical = SIZE_SHRINK_CENTER; h.add_child(v)
+			v.add_child(Garagem._corta(UI.rot("%s · grau %d" % [Dados.SLOT_INFO[s].nome, p.g], 24, UI.INK, UI.F_FOR)))
+			var h2 := UI.hb(10); v.add_child(h2); var pi := Desenhos.Pinos.new(Jogo.ref_nivel(p), 14, true); pi.size_flags_vertical = SIZE_SHRINK_CENTER; h2.add_child(pi)
+			var c := Jogo.ref_custo(p); var tv := Jogo.trava_ref(p)
+			h2.add_child(UI.rot("+%d" % p.v if c.is_empty() else "+%d → +%d" % [p.v, p.v + c.ganho], 25, UI.INK if c.is_empty() else Color("168a45"), UI.F_NUM))
+			if tv != "": v.add_child(Garagem._corta(UI.rot(tv, 20, Color("168a45") if c.is_empty() and p.g >= Dados.REF_MIN else UI.INK2, UI.F_FOR)))
+			else:
+				var h3 := UI.hb(5); v.add_child(h3); h3.add_child(UI.rot("Gasta", 20, UI.INK2, UI.F_FOR))
+				for q in Jogo.ref_material(p).slice(0, c.pecas):
+					var qc: Color = Dados.GRAU_COR[q.g]; var mi := UI.painel(UI.est(qc, qc, 7, UI.TINTA, 2), 4, 0); mi.size_flags_vertical = SIZE_SHRINK_CENTER; h3.add_child(mi); var hm := UI.hb(2); mi.add_child(hm); hm.add_child(UI.icone(Dados.SLOT_INFO[q.slot].icone, 26, UI.TINTA)); hm.add_child(UI.rot(str(q.g), 20, UI.TINTA, UI.F_GRA))
+			if c.is_empty(): 
+				if p.g >= Dados.REF_MIN: h.add_child(UI.icone("check", 44, Color("168a45")))
+			else:
+				var b := UI.custo(UI.botao("", "lima" if tv == "" else "escuro", func():
+					if not Jogo.reforcar(p): Som.toca("erro", -6); m.toast(Jogo.trava_ref(p), UI.CORAL); return
+					Som.toca("pistola", -2, 1.0 + .06 * Jogo.ref_nivel(p)); Som.vibra(40); _m(s); m.tela_mudou(), "", 24, 74), "moeda", UI.num(c.moedas), UI.TINTA, 26); b.size_flags_vertical = SIZE_SHRINK_CENTER; b.custom_minimum_size.x = 142; h.add_child(b)
+			if subiu == s or subiu == "*": UI.pop.call_deferred(pi, 0.0, 1.5)
+		var n: int = Jogo.d.equip.values().reduce(func(a, p): return a + Jogo.ref_nivel(p), 0)
+		_pe.add_child(UI.rot("Nota do carro %s  ·  rivais %s  ·  %d de 25 reforços" % [UI.dec(Jogo.nota()), UI.dec(Dados.forca_rivais(Jogo.d.liga)), n], 22, UI.INK, UI.F_FOR, 1))
+		var pode := Jogo.pode_reforcar()
+		_pe.add_child(UI.botao("Reforçar tudo", "ouro" if pode else "escuro", func():
+			var k := Jogo.reforcar_tudo()
+			if k == 0: Som.toca("erro", -6); m.toast("Faltam moedas ou peças: sorteie mais", UI.INK2); return
+			Som.toca("fusao"); Som.vibra(90); _m("*"); m.tela_mudou(); m.toast("%d reforço%s de uma vez" % [k, "s" if k > 1 else ""], UI.LIMA), "seta_cima", 32, 88))
+		_pe.add_child(UI.rot("Você tem pares para fundir: vale fundir antes de reforçar." if Jogo.pode_fundir() else "As peças mais fracas vão primeiro. O que está no depósito não é usado.", 20, Color("d02a3a") if Jogo.pode_fundir() else UI.INK2, UI.F_FOR if Jogo.pode_fundir() else UI.F_TXT, 1))
 
 class Conjuntos extends Janela:
 	func _init(main) -> void:

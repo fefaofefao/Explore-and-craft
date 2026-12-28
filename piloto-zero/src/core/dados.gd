@@ -159,7 +159,7 @@ func tem_final(n: int) -> bool:
 
 ## Força média dos rivais (na mesma escala da nota do carro), por degrau.
 ## Anda junto com o teto de peças da liga: ver peca_teto() e tests/economia.
-const FORCA := [4.0, 20.5, 32.0, 42.5, 55.0, 62.0]
+const FORCA := [4.0, 20.5, 32.0, 42.0, 53.0, 60.0]
 func forca_rivais(n: int) -> float:
 	var t := n / 5
 	if t >= 5: return minf(68.0, FORCA[5] + (n - 25) * 1.5)
@@ -173,6 +173,17 @@ func fusao_teto(n: int) -> int:
 ## Teto do que vem pronto (caixa, passe, olheiro): o último grau da liga só sai da fusão.
 func premio_teto(n: int) -> int:
 	return peca_teto(n) + 1
+## Reforço: 5 níveis por peça, do grau 4 em diante. Fundir abre o grau seguinte e o reforço recomeça.
+const REF_MAX := 5
+const REF_MIN := 4
+const REF_DIST := 3   # o material pode ser até 3 graus menor que a peça
+const REF_TOTAL := [0, 0, 0, 0, 5, 5, 6, 7, 8, 10, 12]             # quanto a peça ganha no +5, por grau
+const REF_MOEDAS := [0, 0, 0, 0, 30, 70, 130, 170, 220, 290, 400]  # preço do 1º nível, por grau
+const REF_PRECO := [1.0, 1.5, 2.0, 3.0, 4.0]
+const REF_PECAS := [1, 1, 1, 2, 2]                                 # peças gastas em cada nível
+func ref_ganho(g: int, r: int) -> int:                              # o que a peça soma do nível r-1 para o r
+	return roundi(REF_TOTAL[g] * r / 5.0) - roundi(REF_TOTAL[g] * (r - 1) / 5.0)
+
 ## O nível de sorteio também para no limite da liga.
 func sorteio_max(n: int) -> int:
 	return 3 + n

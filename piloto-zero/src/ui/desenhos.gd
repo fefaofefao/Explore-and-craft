@@ -56,6 +56,18 @@ class Barra extends Control:
 		draw_colored_polygon(p, c); p.append(p[0]); draw_polyline(p, c, 1.0, true)
 
 ## Controle deslizante de volume, de 0 a 150%; a marca do meio é o nível original.
+## Cinco pinos do reforço da peça, em pé ou deitados.
+class Pinos extends Control:
+	var n := 0; var deitado := false; var t := 9.0
+	func _init(q: int, tam := 9.0, deit := false) -> void:
+		n = q; t = tam; deitado = deit; mouse_filter = MOUSE_FILTER_IGNORE
+		var c := tam * 5 + 4 * 3.0; custom_minimum_size = Vector2(c + 6, tam + 6) if deit else Vector2(tam + 6, c + 6); size = custom_minimum_size
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, custom_minimum_size), UI.TINTA)
+		for i in 5:
+			var o := 3.0 + i * (t + 3.0); var on := i < n
+			draw_rect(Rect2(Vector2(o, 3) if deitado else Vector2(3, custom_minimum_size.y - o - t), Vector2(t, t)), (UI.OURO if n >= 5 else UI.LIMA) if on else Color("5b4a78"))
+
 class Nivel extends Control:
 	signal mudou(v: float)
 	signal soltou

@@ -18,7 +18,7 @@ func pos(ratio: float, hab: float) -> int:
 	return 8
 func carreira(hab: float, ads: bool, c: Corrida) -> Dictionary:
 	Jogo.d = Jogo.novo(); for i in 3: Jogo._nova_missao()
-	var marco := {}; var por := {}; var g1 := {}; var gt := {}; var n := 0; var rel := []; var gasto := 0; var vit := 0
+	var marco := {}; var por := {}; var g1 := {}; var gt := {}; var cheio := {}; var rl := {}; var refs := 0; var n := 0; var rel := []; var gasto := 0; var vit := 0
 	while Jogo.d.liga < 25 and n < 900:
 		n += 1; var ratio := Jogo.nota() / Dados.forca_rivais(Jogo.d.liga); if n % 10 == 0: rel.append(ratio)
 		var li := Dados.liga_idx(Jogo.d.liga); if not por.has(li): por[li] = []
@@ -74,10 +74,13 @@ func carreira(hab: float, ads: bool, c: Corrida) -> Dictionary:
 			if Jogo.d.inv.size() > 8: _funde(); Jogo.equipar_melhores()
 			if Jogo.d.inv.size() > 16: for p in Jogo.d.inv.duplicate(): if p.g <= Dados.peca_teto(Jogo.d.liga) - 2: Jogo.vender(p)
 			if Jogo.d.inv.size() >= 20: Jogo.vender(Jogo.d.inv[-1])
+			refs += Jogo.reforcar_tudo()
+			if Jogo.d.moedas < Jogo.custo_sorteio(): break
 			var a: int = Jogo.d.moedas; Jogo.sortear(1); gasto += 1
 			if Jogo.d.moedas >= a: break
-		_funde(); Jogo.equipar_melhores()
-	return {"por": por, "g1": g1, "gt": gt, "n": n, "m": marco, "rel": rel, "sort": gasto, "v": float(vit) / n, "sobra": Jogo.d.moedas}
+		_funde(); Jogo.equipar_melhores(); refs += Jogo.reforcar_tudo(); rl[li] = refs; var sr := 0; for x in Jogo.d.equip.values(): sr += Jogo.ref_nivel(x) if x.g >= te else 0
+		if sr >= 25 and not cheio.has(li): cheio[li] = por[li].size()
+	return {"cheio": cheio, "rl": rl, "por": por, "g1": g1, "gt": gt, "n": n, "m": marco, "rel": rel, "sort": gasto, "v": float(vit) / n, "sobra": Jogo.d.moedas}
 func _funde() -> void:
 	while Jogo.pode_fundir():
 		var p: Array = Jogo.pares()[0]; Jogo.fundir(p[0], p[1], Jogo.projetos(p[0], p[1])[randi() % 3])
@@ -90,14 +93,18 @@ func _ready() -> void:
 	for q in [["automatico", 0.0, false], ["medio", .5, false], ["bom", 1.0, false], ["medio+anuncio", .5, true], ["bom+anuncio", 1.0, true]]:
 		i_ += 1
 		if so >= 0 and so != i_: continue
-		var ns := []; var ms := {5: 0, 10: 0, 15: 0, 20: 0, 25: 0}; var v := 0.0; var rel := []; var lg := []; for k in 5: lg.append([0.0, [], [], 0])
+		var ns := []; var ms := {5: 0, 10: 0, 15: 0, 20: 0, 25: 0}; var v := 0.0; var rel := []; var lg := []; for k in 5: lg.append([0.0, [], [], 0, [], 0.0])
 		for i in N:
 			var r := carreira(q[1], q[2], c); ns.append(r.n); v += r.v / N; rel = r.rel
 			for k in 5:
 				if r.por.has(k): for x in r.por[k]: lg[k][0] += x; lg[k][3] += 1
 				if r.g1.has(k): lg[k][1].append(r.g1[k])
+				if r.cheio.has(k): lg[k][4].append(r.cheio[k])
+				if r.rl.has(k): lg[k][5] += (r.rl[k] - r.rl.get(k - 1, 0)) / float(N)
 				if r.gt.has(k): lg[k][2].append(r.gt[k])
 			for l in r.m: ms[l] += r.m[l] / float(N)
 		ns.sort(); print("%-14s mediana %d  (%d a %d)  vitórias %d%%  ligas em %s" % [q[0], ns[N / 2], ns[0], ns[-1], v * 100, ms.values().map(func(x): return roundi(x))]); print("   carro/rivais: ", rel.slice(0, 40, 3).map(func(x): return snappedf(x, .01)))
-		for k in 5: lg[k][1].sort(); lg[k][2].sort(); print("   liga %d: carro/rivais %.2f · 1ª peça no limite: corrida %s (%d/%d) · carro todo: %s (%d/%d)" % [k, lg[k][0] / maxi(1, lg[k][3]), lg[k][1][lg[k][1].size() / 2] if lg[k][1] else "-", lg[k][1].size(), N, lg[k][2][lg[k][2].size() / 2] if lg[k][2] else "-", lg[k][2].size(), N])
+		for k in 5: for z in [1, 2, 4]: lg[k][z].sort()
+		var me := func(l: Array) -> String: return "%s (%d/%d)" % [l[l.size() / 2] if l else "-", l.size(), N]
+		for k in 5: print("   liga %d: carro/rivais %.2f · corridas %.0f · grau no limite %s · tudo +5 %s · reforços %.0f" % [k, lg[k][0] / maxi(1, lg[k][3]), lg[k][3] / float(N), me.call(lg[k][2]), me.call(lg[k][4]), lg[k][5]])
 	get_tree().quit()

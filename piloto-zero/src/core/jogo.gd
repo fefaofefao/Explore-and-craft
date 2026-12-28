@@ -41,6 +41,7 @@ func carregar() -> void:
 	for lista in [d.inv, d.dep, d.equip.values(), d.vitrine.get("p", [])]:
 		for p in lista:
 			p.g = int(p.g); p.uid = int(p.uid); p.v = int(p.v)
+			if p.has("r"): p.r = int(p.r)
 	# salvos antigos: as peças ainda não tinham marca
 	for lista in [d.inv, d.dep, d.equip.values()]:
 		for p in lista:
@@ -343,6 +344,49 @@ func fundir_tudo(modo: String) -> Dictionary:
 ## Volta ao retrato tirado antes da fusão (missões e contadores voltam junto).
 func desfazer(retrato: Dictionary) -> void:
 	d = retrato.duplicate(true); mudou.emit(); salvar()
+
+# ---------- reforço: 5 níveis pagos com moedas e peças que sobram ----------
+func ref_nivel(p: Dictionary) -> int: return int(p.get("r", 0))
+## Peças do inventário que servem de material para p, da mais fraca para a mais forte. O depósito fica de fora,
+## e também as reforçadas e as que são melhores que a do carro.
+func ref_material(p: Dictionary) -> Array:
+	var l: Array = d.inv.filter(func(q): return q.g >= p.g - Dados.REF_DIST and q.uid != p.uid and ref_nivel(q) == 0 and d.equip.has(q.slot) and q.v <= d.equip[q.slot].v)
+	var par := {}; for q in pares(): if not no_teto(q[0]): par[q[0].uid] = 1; par[q[1].uid] = 1   # no mesmo grau, os pares que dá para fundir ficam por último
+	l.sort_custom(func(a, b):
+		if a.g != b.g: return a.g < b.g
+		if par.has(a.uid) != par.has(b.uid): return par.has(b.uid)
+		return a.v < b.v if a.v != b.v else a.uid < b.uid)
+	return l
+func ref_custo(p: Dictionary) -> Dictionary:   # {} no +5 ou abaixo do grau 4
+	var r := ref_nivel(p)
+	if r >= Dados.REF_MAX or p.g < Dados.REF_MIN: return {}
+	return {"moedas": int(Dados.REF_MOEDAS[p.g] * Dados.REF_PRECO[r]), "pecas": Dados.REF_PECAS[r], "ganho": Dados.ref_ganho(p.g, r + 1)}
+## "" quando dá para reforçar; senão, o que falta.
+func trava_ref(p: Dictionary) -> String:
+	if p.g < Dados.REF_MIN: return "Abre no grau %d" % Dados.REF_MIN
+	var c := ref_custo(p)
+	if c.is_empty(): return "Reforço completo"
+	var f: int = c.pecas - ref_material(p).size()
+	if f > 0: return "Falta%s %d peça%s de grau %d ou mais" % ["m" if f > 1 else "", f, "s" if f > 1 else "", p.g - Dados.REF_DIST]
+	return "" if d.moedas >= c.moedas else "Faltam %d moedas" % (c.moedas - d.moedas)
+func reforcar(p: Dictionary, grava := true) -> bool:
+	if trava_ref(p) != "": return false
+	var c := ref_custo(p); var mt := ref_material(p).slice(0, c.pecas)
+	for q in mt: d.inv.erase(q)
+	d.moedas -= c.moedas; p.v += c.ganho; p["r"] = ref_nivel(p) + 1; progresso("reforcos")
+	if grava: _arrumar(); salvar()
+	return true
+## Reforça as peças do carro enquanto der, sempre a de nível mais baixo primeiro. Devolve quantos níveis subiu.
+func reforcar_tudo() -> int:
+	var n := 0
+	while true:
+		var l: Array = d.equip.values().filter(func(p): return trava_ref(p) == "")
+		if l.is_empty(): break
+		l.sort_custom(func(a, b): return ref_nivel(a) < ref_nivel(b) if ref_nivel(a) != ref_nivel(b) else a.uid < b.uid)
+		reforcar(l[0], false); n += 1
+	if n > 0: _arrumar(); salvar()
+	return n
+func pode_reforcar() -> bool: return d.equip.values().any(func(p): return trava_ref(p) == "")
 
 # ---------- corrida ----------
 func dados_piloto() -> Dictionary:

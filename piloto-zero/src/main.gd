@@ -136,7 +136,11 @@ func mostrar(n: String) -> void:
 	if n == "garagem" and not "oficina" in Jogo.d.visto and not Jogo.sem_salvar:
 		Jogo.d.visto.append("oficina"); Jogo.salvar()
 		popup(Carreira.Dialogo.new([["livia", "LÍVIA", "Oficina nova! Agora 2 peças do mesmo tipo e grau já se fundem, e a que está no carro também vale."],
-			["livia", "LÍVIA", "Fundir tudo junta os pares num toque; para escolher o projeto, toque na peça. E de olho na marca: 2 ou 4 peças iguais ligam um bônus de conjunto."]]))
+			["livia", "LÍVIA", "Fundir junta os pares num toque; para escolher o projeto, toque na peça. E de olho na marca: 2 ou 4 peças iguais ligam um bônus de conjunto."]]))
+	elif n == "garagem" and not "reforco" in Jogo.d.visto and not Jogo.sem_salvar and Jogo.d.equip.values().any(func(p): return p.g >= Dados.REF_MIN):
+		Jogo.d.visto.append("reforco"); Jogo.salvar()
+		popup(Carreira.Dialogo.new([["livia", "LÍVIA", "Novidade! Do grau 4 em diante, cada peça aceita 5 reforços. Toque em Reforçar: custa moedas e as peças que estão sobrando."],
+			["pai", "SEU PAI", "Quando você funde, a peça sobe de grau e o reforço recomeça. Mas ela já nasce mais forte do que era, pode confiar."]]))
 	if TUTOR.has(n) and not n in Jogo.d.visto and not Jogo.sem_salvar:
 		Jogo.d.visto.append(n); Jogo.salvar(); popup(Carreira.Dialogo.new(TUTOR[n]))
 	if n == "inicio":

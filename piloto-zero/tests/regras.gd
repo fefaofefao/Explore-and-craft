@@ -111,4 +111,15 @@ func _ready() -> void:
 	# cada liga libera um grau novo, e o último só sai da fusão
 	ok("limites por liga", range(6).map(func(k): return Dados.fusao_teto(k * 5)) == [5, 6, 7, 8, 9, 10] and range(6).all(func(k): return Dados.premio_teto(k * 5) < Dados.fusao_teto(k * 5)))
 	Jogo.d.liga = 4; Jogo.d.equip = {"motor": Jogo.nova_peca(4, "motor")}; Jogo.d.inv = [Jogo.nova_peca(4, "motor")]; Jogo.fundir_tudo("forca"); ok("Bronze funde até o grau 5", Jogo.d.equip.motor.g == 5 and Jogo.no_teto(Jogo.d.equip.motor))
+	# reforço de peça
+	Jogo.d.liga = 6; Jogo.d.moedas = 100000; Jogo.d.dep = [Jogo.nova_peca(3, "carro")]; Jogo.d.inv = []; Jogo.d.equip = {"motor": Jogo.nova_peca(5, "motor"), "pneus": Jogo.nova_peca(3, "pneus")}
+	var mo: Dictionary = Jogo.d.equip.motor; mo.v = 23; Jogo.d.equip.pneus.v = 12
+	ok("sem peça não reforça", not Jogo.reforcar(mo) and mo.v == 23 and Jogo.d.moedas == 100000)
+	var bo := Jogo.nova_peca(3, "pneus"); bo.v = 14; Jogo.d.inv = [bo]; ok("não gasta peça melhor que a do carro", Jogo.ref_material(mo).is_empty())
+	for i in 20: var fr := Jogo.nova_peca(1 if i < 8 else 2, "pneus"); fr.v = 5; Jogo.d.inv.append(fr)
+	ok("reforça até +5 e para", Jogo.reforcar_tudo() == 5 and mo.r == 5 and mo.v == 28 and Jogo.trava_ref(mo) == "Reforço completo")
+	ok("gasta 7 peças do grau certo e poupa o resto", Jogo.d.inv.size() == 14 and Jogo.d.inv.filter(func(q): return q.g == 1).size() == 8 and bo in Jogo.d.inv and Jogo.d.dep.size() == 1)
+	ok("grau 3 não reforça", Jogo.trava_ref(Jogo.d.equip.pneus) == "Abre no grau 4")
+	Jogo.d.inv.append(Jogo.nova_peca(5, "motor")); Jogo.fundir_tudo("heranca"); ok("fundir recomeça o reforço sem perder força", Jogo.d.equip.motor.g == 6 and Jogo.ref_nivel(Jogo.d.equip.motor) == 0 and Jogo.d.equip.motor.v > 28)
+	ok("soma dos níveis bate com o total", range(4, 11).all(func(g): return range(1, 6).reduce(func(a, r): return a + Dados.ref_ganho(g, r), 0) == Dados.REF_TOTAL[g] and range(1, 6).all(func(r): return Dados.ref_ganho(g, r) > 0)))
 	print("TUDO CERTO" if ruins == 0 else "%d RUINS" % ruins); get_tree().quit()

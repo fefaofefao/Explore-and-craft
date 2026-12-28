@@ -288,3 +288,12 @@ func pausa() -> void:
 	var g := 0
 	while h._res == null and g < 3000: g += 1; await get_tree().process_frame
 	await esp(1.5); await foto("depois"); print("uma vez só: ", Jogo.d.corridas == n + 1, " pos ", h.sim.eu.colocacao)
+
+func reforco() -> void:
+	Jogo.d.liga = 6; Jogo.d.inv = []; Jogo.d.equip = {}; Jogo.d.moedas = 1350
+	for i in 5: Jogo.d.equip[Dados.SLOTS[i]] = Jogo.nova_peca([5, 5, 6, 3, 4][i], Dados.SLOTS[i])
+	for i in 14: Jogo.d.inv.append(Jogo.nova_peca([1, 2, 2, 3, 3][i % 5]))
+	for i in 3: var p: Dictionary = Jogo.d.equip[Dados.SLOTS[i]]; p["r"] = [5, 2, 1][i]; p.v += [5, 2, 1][i]
+	Jogo._arrumar(); m.mostrar("garagem"); await esp(1.2); await foto("garagem"); m.popup(Telas.Reforco.new(m)); await esp(.6); await foto("reforco")
+	m.janelas.get_child(0)._pe.get_child(1).pressed.emit(); await esp(1.0); await foto("tudo"); m.janelas.get_child(0).fechar(); await esp(.3); await foto("depois")
+	m.popup(Telas.Ficha.new(m, Jogo.d.equip[Dados.SLOTS[1]], true)); await esp(.6); await foto("ficha")

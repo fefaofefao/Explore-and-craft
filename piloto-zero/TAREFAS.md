@@ -42,11 +42,16 @@ Fora do ciclo (só com decisão do dono do jogo): publicação na Play Store, an
 - Recorde da pista aparece antes da corrida, a diferença para ele é mostrada ao vivo e cada volta é comparada. Volta desfeita pelo Rebobinar não conta mais como recorde.
 - Vinhetas próprias para duelo, pódio e jornal (`tools/gera_audio.py vinhetas`).
 
+## Feito na 1.11.0 (pedido do jogador: subir de liga dava só 1 upgrade por peça)
+- Reforço de peça: 5 níveis por peça, do grau 4 em diante, pagos com moedas e peças que sobram. Fundir abre o grau seguinte e o reforço recomeça, sem perder força.
+- Janela "Reforçar" com as 5 peças, o que cada nível gasta e "Reforçar tudo"; pinos do reforço nas peças e nas fichas do carro.
+- Economia (24 carreiras por perfil): jogador médio com 198 corridas e 33% de vitórias, como antes. Reforços por liga: 49, 28, 23, 16 e 16.
+- Limites de peça por liga continuam os da 1.10.5; `FORCA` ajustada.
+
 ## Feito na 1.10.5 (pedido do jogador: "cheguei muito rápido no nível 4 dos itens")
 - Fusão chega um grau mais longe em cada liga: Bronze 5, Prata 6, Ouro 7, Platina 8, Diamante 9, Mestre 10. Caixas, passe e olheiro não entregam o último grau.
 - Rivais reajustados (`FORCA`) para manter o ritmo: carreira média de 204 para cerca de 200 corridas, vitórias em 32%.
 - Carro completo no limite do Bronze: da corrida 6 para a 12 (`tools/economia.sh` agora mostra isso por liga).
-- Em aberto: da Prata em diante o jogador chega com peças guardadas e bate no limite logo na primeira corrida da liga.
 
 ## Feito na 1.10.4 (ronda de bugs)
 - Armazenamento cheio apagava o progresso ao salvar duas vezes: agora o arquivo novo é conferido antes de trocar, e o jogo avisa (`tools/disco.sh`).
