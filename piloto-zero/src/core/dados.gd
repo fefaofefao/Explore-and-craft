@@ -211,12 +211,25 @@ const PISTAS := [
 		"pts": [[0,0],[85,0],[175,0],[240,-25],[255,-90],[215,-140],[230,-200],[200,-255],[130,-262],[90,-210],[95,-150],[55,-108],[0,-125],[-20,-185],[-65,-235],[-135,-240],[-180,-195],[-165,-135],[-195,-85],[-235,-45],[-215,-5],[-160,0],[-80,0]]},
 	{"id": "selva", "retas": 0.1, "liga": 3, "nome": "Trilha Esmeralda", "tema": "selva", "bonus": "Chuva quase certa", "efeito": "nada", "chuva": 0.85, "seed": 41, "relevo": 7.0,
 		"pts": [[0,0],[90,0],[180,0],[250,22],[275,85],[240,140],[175,150],[110,130],[50,110],[5,140],[15,200],[70,235],[60,290],[-10,300],[-75,265],[-95,205],[-145,175],[-210,195],[-262,160],[-265,85],[-230,20],[-165,0],[-80,0]]},
+	{"id": "campo", "retas": 0.6, "liga": 1, "nome": "Campos Dourados", "tema": "campo", "bonus": "Impulsos duram mais", "efeito": "impulso", "chuva": 0.25, "seed": 52, "relevo": 5.0,
+		"pts": [[0,0],[95,0],[195,0],[285,-15],[345,-70],[350,-150],[295,-205],[215,-195],[140,-165],[60,-180],[10,-240],[-60,-285],[-145,-275],[-200,-215],[-185,-140],[-225,-80],[-235,-20],[-180,0],[-90,0]]},
+	{"id": "porto", "retas": -0.2, "liga": 7, "nome": "Porto Ferrugem", "tema": "porto", "bonus": "Box bem mais rápido", "efeito": "box", "chuva": 0.55, "seed": 63, "relevo": 1.0,
+		"pts": [[0,0],[80,0],[165,0],[225,8],[240,50],[240,110],[215,140],[155,145],[130,175],[135,235],[105,262],[45,262],[18,235],[18,180],[-10,150],[-70,150],[-98,178],[-98,235],[-130,262],[-200,255],[-222,215],[-222,130],[-222,50],[-205,10],[-160,0],[-80,0]]},
+	{"id": "cereja", "retas": -0.6, "liga": 12, "nome": "Vale das Cerejeiras", "tema": "cereja", "bonus": "Bateria recarrega rápido", "efeito": "bateria", "chuva": 0.4, "seed": 74, "relevo": 7.0,
+		"pts": [[0,0],[85,0],[170,0],[235,15],[265,65],[235,115],[180,135],[175,185],[215,230],[195,285],[130,300],[80,265],[85,205],[60,160],[5,165],[-20,215],[-10,275],[-60,310],[-125,295],[-145,235],[-120,180],[-145,130],[-205,120],[-245,75],[-225,15],[-165,0],[-80,0]]},
+	{"id": "vulcao", "retas": 0.2, "liga": 15, "nome": "Vulcão Brasa", "tema": "vulcao", "bonus": "Modo Ataque mais forte", "efeito": "ataque", "chuva": 0.1, "seed": 85, "relevo": 8.0,
+		"pts": [[0,0],[90,0],[180,0],[255,-20],[290,-80],[265,-145],[300,-205],[275,-270],[205,-290],[150,-245],[105,-195],[45,-215],[15,-275],[-50,-305],[-115,-270],[-120,-200],[-75,-150],[-100,-95],[-165,-95],[-225,-125],[-275,-85],[-260,-20],[-200,0],[-95,0]]},
+	{"id": "parque", "retas": -0.4, "liga": 18, "nome": "Parque Faísca", "tema": "parque", "bonus": "+2 trocas de cartas", "efeito": "cartas", "chuva": 0.2, "seed": 96, "relevo": 3.0,
+		"pts": [[0,0],[80,0],[160,0],[215,20],[225,75],[180,105],[125,90],[85,125],[110,180],[170,190],[195,240],[160,290],[95,285],[50,240],[20,190],[-30,200],[-45,255],[-100,285],[-155,255],[-150,195],[-105,150],[-120,95],[-175,90],[-220,60],[-215,10],[-160,0],[-80,0]]},
+	{"id": "lua", "retas": 0.5, "liga": 22, "nome": "Mar da Lua", "tema": "lua", "bonus": "Voa na reta, desliza na curva", "efeito": "lua", "chuva": 0.0, "seed": 107, "relevo": 6.0,
+		"pts": [[0,0],[100,0],[200,0],[300,20],[350,90],[330,170],[255,215],[165,205],[90,170],[10,180],[-40,235],[-20,310],[-70,365],[-155,350],[-205,285],[-195,205],[-240,140],[-285,80],[-255,15],[-185,0],[-95,0]]},
 ]
 
 ## Selos de pista: pódio, vitória e um desafio próprio de cada traçado. Os três juntos dão o domínio.
 const SELO_GEMAS := [4, 6, 8]
 const SELO_DESAFIO := {"baia": "Faça 8 ultrapassagens", "serra": "Vença com asa alta", "canion": "Pódio sem parar no box",
-	"neon": "Desperte 2 fusões", "neve": "Largada perfeita e pódio", "selva": "Pódio com chuva"}
+	"neon": "Desperte 2 fusões", "neve": "Largada perfeita e pódio", "selva": "Pódio com chuva",
+	"campo": "Vença com asa baixa", "porto": "Pit stop perfeito e pódio", "cereja": "Responda 3 rádios e pódio", "vulcao": "Pódio com pneu abaixo de 30%", "parque": "Desperte 3 fusões", "lua": "Vença sem Rebobinar"}
 func selo_nome(id: String, i: int) -> String: return ["Suba ao pódio", "Vença", SELO_DESAFIO[id]][i]
 
 func pistas_abertas(n: int) -> Array:
@@ -477,7 +490,7 @@ const TITULOS := {
 const TITULOS_EXTRA := {
 	"liga1": ["Fera da Região", 1, "Chegue à liga Prata"], "liga2": ["Moleque de Ouro", 1, "Chegue à liga Ouro"], "liga3": ["Titã Continental", 2, "Chegue à liga Platina"],
 	"liga4": ["Astro Mundial", 2, "Chegue à liga Diamante"], "liga5": ["Lenda Viva", 3, "Chegue à liga Mestre"],
-	"selos1": ["Cria da Pista", 1, "Domine 1 pista (3 selos)"], "selos6": ["Dono do Mapa", 3, "Domine as 6 pistas"],
+	"selos1": ["Cria da Pista", 1, "Domine 1 pista (3 selos)"], "selos6": ["Dono do Mapa", 3, "Domine 6 pistas"], "selos12": ["Dono do Mundo", 3, "Domine as 12 pistas"],
 	"duelo1": ["Bom de Briga", 2, "Vença o Amistoso dos 12 rivais"], "duelo2": ["Caçador de Cabeças", 3, "Vença a Rixa dos 12 rivais"], "duelo3": ["Dono do Salão", 3, "Vença a Lenda dos 12 rivais"],
 }
 const TITULO_NIVEL := ["Equipe", "Comum", "Épico", "Lendário"]
@@ -488,16 +501,16 @@ const ROSTO_CORES := [Color("ff4b4b"), Color("ff8a1f"), Color("ffc21a"), Color("
 const ESTILO_TXT := {"agressivo": ["Agressivo", "Usa cartas de ataque e arrisca na freada"], "tecnico": ["Técnico", "Forte nas curvas, erra pouco"], "frio": ["Frio", "Poupa pneu e cresce no fim"]}
 const FICHA := {
 	"V. Fagundes": ["serra", "Aprendeu a dirigir no caminhão da família. Ainda freia como se levasse carga."],
-	"Kira Sato": ["neon", "Analista de dados que cansou de ver os outros errarem. Anota tudo num caderno rosa."],
-	"Dom Ferraz": ["canion", "Herdeiro de uma rede de churrascarias. O capacete é folheado a ouro; o ego também."],
-	"L. Petrov": ["neve", "Fala uma palavra por entrevista. O recorde é três, no dia do primeiro pódio."],
+	"Kira Sato": ["cereja", "Analista de dados que cansou de ver os outros errarem. Anota tudo num caderno rosa."],
+	"Dom Ferraz": ["vulcao", "Herdeiro de uma rede de churrascarias. O capacete é folheado a ouro; o ego também."],
+	"L. Petrov": ["lua", "Fala uma palavra por entrevista. O recorde é três, no dia do primeiro pódio."],
 	"Maré Alta": ["baia", "Surfa de manhã e corre de tarde. Diz que uma curva é só uma onda parada."],
-	"Bigode": ["baia", "Quarenta anos de Kartódromo da Vila. Ensinou metade do grid, e lembra disso a cada volta."],
+	"Bigode": ["campo", "Quarenta anos de Kartódromo da Vila. Ensinou metade do grid, e lembra disso a cada volta."],
 	"N. Okafor": ["selva", "Professor de física. Corrige a sua trajetória pelo rádio, com nota."],
 	"Zé Relâmpago": ["serra", "Eletricista. Jura que foi atingido por dois raios e que os dois ajudaram."],
 	"A. Lindqvist": ["neve", "Cresceu dirigindo em lago congelado. Acha asfalto seco fácil demais."],
-	"Rocha 77": ["canion", "Ex-piloto de demolição. Setenta e sete é o número de carros que já destruiu."],
-	"Nina Braga": ["selva", "Desenha mapas de trilhas. Conhece um atalho para tudo, menos para a paciência."],
+	"Rocha 77": ["porto", "Ex-piloto de demolição. Setenta e sete é o número de carros que já destruiu."],
+	"Nina Braga": ["parque", "Desenha labirintos de parque. Conhece um atalho para tudo, menos para a paciência."],
 	"O Conde": ["neon", "Ninguém sabe o nome verdadeiro. Chega de cartola e sai antes do amanhecer."],
 }
 ## Fala no pódio: quando vence você, quando perde para você.

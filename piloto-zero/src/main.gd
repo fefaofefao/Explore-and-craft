@@ -35,6 +35,7 @@ func _ready() -> void:
 		if r != "":
 			if Jogo.d.qual_auto and Jogo.d.q_nivel > 0: Jogo.d.q_nivel -= 1; Jogo.d.q_teto = Jogo.d.q_nivel; Jogo.d.q_dia = Jogo.hoje(); Jogo.salvar(); qualidade()
 			popup(Telas.Travou.new(self, r))
+		var g := Jogo.corrida_guardada(); if not g.is_empty(): popup(Telas.Retomar.new(self, g))
 
 var _aviso_t := -60000
 func _nao_salvou() -> void:
@@ -159,6 +160,13 @@ func mostrar(n: String) -> void:
 		Jogo.d.visto.append("n170"); Jogo.salvar()
 		popup(Carreira.Dialogo.new([["livia", "LÍVIA", "Tem rival querendo te enfrentar! Em Desafios, na aba Rivais, toque em quem tiver a etiqueta Duelo."],
 			["livia", "LÍVIA", "É sempre na pista de casa do rival. Se perder, nada sai da carreira. Se ganhar a Rixa, a pintura do carro é sua."]]))
+	elif n == "inicio" and Jogo.d.corridas in [1, 2, 3] and not "g_garagem" in Jogo.d.visto and not Jogo.sem_salvar:
+		Jogo.d.visto.append("g_garagem"); Jogo.salvar()
+		popup(Carreira.Dialogo.new([["livia", "LÍVIA", "Bela estreia! Com as moedas da corrida, sorteie peças na Garagem: duas iguais se fundem numa melhor."], ["pai", "SEU PAI", "Depois toque em Melhores, que eu monto tudo no carro. Carro forte, corrida mais fácil!"]], func(): mostrar.call_deferred("garagem")))
+	elif n == "inicio" and Jogo.d.corridas >= 4 and "n1100" in Jogo.d.visto and not "n1200" in Jogo.d.visto and not Jogo.sem_salvar:
+		Jogo.d.visto.append("n1200"); Jogo.salvar(); var ab := Dados.pistas_abertas(Jogo.d.liga).size()
+		popup(Carreira.Dialogo.new([["livia", "LÍVIA", "O calendário cresceu: agora são 12 pistas, cada uma com a própria regra! Você já tem %d abertas; as outras vêm com a carreira." % ab],
+			["pai", "SEU PAI", "E se o celular fechar o jogo no meio da corrida, você continua de onde parou. Nos Ajustes dá para levar o progresso para outro celular."]]))
 	elif n == "inicio" and Jogo.d.corridas >= 4 and "inicio" in Jogo.d.visto and not "n1100" in Jogo.d.visto and not Jogo.sem_salvar:
 		Jogo.d.visto.append("n1100"); Jogo.salvar()
 		popup(Carreira.Dialogo.new([["livia", "LÍVIA", "Agora pode entrar o safety car! Ninguém passa, o box fica barato e, na relargada, você toca quando ficar verde."],
@@ -183,7 +191,7 @@ func _abertura() -> void:
 		["pai", "SEU PAI", "Salário eu não posso pagar… mas se você for bem, logo uma equipe de verdade vai ligar. Vamos nessa?"]]))
 
 func _fundo_pista() -> void:
-	var def: Dictionary = Dados.pista(ultima_pista) if ultima_pista != "" else Dados.PISTAS[randi() % 6]
+	var def: Dictionary = Dados.pista(ultima_pista) if ultima_pista != "" else Dados.pistas_abertas(Jogo.d.liga).pick_random()
 	ultima_pista = def.id
 	var p := Desenhos.Cartao.pista(def)
 	var mu := Mundo.new(); _troca_fundo(mu); add_child(mu); mu.montar(p)
@@ -254,13 +262,21 @@ func correr(sim: Corrida) -> void:
 	_limpa()
 	var v := Corrida3D.new(); v.set_meta("g", "corrida"); _troca_fundo(v); add_child(v); v.montar(sim)
 	Som.musica("")
-	var h := Hud.new(); tela = h; ui.add_child(h); ui.move_child(h, 0); h.montar(v, margem); h.sair.connect(_sair); h.pausou.connect(func(on): Diario.pausar(on); _jan_t = 0)
+	var h := Hud.new(); tela = h; ui.add_child(h); ui.move_child(h, 0); h.guardar.connect(guardar_corrida.bind(sim)); h.montar(v, margem); h.sair.connect(_sair); h.pausou.connect(func(on): Diario.pausar(on); _jan_t = 0)
 	nome_tela = "corrida"; _ocupado = false
 	if not Jogo.sem_salvar:
 		var j := get_window().size
 		Diario.comecar("%s · Android %s · %s\n%s · tela %dx%d · nível %d · %s · 2x %s · auto %s" % [ProjectSettings.get_setting("application/config/version"), OS.get_version(), OS.get_model_name(), RenderingServer.get_video_adapter_name(), j.x, j.y, nivel(), sim.pista.info.id, Jogo.d.vel2, Jogo.d.auto])
 	await get_tree().process_frame
 	_escurece(0.0, .4)
+
+## Volta para a corrida que ficou pela metade, com o mundo como estava.
+func retomar(g: Dictionary) -> void:
+	_copa = g.copa; _duelo = g.duelo; ultima_pista = g.c.pista
+	correr(Corrida.retomar(g.c, Desenhos.Cartao.pista(Dados.pista(g.c.pista))))
+## Progresso trocado: refaz o começo com os dados novos.
+func recomecar() -> void: Som.volumes(); Som.atualizar_musica(); nome_tela = ""; mostrar.call_deferred("inicio")
+func guardar_corrida(s: Corrida) -> void: Jogo.guardar_corrida(s, _copa, _duelo)
 
 func _sair(d: String) -> void:
 	Diario.terminar(); fim_medicao(); nome_tela = ""; qualidade(); Jogo.salvar()

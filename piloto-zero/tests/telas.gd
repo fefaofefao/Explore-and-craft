@@ -297,3 +297,53 @@ func reforco() -> void:
 	Jogo._arrumar(); m.mostrar("garagem"); await esp(1.2); await foto("garagem"); m.popup(Telas.Reforco.new(m)); await esp(.6); await foto("reforco")
 	m.janelas.get_child(0)._pe.get_child(1).pressed.emit(); await esp(1.0); await foto("tudo"); m.janelas.get_child(0).fechar(); await esp(.3); await foto("depois")
 	m.popup(Telas.Ficha.new(m, Jogo.d.equip[Dados.SLOTS[1]], true)); await esp(.6); await foto("ficha")
+
+func novo12() -> void:
+	Jogo.d.liga = 6; m.mostrar("inicio"); await esp(1.0)
+	m.popup(Telas.Ajustes.new(m)); await esp(.5); await foto("ajustes"); m.janelas.get_child(0).queue_free(); await esp(.1)
+	var j := Telas.Copia.new(m); m.popup(j); await esp(.5); await foto("copia"); j._j = JSON.parse_string(JSON.stringify(Jogo.d)); j._m(); await esp(.5); await foto("copia2"); j.queue_free(); await esp(.1)
+	m.popup(Telas.Sobre.new(m)); await esp(.5); await foto("sobre"); m.janelas.get_child(0).queue_free(); await esp(.1)
+	var c := Corrida.new(Desenhos.Cartao.pista(Dados.pista("cereja")), Jogo.dados_piloto(), 6, 5); c.auto = true; c.largar(.6)
+	while c.tempo < 45.0:
+		c.passo(1 / 60.0)
+		if not c.oferta.is_empty(): c.escolher(0)
+	var g := {"c": c.guardar(), "copa": "", "duelo": {}}
+	m.popup(Telas.Retomar.new(m, g)); await esp(.5); await foto("retomar"); m.janelas.get_child(0).queue_free()
+	Jogo.d.auto = false; m.retomar(g); await esp(1.6); await foto("voltou"); m._sair("pilotos"); await esp(1.2); await foto("pilotos"); m.popup(Carreira.ChancesP.new(m)); await esp(.5); await foto("chances")
+	m.mostrar("desafios"); await esp(.8)
+func aulas() -> void:
+	Hud.aula_teste = true; Jogo.d.auto = false; Jogo.d.vel2 = false; m.forcar_pista = "campo"; m.preparar(); await esp(3.4); m.janelas.get_child(0)._ir()
+	var n := 0; var h: Hud
+	for i in 900:
+		await esp(.1); h = m.tela as Hud
+		if h == null: continue
+		if h._lic and h._lic_t > .7: n += 1; await foto("aula%d" % n); h._lic.get_child(-1).get_child(1).pressed.emit()
+		elif h._estado == "cartas" and not h._lic and n > 1: h._pegar(0)
+		if not h.sim.radio.is_empty(): h.sim.responder(false, true)
+		if h.sim.largou and h.sim.eu.pneu > .6 and h.sim.tempo > 14.0: h.sim.eu.pneu = .5; h.sim.eu.modo = 2
+		if n >= 6: break
+	print("aulas ", n)
+## Fotos para a página da loja: telas.tscn -- <pasta> vitrine_loja <pista> <segundo ou cartas ou menus>
+func vitrine_loja() -> void:
+	var a := OS.get_cmdline_user_args(); Jogo.d.liga = 22; Jogo.d.nome = "Você"; Jogo.d.auto = false; Jogo.d.nemesis = ""; Jogo.d.corridas = 60; Jogo.d.recordes = {"baia": 30.5}
+	for s in Dados.SLOTS: Jogo.d.equip[s] = Jogo.nova_peca([9, 8, 9, 8, 9][Dados.SLOTS.find(s)], s); Jogo.d.equip[s].r = [5, 2, 3, 4, 1][Dados.SLOTS.find(s)]; Jogo.d.equip[s].v += Jogo.d.equip[s].r
+	if a[3] == "menus":
+		Jogo.d.inv = []
+		for i in 13: Jogo.d.inv.append(Jogo.nova_peca([8, 8, 7, 7, 6, 6, 6, 5, 5, 4, 4, 3, 2][i]))
+		for k in Dados.PILOTOS.keys().slice(0, 10): Jogo.d.pilotos[k] = {"e": 2 + hash(k) % 3, "c": 1}
+		Jogo._arrumar(); m.mostrar("garagem"); await esp(1.4); await foto("garagem"); m.mostrar("pilotos"); await esp(1.0); await foto("pilotos"); m.mostrar("carreira"); await esp(1.2); await foto("carreira"); return
+	m.forcar_pista = a[2]; m.preparar(); await esp(3.4); m.janelas.get_child(0).sim.sc_volta = 0; m.janelas.get_child(0)._ir()
+	while not m.tela is Hud: await esp(.1)
+	var h: Hud = m.tela; h.sim.usa_radio = false; h.sim.chuva_ini = 999.0; h.sim.chuva = 0.0
+	var empurra := {"campo": 45.0, "lua": 14.0, "vulcao": 14.0, "porto": 45.0, "cereja": 30.0}
+	var foi := false
+	for i in 4000:
+		await esp(.05)
+		if h.sim.largou and not foi and h.sim.tempo > 2.0: foi = true; h.sim.eu.s += empurra.get(a[2], 0.0)   # briga pela frente, para a foto
+		if h._estado == "cartas":
+			if a[3] == "cartas" and h.sim.eu.portao >= 2: await esp(.4); await foto("cartas"); return
+			h._pegar(0)
+		if a[3] != "cartas" and h._estado == "corrida" and h.sim.tempo > float(a[3]):
+			h._modo(2)
+			var perto := h.sim.carros.filter(func(c): return not c.jogador and c.s - h.sim.eu.s > 5.0 and c.s - h.sim.eu.s < 30.0).size()
+			if perto >= 2 or h.sim.tempo > float(a[3]) + 9.0: await foto("corrida_" + a[2]); return

@@ -13,5 +13,17 @@ const T := {
 		"asf": "5f6078", "agua": "8fd0ea", "raso": "d5f3fb", "nivel": -5.0, "zeb": "ff4b8b", "muro": "eef3fa", "monte": "8fb4f0", "serra": 240.0, "estilo": "neve", "neb": 0.0016, "neve": 1.0},
 	"selva": {"topo": "0f8f9a", "meio": "4fd0a8", "hor": "f4f7a0", "nuvem": "f4ffe6", "nsomb": "8fd8b8", "cob": 0.52, "sol": [0.5, 0.6, 0.3], "sol_cor": "fff3cf", "luz": 1.0, "amb": 0.55, "ga": "1f9a4a", "gb": "6cc93a", "rocha": "6a6a55", "faixas": 0.6,
 		"asf": "4c5058", "agua": "2a7f7a", "raso": "5cc0a0", "nivel": -5.5, "zeb": "ffc21a", "muro": "cfd8cc", "monte": "1f8f7a", "serra": 130.0, "estilo": "selva", "neb": 0.0026},
+	"campo": {"topo": "3f8fe0", "meio": "ffd98a", "hor": "ffc45a", "nuvem": "fff6dc", "nsomb": "ffb87a", "cob": 0.47, "sol": [-0.35, 0.34, -0.7], "sol_cor": "ffe2a8", "luz": 1.2, "amb": 0.52, "ga": "7fae38", "gb": "c2bc48", "rocha": "a8854e", "faixas": 1.0,
+		"asf": "585058", "agua": "3f9fd0", "raso": "9fdcf0", "nivel": -6.0, "zeb": "ff7a1f", "muro": "f0e6d2", "monte": "7a9a50", "serra": 70.0, "estilo": "campo", "neb": 0.0014},
+	"porto": {"topo": "1f5f86", "meio": "7fc8c8", "hor": "ffc890", "nuvem": "ffe8d0", "nsomb": "8fb0b8", "cob": 0.56, "sol": [0.6, 0.40, -0.45], "sol_cor": "ffdcae", "luz": 1.05, "amb": 0.54, "ga": "6f8296", "gb": "8f9fae", "rocha": "6a6f7c", "faixas": 0.0,
+		"asf": "464657", "agua": "1c6f8f", "raso": "4fb0b8", "nivel": -4.0, "zeb": "ffc21a", "muro": "d8dde6", "monte": "4f7f98", "serra": 55.0, "estilo": "porto", "neb": 0.0020},
+	"cereja": {"topo": "4f86e0", "meio": "ffc0dc", "hor": "fff0e0", "nuvem": "ffffff", "nsomb": "ffc4dc", "cob": 0.45, "sol": [-0.5, 0.48, -0.55], "sol_cor": "fff0e0", "luz": 1.08, "amb": 0.54, "ga": "6db04c", "gb": "b8d878", "rocha": "8f8890", "faixas": 0.8,
+		"asf": "57505f", "agua": "4fa8c8", "raso": "b0e4ec", "nivel": -6.0, "zeb": "ff5f9a", "muro": "fbe6ee", "monte": "8f86d8", "serra": 260.0, "estilo": "cereja", "neb": 0.0014},
+	"vulcao": {"topo": "1c0f2a", "meio": "8a2030", "hor": "ff7a24", "nuvem": "5a2a3a", "nsomb": "2c1626", "cob": 0.55, "sol": [0.5, 0.30, -0.6], "sol_cor": "ffd0a8", "luz": 0.95, "amb": 0.58, "amb_cor": "b8a4c4", "ga": "3c3244", "gb": "5a4c5e", "rocha": "2a1e28", "faixas": 0.0,
+		"asf": "4a4252", "agua": "f0420c", "raso": "ffc02a", "lava": 0.8, "nivel": -6.5, "zeb": "ff7a1f", "muro": "8a7a86", "monte": "3a1c3c", "serra": 170.0, "estilo": "vulcao", "neb": 0.0018},
+	"parque": {"topo": "2a1a86", "meio": "a848d0", "hor": "ff9a70", "nuvem": "ffb0c0", "nsomb": "8a48b8", "cob": 0.42, "sol": [-0.7, 0.30, -0.4], "sol_cor": "ffc8b0", "luz": 0.92, "amb": 0.62, "ga": "2f9068", "gb": "52b878", "rocha": "7a6a90", "faixas": 1.0,
+		"asf": "4c4460", "agua": "3f6fd0", "raso": "8fb0ff", "nivel": -5.0, "zeb": "ff4b8b", "muro": "f0d8f0", "monte": "5a30a0", "serra": 60.0, "estilo": "parque", "neb": 0.0016, "estrelas": 0.6},
+	"lua": {"topo": "05030f", "meio": "0c0a26", "hor": "241f52", "nuvem": "241f52", "nsomb": "0c0a26", "cob": 0.0, "sol": [-0.55, 0.45, 0.5], "sol_cor": "fff6e8", "luz": 1.25, "amb": 0.40, "ga": "8a8aa2", "gb": "b4b4c6", "rocha": "6c6c84", "faixas": 0.0,
+		"asf": "4a4c62", "agua": "", "raso": "", "nivel": -50.0, "zeb": "ff8a1f", "muro": "dfe5ee", "monte": "6a6a88", "serra": 130.0, "estilo": "lua", "neb": 0.0005, "estrelas": 1.4},
 }
 static func de(id: String) -> Dictionary: return T[id]

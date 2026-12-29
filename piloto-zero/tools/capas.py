@@ -16,7 +16,7 @@ def estrela(d,x,y,s,cor,n=11,g=None):
     g=g or random; q=[(x+math.cos(math.pi*i/n)*s*(1 if i%2 else g.uniform(.52,.66)),y+math.sin(math.pi*i/n)*s*(1 if i%2 else .6)) for i in range(2*n)]
     d.polygon(q,fill=cor); d.line(q+[q[0],q[1]],fill=INK+(255,),width=9,joint='curve')
 W,H=1040,440
-for n in('relampago','chuva','caos','noite'):
+for n in[n for n in('relampago','chuva','caos','noite') if os.path.exists(f'{src}/copa_{n}.png')]:
     random.seed(4); im=corta(Image.open(f'{src}/copa_{n}.png').convert('RGB'),W,H,.55); c,d=camada(W,H); w,h=W*2,H*2
     if n=='relampago':
         for i in range(34): a=random.uniform(0,2*math.pi); r=random.uniform(.62,.8)*w; e=random.uniform(.006,.016); cx,cy=w*.55,h*.55; d.polygon([(cx+math.cos(a)*r*.62,cy+math.sin(a)*r*.36),(cx+math.cos(a-e)*w,cy+math.sin(a-e)*w),(cx+math.cos(a+e)*w,cy+math.sin(a+e)*w)],fill=(255,246,230,235))

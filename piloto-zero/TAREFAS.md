@@ -42,6 +42,14 @@ Fora do ciclo (só com decisão do dono do jogo): publicação na Play Store, an
 - Recorde da pista aparece antes da corrida, a diferença para ele é mostrada ao vivo e cada volta é comparada. Volta desfeita pelo Rebobinar não conta mais como recorde.
 - Vinhetas próprias para duelo, pódio e jornal (`tools/gera_audio.py vinhetas`).
 
+## Feito na 1.12.0 (pedido do jogador: 12 pistas e tudo pronto para publicar)
+- Seis pistas novas (Campos Dourados, Porto Ferrugem, Vale das Cerejeiras, Vulcão Brasa, Parque, Mar da Lua), cada uma com cenário, som, capa, regra própria e selo. O sorteio evita as pistas das últimas corridas e a semana tem no máximo 6 desafios.
+- Corrida interrompida: gravada a cada 6 s e na pausa; ao abrir, o jogo oferece continuar. Teste `tools/retoma.sh` mata o jogo de verdade.
+- Cópia do progresso por código em Ajustes; backup do Android ligado.
+- Aulas da Lívia nas primeiras 5 corridas, uma por vez, quando o botão passa a fazer falta.
+- Chances de cada piloto e da garantia na tela de Pilotos; "Sobre e licenças" em Ajustes.
+- `loja/`: textos, política de privacidade (rascunho), ícone, imagem de destaque, 8 capturas e a lista `PUBLICAR.md`.
+
 ## Feito na 1.11.0 (pedido do jogador: subir de liga dava só 1 upgrade por peça)
 - Reforço de peça: 5 níveis por peça, do grau 4 em diante, pagos com moedas e peças que sobram. Fundir abre o grau seguinte e o reforço recomeça, sem perder força.
 - Janela "Reforçar" com as 5 peças, o que cada nível gasta e "Reforçar tudo"; pinos do reforço nas peças e nas fichas do carro.
@@ -99,9 +107,10 @@ Fora do ciclo (só com decisão do dono do jogo): publicação na Play Store, an
 - Teste `tools/cabe.sh`: mede em 4 momentos da carreira se algo passa da largura da tela.
 
 ## Próximas (em ordem)
+0. Quando o jogador avisar que vai publicar: `loja/PUBLICAR.md` (AdMob, Firebase, AAB, Android 16).
 1. Conferir em um celular comum (Android de entrada, 64 bits): quadros por segundo em Ajustes e temperatura depois de 10 minutos.
 2. Ouvir do jogador: frequência do safety car, força das cartas novas, volumes escolhidos e tamanho dos textos.
 3. Se o jogador mandar um relatório de travamento, ler antes de qualquer outra coisa.
 
 ## Ideias à espera da escolha do jogador
-Sair da corrida contando como último lugar; retomar corrida interrompida; faixas decoradas em tablet e celular 16:9; cópia do progresso para trocar de celular; metas longas depois do Mestre; clima e trechos que mudam a pista; treino guiado das primeiras corridas; textos maiores e modo para daltônicos.
+Sair da corrida contando como último lugar; faixas decoradas em tablet e celular 16:9; metas longas depois do Mestre; clima e trechos que mudam a pista; textos maiores e modo para daltônicos.

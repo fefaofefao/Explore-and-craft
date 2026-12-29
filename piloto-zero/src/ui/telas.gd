@@ -358,6 +358,43 @@ class Travou extends Janela:
 			var l := UI.rot(q[0], q[1], q[2], UI.F_TXT); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; vb.add_child(l)
 		vb.add_child(UI.botao("Copiar relatório", "lima", func(): DisplayServer.clipboard_set("PILOTO ZERO\n" + txt); m.toast("Copiado! Agora é só colar na conversa", UI.LIMA), "", 28, 84))
 
+## A corrida que o celular interrompeu.
+class Retomar extends Janela:
+	func _init(main, g: Dictionary) -> void:
+		super(main); abrir("Corrida pela metade", 40); var def: Dictionary = Dados.pista(g.c.pista); var eu: Dictionary = g.c.c[int(g.c.eu)]
+		var ca := Desenhos.Cartao.new(def, 8); ca.custom_minimum_size = Vector2(0, 230); vb.add_child(ca)
+		vb.add_child(UI.rot(def.nome, 36, UI.INK, UI.F_GRA, 1)); vb.add_child(UI.rot("Você estava em %dº, na volta %d de %d" % [eu.colocacao, clampi(int(maxf(eu.s, 0.0) / Desenhos.Cartao.pista(def).L) + 1, 1, g.c.v.voltas), g.c.v.voltas], 27, UI.INK2, UI.F_FOR, 1))
+		vb.add_child(UI.botao("Continuar a corrida", "lima", func(): fechar(); m.retomar(g), "bandeira", 34, 108))
+		vb.add_child(UI.botao("Desistir dela", "escuro", func(): Jogo.esquecer_corrida(); fechar(), "", 25, 66))
+
+## Leva o progresso para outro celular num texto, sem conta e sem internet.
+class Copia extends Janela:
+	var _j := {}
+	func _init(main) -> void: super(main); _m()
+	func _txt(t: String, tam := 24, cor := UI.INK2) -> void: var l := UI.rot(t, tam, cor, UI.F_FOR); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; vb.add_child(l)
+	func _m() -> void:
+		for c in get_children(): remove_child(c); c.queue_free()
+		abrir("Cópia do progresso", 40)
+		if _j.is_empty():
+			_txt("Guarde o código numa mensagem para você mesmo. Se trocar de celular ou reinstalar, cole aqui e tudo volta.")
+			vb.add_child(UI.botao("Copiar meu código", "lima", func(): DisplayServer.clipboard_set(Jogo.codigo()); Som.toca("moeda"); m.toast("Copiado! Cole numa mensagem e guarde", UI.LIMA), "", 30, 92))
+			vb.add_child(UI.botao("Colar um código", "azul", func():
+				_j = Jogo.ler_codigo(DisplayServer.clipboard_get())
+				if _j.is_empty(): Som.toca("erro", -6); m.toast("Copie o código inteiro e tente de novo", UI.CORAL); return
+				_m(), "", 30, 92))
+			_txt("O código vale para o momento em que foi copiado. Copie outro de vez em quando.", 21); return
+		_txt("O progresso deste celular vai ser trocado:", 26, UI.INK)
+		for q in [["Agora", Jogo.d], ["No código", _j]]:
+			var p := UI.painel(UI.est(UI.PAPEL2, UI.PAPEL2, 16, UI.TINTA, 3), 16, 10); vb.add_child(p); var v := UI.vb(0); p.add_child(v); v.add_child(UI.rot("%s: %s" % [q[0], str(q[1].get("nome", "")).left(14)], 27, UI.INK, UI.F_GRA))
+			v.add_child(UI.rot("%s  ·  %d corridas  ·  %s moedas" % [Dados.liga_nome(int(q[1].get("liga", 0))), int(q[1].get("corridas", 0)), UI.num(int(q[1].moedas))], 23, UI.INK2, UI.F_FOR))
+		vb.add_child(UI.botao("Trocar pelo do código", "coral", func(): Jogo.importar(_j); Som.toca("vitoria", -4); fechar(); m.toast("Progresso recuperado!", UI.LIMA); m.recomecar(), "", 29, 92)); vb.add_child(UI.botao("Cancelar", "escuro", fechar, "", 25, 66))
+
+class Sobre extends Janela:
+	func _init(main) -> void:
+		super(main); abrir("Sobre", 30); vb.add_child(UI.rot("Piloto Zero " + str(ProjectSettings.get_setting("application/config/version")), 28, UI.INK, UI.F_FOR))
+		var sc := ScrollContainer.new(); sc.custom_minimum_size.y = 760; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; vb.add_child(sc)
+		var l := UI.rot("O jogo funciona sem internet e não coleta dados: o progresso fica neste celular e, se você usa o backup do Android, na sua própria conta.\n\nPilotos, equipes e marcas são inventados.\n\nFeito com Godot Engine. Fontes sob a licença SIL Open Font License 1.1.\n\n" + Engine.get_license_text().replace("\n\n", "¶").replace("\n", " ").replace("¶", "\n\n") + "\n\nComponentes de terceiros do motor:\n" + "\n".join(Engine.get_copyright_info().map(func(q): return "%s: %s (%s)" % [q.name, ", ".join(q.parts[0].copyright), q.parts[0].license])), 20, UI.INK2, UI.F_TXT); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.size_flags_horizontal = SIZE_EXPAND_FILL; sc.add_child(l)
+
 ## Quem você é: um cartão que já mostra a escolha, e três abas (rosto, título, números).
 class Perfil extends Janela:
 	const ALT := 640.0
@@ -718,6 +755,8 @@ class Ajustes extends Janela:
 		var nq: String = ["mínimo", "leve", "alto", "ultra"][m.nivel()]
 		vb.add_child(UI.rot(("O jogo ajusta sozinho · agora no %s" % nq if Jogo.d.qual_auto else "Você escolheu o nível") + (" · última corrida a %d quadros/s" % int(Jogo.d.fps) if Jogo.d.fps > 0 else ""), 20, UI.INK2, UI.F_TXT, 1))
 		vb.add_child(UI.botao("Nome e título do piloto", "azul", func(): fechar(); m.popup(Perfil.new(m)), "piloto", 26, 74))
+		vb.add_child(UI.botao("Cópia do progresso", "roxo", func(): fechar(); m.popup(Copia.new(m)), "escudo_s", 26, 74))
+		vb.add_child(UI.botao("Sobre e licenças", "escuro", func(): fechar(); m.popup(Sobre.new(m)), "", 23, 60))
 		vb.add_child(UI.rot("Piloto Zero " + str(ProjectSettings.get_setting("application/config/version")), 20, UI.INK2, UI.F_TXT, 1))
 
 # ================= LOJA =================
@@ -821,8 +860,7 @@ class Preparar extends Control:
 		var f := UI.fundo(Color("7a4bff"), Color("4a22c8"), Vector2(.5, .5)); f.mouse_filter = MOUSE_FILTER_STOP; add_child(f)
 		if copa != "": var cc: Color = Jogo.copa_info().cor; (f.material as ShaderMaterial).set_shader_parameter("a", cc); (f.material as ShaderMaterial).set_shader_parameter("b", cc.darkened(.35))
 		elif Jogo.d.final or not due.is_empty(): (f.material as ShaderMaterial).set_shader_parameter("a", Color("ff5a4b")); (f.material as ShaderMaterial).set_shader_parameter("b", Color("c81f3a"))
-		var ops := Dados.pistas_abertas(Jogo.d.liga).filter(func(p): return p.id != m.ultima_pista)
-		def = ops.pick_random()
+		def = Jogo.sortear_pista(m.ultima_pista)
 		if copa == "noite": def = Dados.pista("neon")
 		if not due.is_empty(): def = Dados.pista(Dados.FICHA[due.nome][0])
 		if m.forcar_pista != "": def = Dados.pista(m.forcar_pista)
@@ -864,7 +902,7 @@ class Preparar extends Control:
 			var bo := UI.custo(UI.botao("Outra", "escuro", func():
 				if _g: return
 				if not Jogo.pagar("gemas", OUTRA): Som.toca("erro", -6); m.toast("Gemas insuficientes", UI.CORAL); return
-				var ant: String = def.id; def = Dados.pistas_abertas(Jogo.d.liga).filter(func(p): return p.id != ant).pick_random(); m.ultima_pista = def.id; _trocou = true; Jogo.salvar()
+				def = Jogo.sortear_pista(def.id); m.ultima_pista = def.id; _trocou = true; Jogo.salvar()
 				for c in corpo.get_children(): corpo.remove_child(c); c.queue_free()
 				_roleta(), "", 23, 58), "gema", str(OUTRA), UI.INK, 24); bo.set_anchors_preset(PRESET_BOTTOM_RIGHT); bo.grow_horizontal = GROW_DIRECTION_BEGIN; bo.grow_vertical = GROW_DIRECTION_BEGIN; bo.offset_right = -14; bo.offset_bottom = -16; ca.add_child(bo)
 		var hn := UI.hb(10); corpo.add_child(hn); var ln := UI.rot(def.nome, 38, UI.INK, UI.F_GRA); ln.size_flags_horizontal = SIZE_EXPAND_FILL; hn.add_child(ln); var ns: int = Jogo.d.pistas.get(def.id, 0)

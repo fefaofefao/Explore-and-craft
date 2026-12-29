@@ -15,7 +15,7 @@ func _ready() -> void:
 		var s = preload("res://tests/sim.gd").new(); var ps := []; var soma := 0.0; var v := 0; var N := 30; var ini := int(q_[2]) if q_.size() > 2 else 0
 		for def in Dados.PISTAS: ps.append(Pista.new(def))
 		for k in N:
-			var c = s.correr(ps[k % 6], Dados.forca_rivais(7), 7, 2, 500 + ini + k, {"marcas": {q_[0]: int(q_[1])}}); soma += c.eu.colocacao; if c.eu.colocacao == 1: v += 1
+			var c = s.correr(ps[k % ps.size()], Dados.forca_rivais(7), 7, 2, 500 + ini + k, {"marcas": {q_[0]: int(q_[1])}}); soma += c.eu.colocacao; if c.eu.colocacao == 1: v += 1
 		print("%s %s: posição média %.2f, vitórias %d em %d" % [q_[0], q_[1], soma / N, v, N]); get_tree().quit(); return
 	for def in Dados.PISTAS:
 		var p := Pista.new(def); var l := "%-8s" % def.id; var b := t(p, {}, "meio", "normal"); l += " base %.1f " % b

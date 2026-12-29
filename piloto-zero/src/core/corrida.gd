@@ -204,6 +204,7 @@ func relargar(q: float) -> void:
 	if q > .8: largada_boa = true
 
 var fusoes_feitas := 0
+var voltou := false                    # usou Rebobinar
 var radios_resp := 0
 var box_perfeito := 0
 var paradas := 0
@@ -247,6 +248,7 @@ func _init(def_pista: Pista, meu: Dictionary, liga: int, semente := 0, n_voltas 
 	if hab == "tempo": rebobinas += 1
 	if "replay" in sede: rebobinas += 1
 	if pista.info.get("id", "") in meu.get("dominadas", []): trocas += 1   # quem domina a pista troca cartas uma vez a mais
+	if ef == "cartas": trocas += 2
 	if hab == "sabia": trocas += int(hv)
 	var nomes := Dados.RIVAIS.duplicate()
 	for i in range(nomes.size() - 1, 0, -1):
@@ -447,7 +449,7 @@ func _mover(c: Carro, dt: float) -> void:
 		_modo_auto(c)
 	var sc := correndo and safety(); var ultima := correndo and int(maxf(c.s, 0.0) / L) >= voltas - 1
 	var modo := c.modo if correndo and not sc else POUPAR
-	var regen := 0.010 * (1.0 + c.val("regen"))
+	var regen := (0.018 if ef == "bateria" else 0.010) * (1.0 + c.val("regen"))
 	if ultima and c.tem("finale"): c.bateria += .06 * dt
 	if modo == ATAQUE:
 		var gasto := 0.058
@@ -508,6 +510,7 @@ func _mover(c: Carro, dt: float) -> void:
 		top *= 1.045
 		acel *= 1.2
 		mc *= 1.02
+		if ef == "ataque": top *= 1.02; mc *= 1.015
 	elif modo == POUPAR:
 		top *= 0.955
 		mc *= 0.985
@@ -524,6 +527,7 @@ func _mover(c: Carro, dt: float) -> void:
 		acel *= 1.0 - 0.15 * chuva
 	if chuva > 0.0:
 		mc *= 1.0 + anf * 0.5 * chuva
+	if ef == "lua": top *= 1.05; mc *= 0.95
 	if ef == "gelo":
 		acel *= 0.8
 		mc *= 0.95
@@ -621,6 +625,7 @@ func _mover(c: Carro, dt: float) -> void:
 
 func _impulso(c: Carro, t: float, f: float) -> void:
 	if safety(): return
+	if ef == "impulso": t *= 1.35
 	c.boost_f = maxf(f, c.boost_f if c.boost_t > 0.0 else 0.0)
 	c.boost_t = maxf(c.boost_t, t)
 
@@ -974,7 +979,7 @@ func _box(c: Carro, dt: float) -> void:
 					c.vd = 0.0
 	_passagens(c, antes)
 
-func _f_box() -> float: return (0.7 if talentos.has("box") else 1.0) * (0.85 if "macaco" in sede else 1.0)
+func _f_box() -> float: return (0.7 if talentos.has("box") else 1.0) * (0.85 if "macaco" in sede else 1.0) * (0.6 if ef == "box" else 1.0)
 
 ## Minijogo do pit stop: precisao 1 = perfeito, 0 = ruim.
 func box_toque(precisao: float) -> void:
@@ -1040,6 +1045,44 @@ func diferenca(c: Carro) -> float:
 	if i < cruzou.size() and cruzou[i] >= 0.0: return maxf(0.0, tempo - cruzou[i])
 	return (ordem[0].s - c.s) / maxf(c.v, 30.0)
 
+# ---------- guardar a corrida no meio ----------
+## Tudo o que a simulação sabe, sem objetos: carro vira o número dele. Serve para continuar depois que o celular fechou o jogo.
+const FORA := ["pista", "carros", "eu", "rng", "eventos", "fotos", "trilha", "lance", "_lance", "fantasma"]
+static func _vars(o: Object) -> Array: return o.get_property_list().filter(func(q): return q.usage & PROPERTY_USAGE_SCRIPT_VARIABLE).map(func(q): return q.name)
+static func _solta(x):
+	if x is Carro: return {"#c": x.id}
+	if x is Array: return Array(x).map(func(q): return _solta(q))
+	if x is Dictionary:
+		var o := {}
+		for k in x: o[k] = _solta(x[k])
+		return o
+	return x
+func _prende(x):
+	if x is Dictionary and x.has("#c"): return carros[x["#c"]]
+	if x is Array: return x.map(func(q): return _prende(q))
+	if x is Dictionary:
+		var o := {}
+		for k in x: o[k] = _prende(x[k])
+		return o
+	return x
+func guardar() -> Dictionary:
+	var o := {"pista": pista.info.id, "eu": eu.id, "rng": [rng.seed, rng.state], "v": {}, "c": []}
+	for k in _vars(self): if not k in FORA: o.v[k] = _solta(get(k))
+	for c in carros:
+		var q := {}
+		for k in _vars(c): q[k] = _solta(c.get(k))
+		o.c.append(q)
+	return o
+static func retomar(g: Dictionary, p: Pista) -> Corrida:
+	var s := Corrida.new(p, {}, 0, 1, int(g.v.voltas))
+	for i in 8: s._poe(s.carros[i], g.c[i])
+	s.eu = s.carros[int(g.eu)]; s._poe(s, g.v); s.rng.seed = g.rng[0]; s.rng.state = g.rng[1]; s.eventos.clear(); return s
+func _poe(o: Object, q: Dictionary) -> void:
+	for k in q:
+		var a = o.get(k); var n = _prende(q[k])
+		if a is Array and a.is_typed(): a.assign(n)
+		else: o.set(k, n)
+
 # ---------- rebobinar ----------
 func _fotografar() -> void:
 	var f := {"sc": [sc_volta, sc_fase, sc_s, sc_v, sc_t, _relargou], "ras": [rastro, rastro.size(), rastro_melhor, fantasma, fantasma_t], "tempo": tempo, "chuva": chuva, "golpes": golpes_dei.duplicate(), "quebrou": quebrou_tregua.duplicate(), "ultra": ultrapassagens, "extra": moedas_extra, "paradas": paradas, "volta_ini": _volta_ini, "voltas": [melhor_volta, parc_melhor, volta_alvo, parc_alvo], "c": []}
@@ -1066,7 +1109,7 @@ func pode_rebobinar() -> bool:
 ## Entrega as fotos à visão (que as toca de trás para frente) e volta o estado à mais antiga.
 func rebobinar() -> Array[Dictionary]:
 	var filme := fotos.duplicate()
-	rebobinas -= 1
+	rebobinas -= 1; voltou = true
 	restaurar(filme[0])
 	fotos.clear()
 	manchas.clear()

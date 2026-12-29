@@ -126,6 +126,25 @@ def sfx_ambiente():
     for i in range(12): f0=g.uniform(1100,3200); t=g.uniform(0,8); [poe(x,pio(f0,f0*g.uniform(.7,1.6),.14,7,.02),t+j*.2,.20) for j in range(g.integers(1,5))]
     for t in(3.2,3.42,3.6): poe(x,pio(520,380,.18,6,.08),t,.25)
     P['selva']=x
+    x=cama(200,900)*(.2+.6*onda(1)**2)*.7+cama(4200,7000,3)*.10*(.5+.5*np.sign(np.sin(2*np.pi*7*u)))                                   # campo: brisa, grilos e passarinho
+    for i in range(6): f0=g.uniform(1800,2900); t=g.uniform(0,8); [poe(x,pio(f0,f0*1.2,.12,7,.02),t+j*.17,.15) for j in range(g.integers(2,4))]
+    P['campo']=x
+    x=cama(140,800)*(.2+.7*onda(2)**2)                                                       # porto: marola, apito de navio e metal
+    t=t_(1.8); poe(x,(np.sin(2*np.pi*98*t)+.6*np.sin(2*np.pi*147*t)+.3*np.sin(2*np.pi*196*t))*np.sin(np.pi*t/1.8)**.6,2.4,.16)
+    for q in(.7,5.3,5.8): t=t_(.5); poe(x,(np.sin(2*np.pi*620*t)+.7*np.sin(2*np.pi*1490*t))*np.exp(-t*11),q,.10)
+    P['porto']=x
+    x=cama(250,1200)*(.15+.55*onda(1)**2)*.7                                                 # cerejeiras: vento leve e sino de vento
+    for i in range(9): t=t_(1.4); f0=[1047,1175,1397,1568,1760][g.integers(0,5)]; poe(x,(np.sin(2*np.pi*f0*t)+.4*np.sin(2*np.pi*f0*2.76*t)*np.exp(-t*6))*np.exp(-t*3.4)*np.minimum(1,(1.4-t)/.05),g.uniform(0,8),.09)
+    P['cereja']=x
+    x=cama(28,120)*(.5+.5*onda(2)**2)*1.1+cama(60,300)*.4*onda(1,2)                          # vulcão: ronco e estalos
+    for i in range(26): t=t_(.07); poe(x,filt(g.standard_normal(len(t)),[700,4200],'band')*np.exp(-t*60),g.uniform(0,7.9),.35)
+    P['vulcao']=x
+    x=cama(300,1500)*(.3+.3*onda(3))*.55                                                     # parque: gente ao longe e realejo
+    for j,m in enumerate([67,72,76,72,65,72,77,72,67,71,74,71,64,67,72,67]): t=t_(.42); f0=440*2**((m-69)/12); poe(x,(np.sin(2*np.pi*f0*t)+.35*np.sin(2*np.pi*2*f0*t)+.2*np.sin(2*np.pi*3*f0*t))*np.minimum(1,t/.02)*np.minimum(1,(.42-t)/.08),j*.5,.055)
+    P['parque']=x
+    x=cama(45,160)*(.4+.3*onda(1))*.7+cama(1900,2300,4)*.05*onda(2)**4                       # lua: zumbido da base e bipes de rádio
+    for q in(1.2,1.42,5.6): t=t_(.11); poe(x,np.sin(2*np.pi*1420*t)*np.sin(np.pi*t/.11),q,.10)
+    P['lua']=x
     for n,x in P.items():
         x=x/np.abs(x).max()*.6; tmp=f'{OUT}/amb_{n}.tmp.wav'; wavfile.write(tmp,SR,(x*32767).astype(np.int16)); subprocess.run(['ffmpeg','-y','-loglevel','error','-i',tmp,'-c:a','libvorbis','-q:a','2',f'{OUT}/amb_{n}.ogg'],check=True); os.remove(tmp)
 

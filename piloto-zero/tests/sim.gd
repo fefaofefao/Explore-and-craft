@@ -58,7 +58,7 @@ func _equilibrio(liga: int, estilo: int) -> void:
 				var soma := 0.0; var v := 0; var ultra := 0.0; var box := 0; var pn := 0.0; var fus := 0.0
 				var N := 24
 				for k in N:
-					var c := correr(ps[k % 6], f * mult, liga, estilo, 100 + k)
+					var c := correr(ps[k % ps.size()], f * mult, liga, estilo, 100 + k)
 					soma += c.eu.colocacao; ultra += c.ultrapassagens; pn += c.eu.pneu; fus += c.fusoes_feitas
 					if c.eu.colocacao == 1: v += 1
 				print("liga %2d estilo %s carro x%.1f: pos média %.1f vitórias %2d%% ultrap %.1f pneu final %.2f fusões %.1f" % [liga, ["auto", "aleat", "bom"][estilo], mult, soma / N, v * 100 / N, ultra / N, pn / N, fus / N])

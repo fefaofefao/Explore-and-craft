@@ -26,18 +26,20 @@ func novo() -> Dictionary:
 		"equipe": "pai", "contrato": {"r": 0, "ok": 0, "aum": 0}, "proposta": false,
 		"dia": {"k": "", "m": [], "bau": false}, "presente": {"n": 0, "k": ""}, "stats": {}, "conq": {}, "copa": {"k": "", "p": 0, "t": 0}, "copa_fim": {},
 		"sede": [], "proj_extra": 0, "titulo": "", "rosto": "", "rosto_cor": -1, "vol_som": 1.0, "vol_motor": 1.0, "vol_mus": 1.0, "pistas": {}, "rel": {}, "duelos": {}, "trofeus": [0, 0, 0, 0], "semana": {}, "jornal": {}, "vitrine": {"k": "", "p": [], "ok": []}, "qual_auto": true, "q_nivel": 2, "q_teto": 3, "q_versao": "", "fps": 0,
-		"final": false, "visto": [], "videos": 0, "videos_dia": "", "rota_vista": 0,
+		"final": false, "visto": [], "ult_pistas": [], "videos": 0, "videos_dia": "", "rota_vista": 0,
 	}
 
 func carregar() -> void:
-	d = novo()
+	var lido := {}
 	for arq in [ARQ, ARQ + ".tmp", ARQ + ".bak"]:   # o .tmp só sobra inteiro se o jogo caiu entre as duas trocas de nome
 		if FileAccess.file_exists(arq):
 			var j = _ler(arq)
 			if j is Dictionary and j.has("moedas"):
-				for k in j:
-					if d.has(k): d[k] = _tipo(d[k], j[k])
-				break
+				lido = j; break
+	_aplicar(lido)
+func _aplicar(j: Dictionary) -> void:
+	d = novo()
+	for k in j: if d.has(k): d[k] = _tipo(d[k], j[k])
 	for lista in [d.inv, d.dep, d.equip.values(), d.vitrine.get("p", [])]:
 		for p in lista:
 			p.g = int(p.g); p.uid = int(p.uid); p.v = int(p.v)
@@ -94,6 +96,40 @@ func salvar() -> void:
 	if FileAccess.file_exists(ARQ):
 		DirAccess.rename_absolute(ARQ, ARQ + ".bak")
 	DirAccess.rename_absolute(ARQ + ".tmp", ARQ)
+
+# ---------- corrida interrompida ----------
+const ARQ_C := "user://corrida.dat"
+func guardar_corrida(c: Corrida, copa := "", duelo := {}) -> void:
+	if sem_salvar or not c.largou or c.acabou or c.eu.fim >= 0.0: return
+	var f := FileAccess.open(ARQ_C + ".tmp", FileAccess.WRITE)
+	if f == null: return
+	f.store_var({"n": d.corridas, "copa": copa, "duelo": duelo, "t": Time.get_unix_time_from_system(), "ver": ProjectSettings.get_setting("application/config/version"), "c": c.guardar()}); f.flush(); var foi := f.get_error() == OK; f.close()
+	if foi: DirAccess.rename_absolute(ARQ_C + ".tmp", ARQ_C)
+func esquecer_corrida() -> void:
+	for a in [ARQ_C, ARQ_C + ".tmp"]: if FileAccess.file_exists(a): DirAccess.remove_absolute(a)
+## {} se não há corrida para continuar: já terminou, é de outra versão, tem mais de 2 dias ou é de Copa encerrada.
+func corrida_guardada() -> Dictionary:
+	if not FileAccess.file_exists(ARQ_C): return {}
+	var f := FileAccess.open(ARQ_C, FileAccess.READ); var g = f.get_var() if f and f.get_length() > 8 else null
+	if g is Dictionary and g.get("n", -1) == d.corridas and g.get("ver", "") == ProjectSettings.get_setting("application/config/version") and Time.get_unix_time_from_system() - float(g.t) < 172800.0 and (g.copa == "" or (copa_aberta() and copa_info().id == g.copa)): return g
+	esquecer_corrida(); return {}
+
+# ---------- cópia do progresso ----------
+const DO_APARELHO := ["gpu", "q_nivel", "q_teto", "q_dia", "q_versao", "qualidade", "qual_auto", "fps"]
+## O progresso inteiro num texto que cabe numa mensagem. Fantasmas e jornais velhos ficam de fora: pesam e não fazem falta.
+func codigo() -> String:
+	var c := d.duplicate(true); for k in ["fantasmas", "parciais", "gazetas"] + DO_APARELHO: c.erase(k)
+	var b := JSON.stringify(c).to_utf8_buffer(); var t := Marshalls.raw_to_base64(b.compress(FileAccess.COMPRESSION_DEFLATE))
+	return "PZ1.%d.%s.%s" % [b.size(), t, (str(b.size()) + t).sha256_text().left(10)]
+func ler_codigo(t: String) -> Dictionary:
+	for x in [" ", "\n", "\r", "\t"]: t = t.replace(x, "")
+	var q := t.split("."); if q.size() != 4 or q[0] != "PZ1" or (q[1] + q[2]).sha256_text().left(10) != q[3] or int(q[1]) > 4000000: return {}
+	var j = JSON.parse_string(Marshalls.base64_to_raw(q[2]).decompress(int(q[1]), FileAccess.COMPRESSION_DEFLATE).get_string_from_utf8())
+	return j if j is Dictionary and j.has("moedas") and j.has("equip") else {}
+func importar(j: Dictionary) -> bool:
+	for k in DO_APARELHO: j[k] = d[k]
+	if not sem_salvar and FileAccess.file_exists(ARQ): DirAccess.copy_absolute(ARQ, ARQ + ".antes")   # o progresso trocado fica guardado
+	_aplicar(j); esquecer_corrida(); salvar(); mudou.emit(); return true
 
 func _notification(q: int) -> void:
 	if q == NOTIFICATION_APPLICATION_PAUSED or q == NOTIFICATION_WM_CLOSE_REQUEST:
@@ -467,6 +503,7 @@ func concluir_corrida(c: Corrida) -> Dictionary:
 		recorde = d.recordes.has(id)
 		d.recordes[id] = c.melhor_volta; d.parciais[id] = c.parc_melhor.duplicate()
 	if c.rastro_melhor.size() > 20 and (not d.fantasmas.has(id) or c.melhor_volta < d.fantasmas[id].t): d.fantasmas[id] = {"t": c.melhor_volta, "q": c.rastro_melhor.duplicate()}
+	d.ult_pistas.erase(id); d.ult_pistas.push_front(id); d.ult_pistas = d.ult_pistas.slice(0, 6)
 	var selos := _selar(c)
 	var copa := _copa_corrida(pos, c.carros) if c.copa != "" else {}
 	var mem := _lembrar(c); var duelo := _duelar(c)
@@ -493,6 +530,12 @@ func _selar(c: Corrida) -> Array:
 		"neon": esp = c.fusoes_feitas >= 2
 		"neve": esp = pos <= 3 and c.largada_boa
 		"selva": esp = pos <= 3 and c.choveu
+		"campo": esp = pos == 1 and c.acerto == "baixa"
+		"porto": esp = pos <= 3 and c.box_perfeito > 0
+		"cereja": esp = pos <= 3 and c.radios_resp >= 3
+		"vulcao": esp = pos <= 3 and c.eu.pneu < .3
+		"parque": esp = c.fusoes_feitas >= 3
+		"lua": esp = pos == 1 and not c.voltou
 	for i in 3:
 		if [pos <= 3, pos == 1, esp][i] and not tem & (1 << i): tem |= 1 << i; novos.append(i); d.gemas += Dados.SELO_GEMAS[i]
 	if not novos.is_empty(): d.pistas[id] = tem
@@ -511,7 +554,7 @@ func titulo_nivel(k: String = d.titulo) -> int:   # 0 = nome da equipe
 	if titulo_nome(k) == "": return 0
 	return Dados.TITULOS_EXTRA[k][1] if Dados.TITULOS_EXTRA.has(k) else int(k.split(":")[1])
 func _tem_extra(k: String) -> bool:
-	var n := int(k.right(1))
+	var n := int(k.trim_prefix("selos")) if k.begins_with("selos") else int(k.right(1))
 	if k.begins_with("liga"): return Dados.liga_idx(d.liga) >= n
 	if k.begins_with("selos"): return d.pistas.values().filter(func(x): return int(x) == 7).size() >= n
 	return duelos_feitos(n) == Dados.RIVAIS.size()
@@ -537,9 +580,15 @@ func rosto_cor() -> Color: return Dados.ROSTO_CORES[d.rosto_cor] if d.rosto_cor 
 # ---------- duelos ----------
 func duelos_feitos(nv := 1) -> int: return d.duelos.values().filter(func(n): return n >= nv).size()
 ## Por que o próximo duelo com este rival está fechado; "" se dá para desafiar.
+## Pista da próxima corrida: quem acabou de abrir vem logo, e as últimas corridas não se repetem.
+func sortear_pista(fora := "") -> Dictionary:
+	var ab := Dados.pistas_abertas(d.liga).filter(func(p): return p.id != fora); var rec: Array = d.ult_pistas.slice(0, ab.size() / 2)
+	var l := ab.filter(func(p): return not p.id in rec); if l.is_empty(): l = ab
+	var novas := l.filter(func(p): return not d.recordes.has(p.id))
+	return (novas if not novas.is_empty() and randf() < .6 else l).pick_random()
 func trava_duelo(nome: String) -> String:
 	var nv: int = d.duelos.get(nome, 0); if nv >= 3: return "Você já é a lenda aqui"
-	var pi := Dados.pista(Dados.FICHA[nome][0]); var li: int = maxi(Dados.DUELOS[nv].liga, pi.liga)
+	var li: int = Dados.DUELOS[nv].liga   # o rival convida para a casa dele mesmo que a pista ainda não tenha aberto
 	if d.liga < li: return "Abre em %s" % Dados.liga_nome(li)
 	var q: Dictionary = d.rel.get(nome, {"v": 0, "d": 0}); var f: int = Dados.DUELO_ENCONTROS - int(q.v) - int(q.d)
 	return "" if f <= 0 else ("Corra mais %d vez%s contra esse rival" % [f, "es" if f > 1 else ""])
@@ -774,9 +823,9 @@ func virar_semanal() -> void:
 	if d.semanal.k == k: return
 	d.semanal = {"k": k, "m": {}, "bau": false}; var r := RandomNumberGenerator.new(); r.seed = hash([k, "semana"]); var ja := []
 	for i in Dados.SEMANAIS.size(): ja.append(i)
-	for p in Dados.PISTAS:
-		var i: int = ja.pop_at(r.randi() % ja.size())
-		if p.liga <= d.liga: d.semanal.m[p.id] = {"i": i, "p": 0, "ok": false}
+	var ps := Dados.pistas_abertas(d.liga)   # até 6 pistas por semana: com as 12, o baú viraria trabalho
+	for n in mini(6, ps.size()):
+		var i: int = ja.pop_at(r.randi() % ja.size()); d.semanal.m[ps.pop_at(r.randi() % ps.size()).id] = {"i": i, "p": 0, "ok": false}
 ## {} se a pista não tem desafio nesta semana (abriu depois da segunda).
 func semanal_de(id: String) -> Dictionary:
 	virar_semanal()

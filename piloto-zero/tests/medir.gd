@@ -8,6 +8,6 @@ func _ready() -> void:
 	for def in Dados.PISTAS: ps.append(Pista.new(def))
 	for mult in [0.7, 1.0, 1.4]:
 		var h := [0, 0, 0, 0, 0, 0, 0, 0]
-		for k in N: h[s.correr(ps[k % 6], Dados.forca_rivais(liga) * mult, liga, estilo, 100 + k).eu.colocacao - 1] += 1
+		for k in N: h[s.correr(ps[k % ps.size()], Dados.forca_rivais(liga) * mult, liga, estilo, 100 + k).eu.colocacao - 1] += 1
 		print("M,%d,%d,%.2f,%s" % [liga, estilo, mult, ",".join(h.map(func(x): return str(x)))])
 	get_tree().quit()

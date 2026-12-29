@@ -4,6 +4,7 @@ extends Control
 
 signal sair(destino: String)
 signal pausou(on: bool)
+signal guardar   # hora de gravar a corrida em andamento
 var v: Corrida3D
 var sim: Corrida
 var topo := 0.0
@@ -60,7 +61,8 @@ func montar(vista: Corrida3D, margem: float) -> void:
 	b_pausa = UI.botao("", "escuro", pausar, "", 24, 58); b_pausa.custom_minimum_size.x = 60; b_pausa.position = Vector2(372, topo + 14); add_child(b_pausa); move_child(b_pausa, camada.get_index())
 	for i in 2:
 		var x := ColorRect.new(); x.color = UI.TINTA; x.mouse_filter = MOUSE_FILTER_IGNORE; x.position = Vector2(18 + i * 15, 15); x.size = Vector2(9, 26); b_pausa.add_child(x)
-	_contagem()
+	if sim.largou: _continua()
+	else: _contagem()
 
 # ---------- pausa ----------
 var b_pausa: Button; var _pausa: Control
@@ -72,7 +74,7 @@ func pausar() -> void:
 	var vb := UI.vb(16); p.add_child(vb); vb.add_child(UI.rot("PAUSA", 60, UI.INK, UI.F_GRA, 1))
 	vb.add_child(UI.rot("%s  ·  %dº  ·  volta %d de %d" % [sim.pista.info.nome, sim.eu.colocacao, clampi(int(maxf(sim.eu.s, 0) / sim.pista.L) + 1, 1, sim.voltas), sim.voltas], 25, UI.INK2, UI.F_FOR, 1))
 	vb.add_child(UI.botao("Continuar", "lima", _continuar, "", 40, 116))
-	get_tree().paused = true; pausou.emit(true)
+	get_tree().paused = true; pausou.emit(true); guardar.emit()
 func _continuar() -> void:
 	if _pausa == null: return
 	_pausa.queue_free(); _pausa = null; get_tree().paused = false; pausou.emit(false)
@@ -82,10 +84,10 @@ func _notification(q: int) -> void:
 	if sim.eu.fim >= 0.0: _fecha_conta()
 	else: pausar.call_deferred()   # durante o aviso do sistema a árvore está travada: a janela não entraria
 
-var _conta := {}
+var _conta := {}; var _g_c := 4.0
 func _fecha_conta() -> Dictionary:
 	if _conta.is_empty(): sim.encerrar(); Jogo.d.tutorial = true; _conta = Jogo.concluir_corrida(sim)
-	return _conta
+	Jogo.esquecer_corrida(); return _conta
 
 func _esquerda() -> void:
 	esq = UI.vb(10); esq.position = Vector2(20, topo + 8); add_child(esq)
@@ -275,6 +277,47 @@ func _tick_contagem(dt: float) -> void:
 	if _verde and _t > _t_verde + (0.75 if not sim.auto else 0.3):
 		_ir_largada()
 
+## Corrida retomada: entra direto na pista, em pausa, para o jogador se situar.
+func _continua() -> void:
+	_estado = "corrida"; _verde = true; _luzes = 5; painel.visible = true; v.mundo.semaforo(5, true); v.perseguir(); Som.musica("corrida"); sim._ordenar(); _narrou = {}
+	if not sim.oferta.is_empty(): _abrir_cartas()
+	elif sim.eu.box_fase == 2: _abrir_pit()
+	else:
+		if not sim.radio.is_empty(): _abrir_radio()
+		if not Jogo.sem_salvar: pausar.call_deferred()
+
+# ---------- aulas das primeiras corridas ----------
+## A Lívia para tudo, aponta o botão e explica, uma coisa por vez, quando ela passa a fazer falta.
+var _lic: Control; var _lic_t := 0.0; var _g_t := 6.0; static var aula_teste := false
+func _aula(id: String, alvo: Control, txt: String) -> void:
+	if not aula_teste: Jogo.d.visto.append("g_" + id)
+	else: set_meta("g_" + id, 1)
+	_lic_t = 0.0; var era := v.pausado; v.pausado = true; _lic = Control.new(); _lic.set_anchors_preset(PRESET_FULL_RECT); _lic.mouse_filter = MOUSE_FILTER_STOP; add_child(_lic); Som.toca("radio", -6)
+	var r := alvo.get_global_rect().grow(10); var o := get_global_rect().position; r.position -= o; var w := size
+	for q in [Rect2(0, 0, w.x, r.position.y), Rect2(0, r.end.y, w.x, w.y - r.end.y), Rect2(0, r.position.y, r.position.x, r.size.y), Rect2(r.end.x, r.position.y, w.x - r.end.x, r.size.y)]:
+		var f := ColorRect.new(); f.color = Color(.10, .06, .18, .78); f.position = q.position; f.size = q.size.max(Vector2.ZERO); f.mouse_filter = MOUSE_FILTER_IGNORE; _lic.add_child(f)
+	var bd := Panel.new(); bd.add_theme_stylebox_override("panel", UI.est(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 18, UI.LIMA, 6)); bd.position = r.position; bd.size = r.size; bd.mouse_filter = MOUSE_FILTER_IGNORE; _lic.add_child(bd); UI.pulsa(bd, 1.02, .4)
+	var vb := UI.vb(12); _lic.add_child(vb); vb.position = Vector2(24, 0); vb.size.x = w.x - 52; vb.add_child(Carreira.balao("livia", "LÍVIA", txt, UI.CIANO, 130)); var b := UI.botao("Entendi", "lima", func(): pass, "", 30, 84); vb.add_child(b)
+	var fim := func():
+		if _lic == null or _lic_t < .35: return
+		_lic.queue_free(); _lic = null; v.pausado = era; _g_t = 7.0
+	b.pressed.connect(fim); _lic.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed: fim.call())
+	await get_tree().process_frame
+	if is_instance_valid(vb): vb.position.y = r.position.y - vb.size.y - 34 if r.position.y > vb.size.y + topo + 60 else r.end.y + 34
+func _quer(id: String) -> bool: return not (("g_" + id) in Jogo.d.visto) and not has_meta("g_" + id)
+func _guiar(dt: float) -> void:
+	if (Jogo.d.corridas >= 5 or Jogo.sem_salvar) and not aula_teste: return
+	if sim.auto or _pausa or _lic: return
+	var eu := sim.eu; _g_t -= dt
+	if _estado == "contagem" and _luzes == 0 and _quer("largada"): _aula("largada", camada.get_node("Largada"), "Fique de olho nas luzes. Quando tudo ficar verde, toque aqui o mais rápido que puder. Se tocar antes, queima a largada!")
+	elif _estado == "cartas" and _cartas_no and _quer("cartas"): _aula("cartas", _cartas_no.get_node("V"), "Em cada portal você leva uma carta, e ela vale até o fim da corrida. Certos pares se fundem e viram um poder novo.")
+	if _estado != "corrida" or _g_t > 0.0 or not sim.radio.is_empty() or eu.box_fase > 0 or sim.safety() or _b_rel or camada.has_node("Comp") or eu.fim >= 0.0: return
+	if eu.modo != 2 and eu.bateria > .5 and _quer("ataque"): _aula("ataque", b_modos[2], "O carro anda sozinho; você manda no ritmo. Ataque anda mais, mas gasta bateria e pneu. Experimente agora!")
+	elif eu.bateria < .3 and _quer("poupar"): _aula("poupar", b_modos[0], "A bateria está acabando. Em Poupar ela recarrega bem mais rápido e o pneu descansa. Alterne os dois!")
+	elif not ativas_ui.is_empty() and eu.recarga.values().any(func(x): return x <= 0.0) and _quer("ativa"): _aula("ativa", ativas, "Esta carta é ativa e está pronta. Se você tocar na hora boa, ela rende mais do que saindo sozinha.")
+	elif eu.pneu < .55 and sim.pode_box() and eu.box_pedido == "" and _quer("box"): _aula("box", b_box, "Pneu gasto escorrega nas curvas. No Box você troca: macio anda mais, duro dura mais. Confira as voltas que faltam.")
+	elif Jogo.d.corridas >= 1 and (eu.roda_t > 0.0 or eu.lento_t > .4) and sim.pode_rebobinar() and _quer("rebobinar"): _aula("rebobinar", b_reb, "Deu ruim? Rebobinar volta 7 segundos no tempo. Você tem só um por corrida, então guarde para a hora certa.")
+
 func _ir_largada() -> void:
 	if _estado != "contagem": return
 	_estado = "corrida"
@@ -290,6 +333,11 @@ func _ir_largada() -> void:
 func _process(dt: float) -> void:
 	if sim == null or not is_instance_valid(v) or not v.is_inside_tree(): return
 	_n += 1
+	if _lic: _lic_t += dt; _pintar(dt); return
+	_g_c -= dt
+	if _g_c <= 0.0 and _estado in ["corrida", "cartas"]: _g_c = 6.0; guardar.emit()
+	_guiar(dt)
+	if _lic: return
 	match _estado:
 		"contagem": _tick_contagem(dt)
 		"cartas":
@@ -499,7 +547,7 @@ func _desenha_cartas() -> void:
 	if _cartas_no: _cartas_no.queue_free()
 	_cartas_no = Control.new(); _cartas_no.set_anchors_preset(PRESET_FULL_RECT); camada.add_child(_cartas_no)
 	var f := ColorRect.new(); f.color = Color(UI.TINTA, .58); f.set_anchors_preset(PRESET_FULL_RECT); _cartas_no.add_child(f)
-	var vb := UI.vb(16); vb.set_anchors_preset(PRESET_HCENTER_WIDE); vb.anchor_top = 0.36; vb.anchor_bottom = 0.36; vb.offset_left = 18; vb.offset_right = -18; _cartas_no.add_child(vb)
+	var vb := UI.vb(16); vb.set_anchors_preset(PRESET_HCENTER_WIDE); vb.anchor_top = 0.36; vb.anchor_bottom = 0.36; vb.offset_left = 18; vb.offset_right = -18; vb.name = "V"; _cartas_no.add_child(vb)
 	var h := UI.hb(10); vb.add_child(h)
 	h.add_child(UI.sombra(UI.rot("QUAL VAI SER?", 46, UI.TXT, UI.F_GRA), 18)); h.add_child(UI.mola())
 	h.add_child(UI.sombra(UI.rot("%d/%d" % [sim.eu.portao, sim.voltas * sim.pista.portoes.size()], 34, UI.LIMA, UI.F_GRA), 14))

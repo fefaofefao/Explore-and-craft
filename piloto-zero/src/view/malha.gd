@@ -84,6 +84,9 @@ func tubo(caminho: Array, r: float, lados := 6) -> void:
 		var b: Vector3 = caminho[i + 1]
 		cone(a, b, r, r, lados)
 
+## Corpo de revolução em pé: perfil de [altura, raio].
+func loft_reto(o: Vector3, perfil: Array, lados := 20) -> void:
+	for i in perfil.size() - 1: cone(o + Vector3.UP * perfil[i][0], o + Vector3.UP * perfil[i + 1][0], perfil[i][1], perfil[i + 1][1], lados)
 func cone(a: Vector3, b: Vector3, r0: float, r1: float, lados := 8, tampa := false) -> void:
 	var z := (b - a).normalized()
 	var x := z.cross(Vector3.UP if absf(z.y) < 0.9 else Vector3.RIGHT).normalized()

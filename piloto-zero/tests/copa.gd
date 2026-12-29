@@ -12,6 +12,6 @@ func _ready() -> void:
 		assert(c.eu.fim > 0 and c.voltas == (2 if id == "relampago" else 3) and not r.copa.is_empty() and Jogo.d.copa.p > 11 and Jogo.d.copa.t >= 1 and Jogo.d.liga * 100 + Jogo.d.pontos >= 830)
 	Jogo.d = Jogo.novo(); Jogo.d.liga = 8; var cont := {}
 	for k in 14: # humor ao longo de corridas normais com um jogador agressivo
-		var c: Corrida = Sim.new().correr(Pista.new(Dados.PISTAS[k % 6]), Dados.forca_rivais(8), 8, 2, 50 + k, {"rel": Jogo.d.rel}); Jogo._lembrar(c)
+		var c: Corrida = Sim.new().correr(Pista.new(Dados.PISTAS[k % 12]), Dados.forca_rivais(8), 8, 2, 50 + k, {"rel": Jogo.d.rel}); Jogo._lembrar(c)
 	for r in Jogo.d.rel.values(): cont[int(r.h)] = cont.get(int(r.h), 0) + 1
 	print("humor depois de 14 corridas ", cont); get_tree().quit()

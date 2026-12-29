@@ -36,7 +36,7 @@ func _ready() -> void:
 			await _mede(m, "%s liga %d" % [t, est[0]])
 			if t == "garagem":
 				m.tela.filtro = "pneus"; Jogo.d.ordem = "tipo"; m.tela._zera(); await _mede(m, "garagem por tipo liga %d" % est[0]); m.tela.filtro = ""
-				var js := [func(): return Telas.Conjuntos.new(m), func(): return Telas.Reforco.new(m), func(): return Telas.Chances.new(m), func(): Telas.Perfil.aba = "rosto"; return Telas.Perfil.new(m), func(): Telas.Perfil.aba = "titulo"; return Telas.Perfil.new(m), func(): Telas.Perfil.aba = "num"; return Telas.Perfil.new(m), func(): return Telas.Ajustes.new(m), func(): return Telas.Pinturas.new(m)]
+				var js := [func(): return Telas.Conjuntos.new(m), func(): return Telas.Reforco.new(m), func(): return Telas.Copia.new(m), func(): return Telas.Sobre.new(m), func(): return Telas.Ajustes.new(m), func(): return Carreira.ChancesP.new(m), func(): return Telas.Chances.new(m), func(): Telas.Perfil.aba = "rosto"; return Telas.Perfil.new(m), func(): Telas.Perfil.aba = "titulo"; return Telas.Perfil.new(m), func(): Telas.Perfil.aba = "num"; return Telas.Perfil.new(m), func(): return Telas.Ajustes.new(m), func(): return Telas.Pinturas.new(m)]
 				if est[0]: js.append_array([func(): return Telas.Ficha.new(m, Jogo.d.inv[-1], false), func(): return Telas.Fusao.new(m), func(): return Telas.Fusao.new(m, Jogo.pares()[0]), func(): return Telas.FusaoTudo.new(m)])
 				for k in js.size():
 					m.popup(js[k].call()); for i in 40: await get_tree().process_frame

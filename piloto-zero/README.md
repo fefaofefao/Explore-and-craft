@@ -17,9 +17,13 @@ Precisam de `godot` 4.5.1 no PATH; o APK precisa também dos modelos de exporta�
 | Comando | O que faz |
 |---|---|
 | `tools/apk.sh` | gera e confere o APK em `dist/` |
-| `godot --headless --path . res://tests/sim.tscn -- pista` | confere as 6 pistas |
+| `godot --headless --path . res://tests/sim.tscn -- pista` | simula uma corrida em cada uma das 12 pistas |
 | `godot --headless --path . res://tests/sim.tscn -- eq <liga> <0, 1 ou 2>` | mede o equilíbrio (auto, aleatório, jogando bem) |
 | `tools/tela.sh telas.tscn <pasta> menus` | percorre os menus e tira fotos (`novas`, `fusao`, `final`, `corrida <pista> [chuva]` e `fluxo` também) |
+| `godot --headless --path . res://tests/pistas.tscn` | confere o traçado das 12 pistas (cruzamento, comprimento, tempo de volta) |
+| `godot --headless --path . res://tests/porpista.tscn -- 2 16 0 12` | colocação média em cada pista, para nenhuma ser fácil demais |
+| `tools/retoma.sh` | fecha o jogo à força no meio da corrida, abre e continua |
+| `node tools/loja.js <pasta>` | monta as artes da loja com as fotos de `telas.tscn <pasta> vitrine_loja` |
 | `tools/economia.sh [carreiras]` | simula carreiras inteiras e mostra quantas corridas cada perfil leva até o Mestre |
 | `godot --headless --path . res://tests/medir.tscn -- <liga> <0, 1 ou 2>` | mede as colocações que alimentam a simulação acima |
 | `godot --headless --path . res://tests/acerto.tscn` | mede em segundos cada acerto por pista; com `-- <marca> <peças> [semente]`, a colocação média do conjunto |
@@ -33,11 +37,7 @@ Precisam de `godot` 4.5.1 no PATH; o APK precisa também dos modelos de exporta�
 O equilíbrio e o conteúdo ficam em `src/core/dados.gd`; a corrida, em `src/core/corrida.gd`.
 
 ## Antes de publicar
-1. `Dados.MODO_TESTE := false` remove os botões de dinheiro grátis.
-2. Criar uma chave de assinatura própria e guardá-la fora do repositório. A de `assinatura/` é só de teste.
-3. Gerar AAB (a Play não aceita APK em app novo), o que exige a compilação por Gradle.
-4. Anúncios por AdMob (AdSense é para sites) e Firebase, com política de privacidade. O ponto de entrada dos vídeos premiados é `Jogo.ver_video`; hoje ele entrega o prêmio na hora, sem anúncio, e só no modo de teste.
-5. Pilotos por sorteio: se um dia o sorteio puder ser pago com dinheiro, a Play exige mostrar as chances (já aparecem na tela).
+A lista completa está em `loja/PUBLICAR.md`, com textos, imagens e a política de privacidade em `loja/`. Enquanto `Dados.MODO_TESTE` for `true`, o jogo tem moedas grátis e "Dobrar" sem anúncio.
 
 ## Ciclo de melhorias
 A lista de próximas tarefas e o que entrou em cada rodada estão em `TAREFAS.md`.

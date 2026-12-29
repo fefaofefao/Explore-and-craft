@@ -148,7 +148,7 @@ func _pistas(v: VBoxContainer) -> void:
 	xs.add_child(UI.rot("Baú da semana", 32, UI.INK, UI.F_GRA)); xs.add_child(UI.rot("Já aberto. Segunda tem outro!" if Jogo.d.semanal.bau else "%d fichas e %d gemas" % Dados.SEMANAL_BAU, 23, UI.INK2, UI.F_FOR))
 	var hs1 := UI.hb(10); xs.add_child(hs1); var bs := Desenhos.Barra.new(14); bs.v = float(fs) / maxi(1, ms.size()); bs.cor = UI.ROXO; hs1.add_child(bs); hs1.add_child(UI.rot("%d/%d pistas" % [fs, ms.size()], 22, UI.INK2, UI.F_NUM))
 	if pr: var bb := UI.botao("Abrir", "coral", func(): if Jogo.abrir_bau_semana(): Som.toca("vitoria", -4); m.toast("+%d fichas de piloto e +%d gemas" % Dados.SEMANAL_BAU, UI.OURO); _refaz(), "", 30, 80); hs0.add_child(bb); UI.pulsa(bb, 1.05, .4)
-	v.add_child(_selo("%d de 18 selos" % Jogo.selos_total()))
+	v.add_child(_selo("%d de %d selos" % [Jogo.selos_total(), Dados.PISTAS.size() * 3]))
 	var l := UI.rot("Junte os 3 selos de uma pista para dominá-la: +1 troca de cartas sempre que correr lá.", 23, UI.TXT, UI.F_FOR); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(UI.sombra(l, 7))
 	for def in Dados.PISTAS:
 		var ab: bool = def.liga <= Jogo.d.liga; var n: int = Jogo.d.pistas.get(def.id, 0); var dom := n == 7

@@ -57,13 +57,13 @@ func _ceu() -> void:
 	var sk := Sky.new()
 	var sd := Vector3(t.sol[0], t.sol[1], t.sol[2]).normalized()
 	sk.sky_material = _sh("ceu", {"topo": _cor("topo"), "meio": _cor("meio"), "horizonte": _cor("hor"), "cor_nuvem": _cor("nuvem"), "sombra_nuvem": _cor("nsomb"),
-		"cobertura": t.cob, "estrelas": _noite(), "sol_dir": sd, "sol_cor": _cor("sol_cor") * (0.25 if _noite() > 0 else 1.0), "ruido": ruido()})
+		"cobertura": t.cob, "estrelas": t.get("estrelas", _noite()), "sol_dir": sd, "sol_cor": _cor("sol_cor") * (0.25 if _noite() > 0 else 1.0), "ruido": ruido()})
 	sk.radiance_size = Sky.RADIANCE_SIZE_128
 	sk.process_mode = Sky.PROCESS_MODE_QUALITY
 	env.sky = sk
 	env.background_mode = Environment.BG_SKY
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = _cor("meio").lerp(Color.WHITE, 0.72) if _noite() == 0 else Color("8e90c8")
+	env.ambient_light_color = Color(t.amb_cor) if t.has("amb_cor") else (_cor("meio").lerp(Color.WHITE, 0.72) if _noite() == 0 else Color("8e90c8"))
 	env.ambient_light_energy = float(t.amb)
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
@@ -385,7 +385,7 @@ func _terreno() -> void:
 	var mar := 210.0
 	_x0 = mn.x - mar; _z0 = mn.y - mar
 	_nx = int((mx.x - mn.x + mar * 2) / _cel) + 1; _nz = int((mx.y - mn.y + mar * 2) / _cel) + 1
-	var amp: float = {"costa": 9.0, "pinheiro": 34.0, "deserto": 26.0, "cidade": 0.6, "neve": 30.0, "selva": 20.0}[t.estilo]
+	var amp: float = {"costa": 9.0, "pinheiro": 34.0, "deserto": 26.0, "cidade": 0.6, "neve": 30.0, "selva": 20.0, "campo": 11.0, "porto": 1.2, "cereja": 26.0, "vulcao": 24.0, "parque": 6.0, "lua": 15.0}[t.estilo]
 	var v := PackedVector3Array(); var n := PackedVector3Array(); var u := PackedVector2Array(); var ix := PackedInt32Array()
 	for j in _nz:
 		for i in _nx:
@@ -397,6 +397,7 @@ func _terreno() -> void:
 				"costa": h = r * amp + 1.0 - 14.0 * smoothstep(60.0, 190.0, (_z0 + mar) - z + 60.0) 
 				"deserto": h = (smoothstep(0.02, 0.14, r) * 0.8 + smoothstep(0.2, 0.3, r) * 0.6 + r * 0.2) * amp
 				"cidade": h = -0.6
+				"porto": h = r * amp + .6 - 16.0 * smoothstep(60.0, 150.0, (_z0 + mar) - z + 60.0)
 				_: h = (r + 0.12) * amp
 			var k := smoothstep(20.0, 75.0, dp.x)
 			var y := lerpf(dp.y - 2.6, dp.y * (1.0 - k) + h, k)
@@ -420,7 +421,7 @@ func _terreno() -> void:
 	var pl := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(5000, 5000); pl.mesh = pm
 	pl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	pl.position = Vector3((mn.x + mx.x) * .5, _nivel if t.agua != "" else ymin - 5.0, (mn.y + mx.y) * .5)
-	pl.material_override = _sh("agua", {"cor": _cor("agua"), "raso": _cor("raso"), "ruido": ruido()}) if t.agua != "" else _mat_chao()
+	pl.material_override = _sh("agua", {"cor": _cor("agua"), "raso": _cor("raso"), "lava": t.get("lava", 0.0), "ruido": ruido()}) if t.agua != "" else _mat_chao()
 	add_child(pl)
 
 func altura(x: float, z: float) -> Vector2:
@@ -442,7 +443,7 @@ func _montanhas() -> void:
 			var a := TAU * k / N
 			var h := 0.35 + 0.65 * absf(sin(a * 5.0 + cam * 2.0 + float(p.info.seed)) * cos(a * 3.0 + cam)) + rng.randf() * 0.35
 			hs.append(h * float(t.serra) * (1.0 + cam * .6))
-		var base := _cor("monte").lerp(_cor("hor"), 0.35 + cam * 0.28); var topo := Color("f6f8ff").lerp(_cor("hor"), .12 + cam * .16); var pico: float = hs.max(); var gelo: bool = t.estilo in ["neve", "pinheiro"]
+		var base := _cor("monte").lerp(_cor("hor"), 0.35 + cam * 0.28); var topo := Color("f6f8ff").lerp(_cor("hor"), .12 + cam * .16); var pico: float = hs.max(); var gelo: bool = t.estilo in ["neve", "pinheiro", "cereja"]
 		var sd := Vector3(sin(cam + .8), .55, cos(cam + .8)).normalized(); var linhas := []
 		for y in 5: # anéis do pé ao cume, cada ponto fora do lugar para formar facetas
 			var an := []
@@ -522,6 +523,7 @@ func _arvore(tipo: String) -> ArrayMesh:
 				g.pinta(_k([Color("ff5f8a"), Color("ffd23a"), Color("ffffff")][k % 3], .8)); g.esfera(o + h, Vector3(.13, .09, .13), 5, 2)
 		"poste":
 			g.pinta(_k(Color("3a4162"), 0)); g.cone(Vector3.ZERO, Vector3(0, 7.5, 0), .13, .09, 6); g.caixa(Vector3(0, 7.5, -1.1), Vector3(.14, .12, 2.4))
+		_: Cenario.arvore(self, g, tipo)
 	return g.mesh()
 
 func _espalhar(me: ArrayMesh, mat: Material, qtd: int, dmin: float, dmax: float, esc: Vector2, sombra := true, junto := 0.0) -> void:
@@ -608,8 +610,8 @@ func _predios(qtd: int, dmin: float, dmax: float, hmin: float, hmax: float, pale
 func _natureza() -> void:
 	var mv := _sh("planta"); mats_vento.append(mv)
 	var claros := [Color("f0e6d6"), Color("e8b89a"), Color("cfe0ea"), Color("f4d48a"), Color("dfe6ee"), Color("e79a86")]
-	if t.estilo not in ["cidade", "neve"]: _espalhar(_arvore("capim"), mv, 700, 12.6, 34, Vector2(.8, 1.7), false)
-	if t.estilo in ["costa", "pinheiro", "selva"]: _espalhar(_arvore("flor"), mv, 260, 12.8, 30, Vector2(.8, 1.5), false, -.05)
+	if t.estilo not in ["cidade", "neve", "porto", "vulcao", "lua"]: _espalhar(_arvore("capim"), mv, 700, 12.6, 34, Vector2(.8, 1.7), false)
+	if t.estilo in ["costa", "pinheiro", "selva", "campo", "cereja", "parque"]: _espalhar(_arvore("flor"), mv, 260, 12.8, 30, Vector2(.8, 1.5), false, -.05)
 	match t.estilo:
 		"costa":
 			_espalhar(_arvore("palmeira"), mv, 170, 15, 90, Vector2(.9, 1.35))
@@ -636,6 +638,7 @@ func _natureza() -> void:
 			_espalhar(_arvore("selva"), mv, 420, 18, 160, Vector2(.9, 1.7), true, -.2)
 			_espalhar(_arvore("palmeira"), mv, 180, 15, 90, Vector2(.8, 1.3))
 			_espalhar(_arvore("arbusto"), mv, 320, 13, 60, Vector2(.8, 1.9), false)
+		_: Cenario.natureza(self, mv)
 
 func _detalhes() -> void:
 	# placas de freada, pneus nas curvas, outdoors e luzes
@@ -687,7 +690,7 @@ func _detalhes() -> void:
 		add_child(lu.no(_emis(Color("cfe0ff"), 2.5), false))
 	elif t.estilo == "costa":
 		_roda_gigante(p.ponto(p.L * .5, 0) + Vector3(-120, 0, 90))
-	if _noite() == 0: _baloes()
+	if _noite() == 0 and not t.estilo in ["lua", "vulcao"]: _baloes()
 	_marco()
 
 # ---------- marco de cada pista ----------
@@ -699,6 +702,13 @@ func _vista_livre(s: float, folga := 48.0, voltas := 0) -> Vector3:
 		if h.y > folga and h.y < 210.0: c.y = maxf(h.x, _nivel_agua()) - 1.5; return c
 	return _vista_livre(s + p.L * .17, folga, voltas + 1) if voltas < 5 else Vector3.INF
 func _nivel_agua() -> float: return float(t.nivel) if t.agua != "" else -90.0
+## Partículas soltas no ar (brasas, fumaça), presas ao cenário.
+func _part_ar(n: int, cor: Color, tam: float) -> CPUParticles3D:
+	var q := CPUParticles3D.new(); q.amount = n; q.lifetime = 5.0; q.preprocess = 5.0; q.local_coords = true; q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; q.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE; q.emission_sphere_radius = 60.0
+	q.direction = Vector3.UP; q.spread = 40; q.initial_velocity_min = 1; q.initial_velocity_max = 4; q.gravity = Vector3(0, .5, 0); q.scale_amount_min = .5; q.scale_amount_max = 1.2; q.color = cor
+	var me := QuadMesh.new(); me.size = Vector2.ONE * tam * (1.0 if tam > 5.0 else .35); var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.billboard_keep_scale = true; m.vertex_color_use_as_albedo = true; m.albedo_texture = Corrida3D.fofo(); me.material = m; q.mesh = me
+	var gr := Gradient.new(); gr.colors = PackedColorArray([Color(1, 1, 1, 0), Color.WHITE, Color(1, 1, 1, 0)]); gr.offsets = PackedFloat32Array([0, .25, 1]); q.color_ramp = gr
+	add_child(q); q.position = p.ponto(70.0) + Vector3.UP * 6; return q
 func _roda(n: Node3D, eixo: Vector3, seg: float) -> void:
 	var b := n.basis; n.create_tween().set_loops().tween_method(func(a): n.basis = b * Basis(eixo, a), 0.0, TAU, seg)
 func _marco() -> void:
@@ -764,6 +774,7 @@ func _marco() -> void:
 			var av := Node3D.new(); av.position = Vector3(0, 52, 0); n.add_child(av); var am := Malha.new()
 			for i in 9: var q := Vector3(26 + (i % 3) * 5, sin(i * 2.1) * 5, 0).rotated(Vector3.UP, i * .23); am.pinta([Color("ff4b4b"), Color("2f7bff"), Color("ffc21a")][i % 3]); am.quad(q, q + Vector3(-3, 1.2, 1), q + Vector3(-2.6, 1.0, 2), q + Vector3(0, 0, 1.4), true); am.quad(q, q + Vector3(3, 1.2, 1), q + Vector3(2.6, 1.0, 2), q + Vector3(0, 0, 1.4), true)
 			av.add_child(am.no(_vc(), false)); _roda(av, Vector3.UP, 16.0)
+		_: Cenario.marco(self, n, g)
 	if not g.v.is_empty(): n.add_child(g.no(_vc(), false))
 
 func _roda_gigante(q: Vector3) -> void:

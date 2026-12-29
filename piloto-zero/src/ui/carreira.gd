@@ -214,6 +214,15 @@ class Dialogo extends Control:
 		l.visible_ratio = 0.0; l.create_tween().tween_property(l, "visible_ratio", 1.0, minf(1.1, q[2].length() * .018))
 		r.modulate.a = 0; r.create_tween().tween_property(r, "modulate:a", 1.0, .15); UI.pop.call_deferred(p, 0.0, .9)
 
+class ChancesP extends Telas.Janela:
+	func _init(main) -> void:
+		super(main); abrir("Chances", 50)
+		for r in 4:
+			var n: int = Dados.PILOTOS.values().filter(func(p): return p.rar == r).size(); var c: Color = Dados.PIL_COR[r]; var h := UI.hb(12); vb.add_child(h)
+			var l := UI.rot(Dados.PIL_RAR[r], 28, c.darkened(.3), UI.F_FOR); l.custom_minimum_size.x = 140; h.add_child(l); var ba := Desenhos.Barra.new(14); ba.v = Dados.PIL_CHANCE[r] / 100.0; ba.cor = c; h.add_child(ba)
+			var v := UI.rot("%d%%" % int(Dados.PIL_CHANCE[r]), 28, UI.INK, UI.F_NUM, 2); v.custom_minimum_size.x = 76; h.add_child(v); vb.add_child(UI.rot("%d pilotos, %s%% cada um" % [n, UI.dec(Dados.PIL_CHANCE[r] / n, 1)], 21, UI.INK2))
+		var g := UI.rot("Em %d sorteios sem Épico ou Lendário, o próximo é garantido. Piloto repetido vira figurinha para subir estrelas." % Dados.PIL_GARANTIA, 22, UI.INK2); g.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; vb.add_child(g)
+
 # ================= CERIMÔNIA DE SUBIDA =================
 class Promocao extends Control:
 	signal fechou
@@ -308,7 +317,7 @@ class Pilotos extends Telas.Base:
 		var b2 := UI.custo(UI.botao("×10", "ouro", _sorteia.bind(10, false), "", 30, 84), "moeda", UI.num(Dados.PIL_CUSTO * 9), UI.INK); b2.size_flags_horizontal = SIZE_EXPAND_FILL; h.add_child(b2)
 		var es := Jogo.subir_estrelas(true)
 		if es.total > 0 and v.get_child_count() > 2: v.add_child(_lote(es)); v.move_child(v.get_child(-1), 1)
-		vp.add_child(UI.rot("Comum 62%  ·  Raro 27%  ·  Épico 9%  ·  Lendário 2%", 20, UI.INK2, UI.F_TXT, 1))
+		h0.add_child(UI.botao("Chances", "escuro", func(): m.popup(ChancesP.new(m)), "", 21, 50))
 	## Subir todas as estrelas prontas de uma vez.
 	func _lote(es: Dictionary) -> Control:
 		var b := UI.botao("Subir todas as estrelas", "verde", func(): subir_tudo(m); _m(), "estrela", 28, 78); UI.custo(b, "moeda", UI.num(es.gasto if es.gasto > 0 else es.total), UI.INK, 28); if es.l.is_empty(): b.modulate = Color(1, 1, 1, .7)

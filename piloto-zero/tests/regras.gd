@@ -32,7 +32,7 @@ func _ready() -> void:
 	c = nova("baia"); c.tempo = 50; c.eu.colocacao = 6; c._decidiu("Carta X"); c.eu.colocacao = 3; ok("melhor decisão conta posições", c.melhor_decisao() == {"txt": "Carta X", "g": 3}); c._fotografar(); c.paradas = 2; c.tempo = 58; c._decidiu("Depois"); c.restaurar(c.fotos[0]); ok("rebobinar apaga o que veio depois", c.decisoes.size() == 1 and c.paradas == 0)
 	# duelos: metas por nível, prêmio único, sem mexer na carreira nem na Final
 	Jogo.d.liga = 4; Jogo.d.final = true; Jogo.d.pontos = 40; Jogo.d.rel = {}; ok("duelo pede 3 corridas juntos", Jogo.trava_duelo("Bigode") != ""); Jogo.d.rel = {"Bigode": {"v": 1, "d": 2, "h": 0}, "Kira Sato": {"v": 3, "d": 0, "h": 0}}
-	ok("duelo abre", Jogo.trava_duelo("Bigode") == ""); ok("casa fechada trava o duelo", Jogo.trava_duelo("Kira Sato") != "")
+	ok("duelo abre", Jogo.trava_duelo("Bigode") == ""); ok("rival convida para pista ainda fechada", Jogo.trava_duelo("Kira Sato") == "" or not Jogo.trava_duelo("Kira Sato").begins_with("Abre em"))
 	var due := func(nome: String, nv: int, pos: int, frente: bool) -> Dictionary:
 		var dp := Jogo.dados_piloto(); dp["chefe"] = nome; dp["duelo"] = nv; var cc := Corrida.new(Pista.new(Dados.pista(Dados.FICHA[nome][0])), dp, Jogo.d.liga, 5); cc.largou = true
 		var ri: Corrida.Carro = cc.carros.filter(func(o): return o.nome == nome)[0]; var ls := cc.carros.filter(func(o): return o != ri and o != cc.eu)
@@ -122,4 +122,29 @@ func _ready() -> void:
 	ok("grau 3 não reforça", Jogo.trava_ref(Jogo.d.equip.pneus) == "Abre no grau 4")
 	Jogo.d.inv.append(Jogo.nova_peca(5, "motor")); Jogo.fundir_tudo("heranca"); ok("fundir recomeça o reforço sem perder força", Jogo.d.equip.motor.g == 6 and Jogo.ref_nivel(Jogo.d.equip.motor) == 0 and Jogo.d.equip.motor.v > 28)
 	ok("soma dos níveis bate com o total", range(4, 11).all(func(g): return range(1, 6).reduce(func(a, r): return a + Dados.ref_ganho(g, r), 0) == Dados.REF_TOTAL[g] and range(1, 6).all(func(r): return Dados.ref_ganho(g, r) > 0)))
+	# corrida interrompida: a cópia tem de terminar igual à original
+	for pq in ["lua", "porto", "neon", "cereja"]:
+		var c1 := Corrida.new(Pista.new(Dados.pista(pq)), Jogo.dados_piloto(), 8, 77); c1.auto = true; c1.usa_radio = true; c1.largar(.6)
+		var corre := func(q: Corrida, ate: float) -> void:
+			while not q.acabou and q.tempo < ate:
+				q.passo(1 / 60.0); q.eventos.clear()
+				if not q.oferta.is_empty(): q.escolher(q.oferta_auto())
+				if q.eu.box_fase == 2 and q.eu.box_t > 1.0: q.box_toque(.5)
+				if not q.radio.is_empty(): q.responder(true)
+		corre.call(c1, 41.0); var by := var_to_bytes(c1.guardar()); var c2 := Corrida.retomar(bytes_to_var(by), c1.pista)
+		ok("cópia começa igual em " + pq, c2.tempo == c1.tempo and c2.eu.nome == c1.eu.nome and c2.ordem.map(func(q): return q.id) == c1.ordem.map(func(q): return q.id) and by.size() < 90000)
+		var tq := Time.get_ticks_usec(); for i in 20: var_to_bytes(c1.guardar())
+		print("     guardar: %.2f ms, %d bytes" % [(Time.get_ticks_usec() - tq) / 20000.0, by.size()])
+		corre.call(c1, 200.0); corre.call(c2, 200.0)
+		ok("corrida retomada termina igual em " + pq, c1.eu.fim > 0.0 and c1.carros.map(func(q): return [q.colocacao, q.fim]) == c2.carros.map(func(q): return [q.colocacao, q.fim]) and c1.ultrapassagens == c2.ultrapassagens)
+	# código de progresso
+	Jogo.d.nome = "Zé Açaí"; Jogo.d.moedas = 4321; Jogo.d.liga = 9; var cod := Jogo.codigo(); var nv: int = Jogo.d.equip.size(); ok("código cabe numa mensagem", cod.length() < 30000)
+	ok("código cortado ou mexido não passa", Jogo.ler_codigo(cod.left(-3)).is_empty() and Jogo.ler_codigo(cod.replace("PZ1.", "PZ1.1")).is_empty() and Jogo.ler_codigo("oi").is_empty() and Jogo.ler_codigo("").is_empty())
+	Jogo.d = Jogo.novo(); Jogo.d.q_nivel = 1; Jogo.importar(Jogo.ler_codigo("  " + cod.left(200) + "\n" + cod.substr(200) + " ")); ok("código devolve o progresso", Jogo.d.nome == "Zé Açaí" and Jogo.d.moedas == 4321 and Jogo.d.liga is int and Jogo.d.liga == 9 and Jogo.d.equip.size() == nv and Jogo.d.q_nivel == 1)
+	# 12 pistas
+	ok("12 pistas com tema, desafio e capa", Dados.PISTAS.size() == 12 and Dados.PISTAS.all(func(q): return Tema.T.has(q.tema) and Dados.SELO_DESAFIO.has(q.id) and ResourceLoader.exists("res://assets/capas/p_%s.webp" % q.id) and ResourceLoader.exists("res://assets/audio/amb_%s.ogg" % q.tema)))
+	Jogo.d.liga = 25; Jogo.d.semanal = {"k": -1, "m": {}, "bau": false}; Jogo.virar_semanal(); ok("6 desafios por semana", Jogo.d.semanal.m.size() == 6)
+	Jogo.d.ult_pistas = ["lua", "neve", "baia", "porto", "serra", "neon"]; ok("não repete as últimas pistas", range(200).all(func(_i): return not Jogo.sortear_pista("lua").id in ["lua", "neve", "baia", "porto", "serra"]))
+	Jogo.d.liga = 0; Jogo.d.ult_pistas = ["baia", "serra"]; ok("no Bronze V só saem as abertas", range(60).all(func(_i): return Jogo.sortear_pista("baia").liga == 0))
+	Jogo.d.pistas = {"baia": 7, "serra": 7}; ok("título das 12 não sai com 2", not Jogo._tem_extra("selos12") and Jogo._tem_extra("selos1"))
 	print("TUDO CERTO" if ruins == 0 else "%d RUINS" % ruins); get_tree().quit()

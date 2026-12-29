@@ -8,7 +8,7 @@ func _ready() -> void:
 	var viu := 0; var espera := 0.0; var sp0 := 0.0; var sp1 := 0.0; var fant := 0; var relarg := 0
 	for k in 18:
 		var a := {}; for s in Dados.SLOTS: a[s] = Dados.forca_rivais(8)
-		var c := Corrida.new(ps[k % 6], {"attr": a, "safety": 1.0}, 8, 40 + k); c.auto = k % 2 == 0; c.usa_radio = k % 2 == 1; c.largar(.5); var g := 0; var t0 := 0.0; var ord0 := []; var troca := 0
+		var c := Corrida.new(ps[k % ps.size()], {"attr": a, "safety": 1.0}, 8, 40 + k); c.auto = k % 2 == 0; c.usa_radio = k % 2 == 1; c.largar(.5); var g := 0; var t0 := 0.0; var ord0 := []; var troca := 0
 		while c.eu.fim < 0.0 and g < 20000:
 			g += 1; c.passo(1.0 / 60.0)
 			if not c.oferta.is_empty(): c.escolher(c.melhor_oferta())
